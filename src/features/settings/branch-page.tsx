@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { useSession } from "@/features/auth/session";
 import { useBranch, useBranchAction } from "./api";
 import { BranchForm } from "./branch-form";
+import { BranchTerminalsTab, NumberSeriesTab } from "./branch-tabs";
 import { ClosingRuleBadge } from "./branches-list";
 import { errorMessage } from "./common";
 
@@ -79,6 +80,16 @@ export function BranchPage({ id }: { id: string }) {
             value: "details",
             label: "Details",
             content: <BranchForm key={data.updatedAt} branch={data} canEdit={canManage} />,
+          },
+          {
+            value: "terminals",
+            label: "Terminals",
+            content: <BranchTerminalsTab branchId={data.id} branchActive={data.isActive} />,
+          },
+          {
+            value: "number-series",
+            label: "Number series",
+            content: <NumberSeriesTab branchId={data.id} />,
           },
         ]}
         timeline={{ entityType: "branch", entityId: data.id }}

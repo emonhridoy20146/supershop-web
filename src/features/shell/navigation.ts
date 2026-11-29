@@ -2,6 +2,7 @@ import type { Permission } from "@supershop/shared";
 import {
   Building2,
   LayoutDashboard,
+  Map,
   MonitorSmartphone,
   ScrollText,
   Settings,
@@ -25,6 +26,8 @@ export interface NavItem {
   /** Shown in the phone bottom bar (at most four; the rest go under "More"). */
   readonly primary?: boolean;
   readonly keywords?: readonly string[];
+  /** One line on what the screen is for (settings index, command palette). */
+  readonly description?: string;
 }
 
 export interface NavSection {
@@ -39,6 +42,7 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     icon: Building2,
     anyOf: ["business.view"],
     keywords: ["bin", "tin", "vat", "logo"],
+    description: "Name, logo, contact details, registration numbers and VAT.",
   },
   {
     href: "/settings/branches",
@@ -46,6 +50,15 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     icon: Store,
     anyOf: ["branch.view"],
     keywords: ["shops", "outlets", "number series"],
+    description: "Shops with their opening hours, VAT details and number series.",
+  },
+  {
+    href: "/settings/regions",
+    label: "Regions",
+    icon: Map,
+    anyOf: ["branch.view"],
+    keywords: ["areas", "zones", "districts"],
+    description: "Areas that group branches for prices, reports and access.",
   },
   {
     href: "/settings/terminals",
@@ -53,6 +66,7 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     icon: MonitorSmartphone,
     anyOf: ["terminal.view"],
     keywords: ["counters", "pos", "tills"],
+    description: "POS counters and the devices registered to them.",
   },
   {
     href: "/settings/users",
@@ -60,6 +74,7 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     icon: Users,
     anyOf: ["user.view"],
     keywords: ["staff", "people", "accounts"],
+    description: "Staff accounts, their roles, branches, passwords and PINs.",
   },
   {
     href: "/settings/roles",
@@ -67,6 +82,7 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     icon: ShieldCheck,
     anyOf: ["role.view"],
     keywords: ["access", "matrix"],
+    description: "What each role may see and do across the system.",
   },
   {
     href: "/settings/audit",
@@ -74,6 +90,7 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     icon: ScrollText,
     anyOf: ["audit.view"],
     keywords: ["history", "changes", "activity"],
+    description: "Who changed what and when, with a tamper check.",
   },
 ];
 
