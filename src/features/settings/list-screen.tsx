@@ -5,7 +5,6 @@ import type { VisibilityState } from "@tanstack/react-table";
 import { useState } from "react";
 import { SavedViewsMenu } from "@/components/data-table/saved-views";
 import { useListState } from "@/components/data-table/use-list-state";
-import { useSession } from "@/features/auth/session";
 import type { Query } from "@/lib/api";
 import { fetchAllPages, useList } from "./api";
 
@@ -21,7 +20,6 @@ export function useListScreen<T>(options: {
   filters?: Record<string, string>;
 }) {
   const list = useListState({ sort: options.sort, filters: options.filters });
-  const { me } = useSession();
   const [hiddenColumns, setHiddenColumns] = useState<VisibilityState>({});
   const result = useList<T>(options.queryKey, options.path, list.query);
   const { state, update, defaults } = list;
@@ -32,7 +30,6 @@ export function useListScreen<T>(options: {
 
   const savedViews = (
     <SavedViewsMenu
-      userId={me.user.id}
       screen={options.screen}
       current={{ query: list.query, hiddenColumns }}
       onApply={(view) => {
