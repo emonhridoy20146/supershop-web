@@ -22,6 +22,7 @@ import {
   FileDown,
   Link2,
   Link2Off,
+  PackageCheck,
   Pencil,
   Plus,
   Trash2,
@@ -932,6 +933,13 @@ export function PurchaseOrderPage({ id }: { id: string }) {
         <CheckCircle2 aria-hidden />
         Approve
       </Button>
+    ) : open && can("grn.create") ? (
+      <Button asChild>
+        <Link href={`/purchasing/receipts/new?order=${data.id}`}>
+          <PackageCheck aria-hidden />
+          Receive goods
+        </Link>
+      </Button>
     ) : open && can("po.share") ? (
       <Button onClick={() => setSharing(true)}>
         <Link2 aria-hidden />
@@ -955,6 +963,9 @@ export function PurchaseOrderPage({ id }: { id: string }) {
       disabled: downloading,
       onSelect: () => void download(),
     },
+    ...(open && can("po.share") && can("grn.create")
+      ? [{ label: "Share with supplier", icon: Link2, onSelect: () => setSharing(true) }]
+      : []),
     ...(open && can("po.share") && shareActive
       ? [{ label: "Stop supplier link", icon: Link2Off, onSelect: () => setConfirming("revoke") }]
       : []),

@@ -16,10 +16,11 @@ function useInvalidate() {
     Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
-export const useSupplier = (id: string) =>
+export const useSupplier = (id: string, enabled = true) =>
   useQuery({
     queryKey: queryKeys.supplier(id),
     queryFn: () => api.get<SupplierDto>(`/suppliers/${id}`),
+    enabled,
   });
 
 /** Create, edit and (de)activate a supplier; payout accounts are part of the supplier. */

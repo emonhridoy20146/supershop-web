@@ -17,10 +17,12 @@ export const purchasingKeys = {
   document: (kind: string, id: string) => ["purchasing", kind, "detail", id] as const,
 };
 
-export const usePurchaseOrder = (id: string) =>
+/** One purchase order; `null` waits (nothing to load yet). */
+export const usePurchaseOrder = (id: string | null) =>
   useQuery({
-    queryKey: purchasingKeys.document("orders", id),
-    queryFn: () => api.get<PurchaseOrderDto>(`/purchase-orders/${id}`),
+    queryKey: purchasingKeys.document("orders", id ?? "none"),
+    queryFn: () => api.get<PurchaseOrderDto>(`/purchase-orders/${id ?? ""}`),
+    enabled: id !== null,
   });
 
 /**
