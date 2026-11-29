@@ -67,6 +67,12 @@ export function QtyInput({
         value={display}
         onFocus={(event) => {
           setText(display);
+          // Reformatting on focus would drop the browser's select-all, so typing after Tab
+          // would append to the old amount. Select the whole value once it is in place.
+          const input = event.currentTarget;
+          requestAnimationFrame(() => {
+            if (document.activeElement === input) input.select();
+          });
           onFocus?.(event);
         }}
         onChange={(event) => {

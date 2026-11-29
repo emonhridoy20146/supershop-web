@@ -9,7 +9,7 @@ import {
   type ProductStatus,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Ban, CircleCheck, Globe, Package, PackageX, Plus } from "lucide-react";
+import { Ban, CircleCheck, Globe, Grid3x3, Package, PackageX, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -245,6 +245,17 @@ export function ProductsList() {
         title="Products"
         description="Everything you sell, with its variants, barcodes and prices."
         primaryAction={addButton}
+        actions={
+          can("product.price.update") || can("product.update")
+            ? [
+                {
+                  label: "Bulk edit",
+                  icon: Grid3x3,
+                  onSelect: () => router.push("/products/bulk-edit"),
+                },
+              ]
+            : []
+        }
       />
       <DataTable
         {...screen.tableProps}
