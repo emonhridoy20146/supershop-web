@@ -85,9 +85,10 @@ export function SessionProvider({
     return me.data.branches.find((branch) => branch.id === branchId) ?? rememberedBranch(me.data);
   }, [branchId, me.data]);
 
-  useEffect(() => {
-    setActiveBranchId(activeBranch?.id ?? null);
-  }, [activeBranch]);
+  // Set during render, not in an effect: children's effects run before this component's, so
+  // their first requests would otherwise go out without the branch header (and the API answers
+  // "Choose a branch first"). The setter only stores an id, so repeating it is harmless.
+  setActiveBranchId(activeBranch?.id ?? null);
 
   const setActiveBranch = useCallback(
     (id: string) => {

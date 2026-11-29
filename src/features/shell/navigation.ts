@@ -1,5 +1,6 @@
 import type { Permission } from "@supershop/shared";
 import {
+  Boxes,
   Building2,
   LayoutDashboard,
   Map,
@@ -121,6 +122,14 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ["product.view"],
         primary: true,
         keywords: ["items", "sku", "barcode", "categories", "brands", "prices"],
+      },
+      {
+        href: "/inventory",
+        label: "Inventory",
+        icon: Boxes,
+        anyOf: ["stock.view", "transfer.view"],
+        primary: true,
+        keywords: ["stock", "transfers", "adjustments", "counts", "repack", "locations"],
       },
     ],
   },
