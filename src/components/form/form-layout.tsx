@@ -101,6 +101,7 @@ export function FormLayout({
   error,
   children,
   className,
+  stickyActions = false,
 }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   dirty: boolean;
@@ -110,13 +111,22 @@ export function FormLayout({
   error?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** Keep the save bar in view on every width (very long forms). */
+  stickyActions?: boolean;
 }) {
   const guard = useUnsavedChangesGuard(dirty && !pending);
   return (
     <form onSubmit={onSubmit} noValidate className={cn("flex max-w-240 flex-col gap-6", className)}>
       {error}
       {children}
-      <div className="sticky bottom-16 z-20 -mx-4 flex justify-end gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+      <div
+        className={cn(
+          "sticky bottom-16 z-20 -mx-4 flex justify-end gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur",
+          stickyActions && dirty
+            ? "md:bottom-0 md:mx-0 md:px-0"
+            : "md:static md:mx-0 md:border-0 md:bg-transparent md:p-0",
+        )}
+      >
         {onCancel ? (
           <Button variant="outline" onClick={onCancel} disabled={pending}>
             Cancel

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 import { Alert } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
@@ -76,6 +76,7 @@ export function applyServerErrors<T extends FieldValues>(
 ): string | null {
   if (!(error instanceof ApiError)) return "Something went wrong. Try again.";
   let unmatched = false;
+  let focused = false;
   const issues = error.fieldErrors;
   for (const issue of issues) {
     // Nested paths ("openingHours.2.closes") land on the nested control of a listed field.
@@ -84,8 +85,11 @@ export function applyServerErrors<T extends FieldValues>(
       (fields.some((name) => name === issue.path || issue.path.startsWith(`${name}.`))
         ? (issue.path as Path<T>)
         : undefined);
-    if (field) setError(field, { type: "server", message: issue.message });
-    else unmatched = true;
+    if (field) {
+      // The first field error takes focus so it is in view on a long form.
+      setError(field, { type: "server", message: issue.message }, { shouldFocus: !focused });
+      focused = true;
+    } else unmatched = true;
   }
   if (issues.length > 0 && !unmatched) return null;
   return error.message;
@@ -98,12 +102,19 @@ export function FormError({
   message: string | null;
   requestId?: string | null;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // A save bar can be far below the message on a long form: bring it into view.
+  useEffect(() => {
+    if (message) ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [message]);
   if (!message) return null;
   return (
-    <Alert tone="destructive" title={message}>
-      {requestId ? (
-        <span className="text-xs text-muted-foreground">Reference {requestId}</span>
-      ) : null}
-    </Alert>
+    <div ref={ref} className="scroll-mt-20">
+      <Alert tone="destructive" title={message}>
+        {requestId ? (
+          <span className="text-xs text-muted-foreground">Reference {requestId}</span>
+        ) : null}
+      </Alert>
+    </div>
   );
 }

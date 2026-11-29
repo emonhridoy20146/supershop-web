@@ -29,7 +29,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {primary.map((item) => {
         const active = isActive(pathname, item.href);
@@ -39,7 +39,7 @@ export function MobileNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground",
+              "flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground",
               active && "text-primary",
             )}
           >
@@ -49,7 +49,7 @@ export function MobileNav() {
         );
       })}
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger className="col-start-5 flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground">
+        <SheetTrigger className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground">
           <Menu className="size-5" aria-hidden />
           More
         </SheetTrigger>

@@ -10,7 +10,7 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 /**
- * Centred dialog from 640 px; a full-width bottom sheet on phones (05 §5). Focus is trapped and
+ * Centred dialog from 768 px; a full-width bottom sheet on phones (05 §5). Focus is trapped and
  * restored on close by Radix (05 §12).
  */
 export function DialogContent({
@@ -25,14 +25,14 @@ export function DialogContent({
       <DialogPrimitive.Content
         className={cn(
           "fixed inset-x-0 bottom-0 z-50 flex max-h-dvh flex-col gap-4 overflow-y-auto rounded-t-xl border bg-card p-4 text-card-foreground shadow-lg duration-200 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom",
-          "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:p-6 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=open]:zoom-in-95 sm:data-[state=closed]:zoom-out-95",
+          "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:p-6 md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:zoom-in-95 md:data-[state=closed]:zoom-out-95",
           className,
         )}
         {...props}
       >
         {children}
         {!hideClose && (
-          <DialogPrimitive.Close className="absolute right-3 top-3 grid size-11 place-content-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground sm:size-8">
+          <DialogPrimitive.Close className="absolute right-3 top-3 grid size-11 place-content-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground md:size-8">
             <X className="size-4" aria-hidden />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
@@ -49,7 +49,7 @@ export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
 export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+      className={cn("flex flex-col-reverse gap-2 md:flex-row md:justify-end", className)}
       {...props}
     />
   );

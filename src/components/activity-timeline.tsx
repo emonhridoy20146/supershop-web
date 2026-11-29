@@ -23,17 +23,41 @@ function show(value: unknown): string {
   return String(value);
 }
 
-/** Fields whose value differs between the audit row's before and after snapshots. */
-export function changedFields(
-  before: unknown,
-  after: unknown,
-): { field: string; from: string; to: string }[] {
+export interface FieldChange {
+  readonly field: string;
+  readonly from: string;
+  readonly to: string;
+  /** A list changed: `from` holds the items removed and `to` the items added. */
+  readonly list: boolean;
+}
+
+function isPlainList(value: unknown): value is (string | number)[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === "string" || typeof item === "number")
+  );
+}
+
+/**
+ * Fields whose value differs between the audit row's before and after snapshots. Lists (roles,
+ * permissions, branches) are reduced to what was removed and what was added.
+ */
+export function changedFields(before: unknown, after: unknown): FieldChange[] {
   const left = isRecord(before) ? before : {};
   const right = isRecord(after) ? after : {};
   const fields = [...new Set([...Object.keys(left), ...Object.keys(right)])];
   return fields
     .filter((field) => JSON.stringify(left[field]) !== JSON.stringify(right[field]))
-    .map((field) => ({ field, from: show(left[field]), to: show(right[field]) }));
+    .map((field) => {
+      const from = left[field];
+      const to = right[field];
+      if (isPlainList(from) && isPlainList(to)) {
+        const removed = from.filter((item) => !to.includes(item));
+        const added = to.filter((item) => !from.includes(item));
+        return { field, from: show(removed), to: show(added), list: true };
+      }
+      return { field, from: show(from), to: show(to), list: false };
+    });
 }
 
 function Entry({ entry }: { entry: AuditEntryDto }) {
@@ -65,7 +89,9 @@ function Entry({ entry }: { entry: AuditEntryDto }) {
             <div key={change.field} className="break-words">
               <dt className="inline font-medium text-foreground">{change.field}: </dt>
               <dd className="inline">
-                {change.from} → {change.to}
+                {change.list
+                  ? `removed ${change.from}, added ${change.to}`
+                  : `${change.from} → ${change.to}`}
               </dd>
             </div>
           ))}

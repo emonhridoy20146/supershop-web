@@ -217,7 +217,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">{props.toolbar}</div>
         <div className="flex items-center gap-2" data-print="hide">
           {props.exportRows ? (

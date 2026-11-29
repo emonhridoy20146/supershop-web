@@ -48,7 +48,10 @@ export function PageHeader({
               <li key={`${crumb.label}-${index}`} className="flex items-center gap-1">
                 {index > 0 ? <ChevronRight className="size-3.5" aria-hidden /> : null}
                 {crumb.href ? (
-                  <Link href={crumb.href} className="hover:text-foreground hover:underline">
+                  <Link
+                    href={crumb.href}
+                    className="inline-flex min-h-11 items-center hover:text-foreground hover:underline sm:min-h-0"
+                  >
                     {crumb.label}
                   </Link>
                 ) : (

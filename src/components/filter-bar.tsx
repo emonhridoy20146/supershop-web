@@ -19,6 +19,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { cn } from "@/lib/cn";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 /** Radix Select cannot hold an empty value; "" (no filter) is shown as this option. */
@@ -55,10 +56,13 @@ function SearchBox({
   value,
   onChange,
   placeholder,
+  compact = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  /** Leaves room for a date range on the same row. */
+  compact?: boolean;
 }) {
   const [text, setText] = useState(value);
   const debounced = useDebouncedValue(text, 250);
@@ -87,7 +91,12 @@ function SearchBox({
   }, []);
 
   return (
-    <div className="relative min-w-0 flex-1 sm:max-w-sm">
+    <div
+      className={cn(
+        "relative min-w-0 basis-full sm:flex-1 sm:basis-auto",
+        compact ? "sm:max-w-64" : "sm:max-w-sm",
+      )}
+    >
       <Search
         className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden
@@ -114,24 +123,6 @@ function FilterControls({
 }) {
   return (
     <>
-      {filters.map((filter) => (
-        <Select
-          key={filter.key}
-          value={filter.value === "" ? ANY : filter.value}
-          onValueChange={(value) => filter.onChange(value === ANY ? "" : value)}
-        >
-          <SelectTrigger className="sm:w-44" aria-label={filter.label}>
-            <SelectValue placeholder={filter.label} />
-          </SelectTrigger>
-          <SelectContent>
-            {filter.options.map((option) => (
-              <SelectItem key={option.value} value={option.value === "" ? ANY : option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ))}
       {dateRange ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
@@ -179,6 +170,24 @@ function FilterControls({
           </Select>
         </div>
       ) : null}
+      {filters.map((filter) => (
+        <Select
+          key={filter.key}
+          value={filter.value === "" ? ANY : filter.value}
+          onValueChange={(value) => filter.onChange(value === ANY ? "" : value)}
+        >
+          <SelectTrigger className="sm:w-40" aria-label={filter.label}>
+            <SelectValue placeholder={filter.label} />
+          </SelectTrigger>
+          <SelectContent>
+            {filter.options.map((option) => (
+              <SelectItem key={option.value} value={option.value === "" ? ANY : option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ))}
     </>
   );
 }
@@ -205,10 +214,10 @@ export function FilterBar({
   const hasFilters = filters.length > 0 || dateRange !== undefined;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {search ? <SearchBox {...search} /> : null}
+      {search ? <SearchBox {...search} compact={dateRange !== undefined} /> : null}
       {hasFilters ? (
         <>
-          <div className="hidden flex-wrap items-center gap-2 sm:flex">
+          <div className="hidden sm:contents">
             <FilterControls filters={filters} dateRange={dateRange} />
           </div>
           <Sheet>
