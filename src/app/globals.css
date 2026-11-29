@@ -58,6 +58,10 @@
   --sidebar-border: oklch(0.92 0.005 160);
   --sidebar-accent: oklch(0.93 0.02 160);
 
+  /* Printed labels and documents: white paper and black ink in every theme (scanners need it). */
+  --paper: oklch(1 0 0);
+  --ink: oklch(0 0 0);
+
   /* Row and cell rhythm; [data-density="compact"] tightens it (05 §6a). */
   --cell-py: 0.75rem;
   --row-gap: 1rem;
@@ -115,6 +119,8 @@
   --font-mono: var(--font-geist-mono);
 
   --color-background: var(--background);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -197,4 +203,15 @@
   [data-print="hide"] {
     display: none !important;
   }
+  /* A screen that prints labels renders them into a root of its own; nothing else is printed. */
+  body:has(> [data-print-root]) > :not([data-print-root]) {
+    display: none !important;
+  }
+  [data-print-root] {
+    display: block !important;
+  }
+}
+
+[data-print-root] {
+  display: none;
 }

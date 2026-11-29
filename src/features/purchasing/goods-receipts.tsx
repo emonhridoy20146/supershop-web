@@ -25,6 +25,7 @@ import {
   Paperclip,
   Pencil,
   Plus,
+  Printer,
   Send,
   Trash2,
   Undo2,
@@ -1217,8 +1218,17 @@ export function GoodsReceiptPage({ id }: { id: string }) {
       </Button>
     ) : undefined;
 
-  const actions =
-    draft && can("grn.create")
+  const actions = [
+    ...(can("label.print")
+      ? [
+          {
+            label: "Print labels",
+            icon: Printer,
+            onSelect: () => router.push(`/products/labels?receipt=${data.id}`),
+          },
+        ]
+      : []),
+    ...(draft && can("grn.create")
       ? [
           {
             label: "Edit draft",
@@ -1232,7 +1242,8 @@ export function GoodsReceiptPage({ id }: { id: string }) {
             onSelect: () => setConfirming("delete"),
           },
         ]
-      : [];
+      : []),
+  ];
 
   return (
     <>

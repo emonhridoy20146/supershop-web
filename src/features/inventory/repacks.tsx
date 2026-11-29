@@ -12,7 +12,7 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowRight, PackageOpen, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, PackageOpen, Plus, Printer, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -625,6 +625,16 @@ export function RepackPage({ id }: { id: string }) {
         { label: "Location", value: `${data.location.code} · ${data.location.name}` },
         { label: "Wastage", value: <Qty value={milliQty(data.wastageMilli)} unit={unit} /> },
       ]}
+      primaryAction={
+        can("label.print") ? (
+          <Button asChild>
+            <Link href={`/products/labels?repack=${data.id}`}>
+              <Printer aria-hidden />
+              Print labels
+            </Link>
+          </Button>
+        ) : undefined
+      }
       tabs={[
         {
           value: "lines",
