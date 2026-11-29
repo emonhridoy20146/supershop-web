@@ -24,7 +24,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex",
         wide ? "md:w-16 lg:w-64" : "w-16",
       )}
-      aria-label="Main navigation"
+      aria-label="Sidebar"
     >
       <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-3">
         <span className="grid size-9 shrink-0 place-content-center rounded-lg bg-primary text-primary-foreground">
@@ -34,7 +34,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           {me.business.name}
         </span>
       </div>
-      <nav className="flex flex-1 flex-col gap-4 overflow-y-auto p-2">
+      <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-4 overflow-y-auto p-2">
         {NAVIGATION.map((section) => {
           const items = section.items.filter((item) => isVisible(item, canAny));
           if (items.length === 0) return null;

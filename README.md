@@ -13,3 +13,16 @@ pnpm build
 
 Requires the `shared` project in `../shared` and the API (`../api`). The browser calls
 same-origin `/api/*`, which Next.js forwards to `API_URL`. Documentation: `../docs`.
+
+## End-to-end tests
+
+Playwright drives a running web app that talks to a running API with a seeded database
+(`../docs/PROGRESS.md` has the local commands). They are not part of `pnpm check`.
+
+```bash
+E2E_BASE_URL=http://localhost:3000 E2E_PASSWORD='<the seeded owner password>' pnpm test:e2e
+```
+
+`E2E_USERNAME` defaults to `owner`. The password is `SEED_OWNER_PASSWORD` from the API's `.env`;
+never commit it. Chromium must be available to Playwright (`pnpm exec playwright install chromium`
+on a fresh machine). Reports go to `playwright-report/` and `test-results/` (git-ignored).
