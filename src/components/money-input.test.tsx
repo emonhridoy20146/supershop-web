@@ -69,4 +69,12 @@ describe("MoneyInput", () => {
     await userEvent.type(screen.getByLabelText("Amount"), "-12.5");
     expect(onChange).toHaveBeenLastCalledWith(-1250);
   });
+
+  it("replaces the amount when typing after Tab instead of appending to it", async () => {
+    const onChange = vi.fn();
+    render(<Harness initial={50_000 as Paisa} onChange={onChange} />);
+    await userEvent.tab();
+    await userEvent.keyboard("7");
+    expect(onChange).toHaveBeenLastCalledWith(700);
+  });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { formatBDT, paisa, parseTaka, type Paisa } from "@supershop/shared";
-import { useState, type ComponentProps } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { inputClassName } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 
@@ -28,6 +28,15 @@ export function MoneyInput({
   allowNegative?: boolean;
 }) {
   const [text, setText] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // Focus reformats the text, which drops the browser's select-all; select it again right after
+  // that render so typing after Tab replaces the amount instead of appending to it.
+  const selectOnRender = useRef(false);
+  useLayoutEffect(() => {
+    if (!selectOnRender.current) return;
+    selectOnRender.current = false;
+    if (inputRef.current && document.activeElement === inputRef.current) inputRef.current.select();
+  });
   const display = text ?? (value === null ? "" : formatBDT(value, { symbol: false }));
 
   const commit = (raw: string) => {
@@ -60,18 +69,14 @@ export function MoneyInput({
       </span>
       <input
         {...props}
+        ref={inputRef}
         type="text"
         inputMode="decimal"
         autoComplete="off"
         value={display}
         onFocus={(event) => {
+          selectOnRender.current = true;
           setText(value === null ? "" : formatBDT(value, { symbol: false }).replaceAll(",", ""));
-          // Reformatting on focus would drop the browser's select-all, so typing after Tab
-          // would append to the old amount. Select the whole value once it is in place.
-          const input = event.currentTarget;
-          requestAnimationFrame(() => {
-            if (document.activeElement === input) input.select();
-          });
           onFocus?.(event);
         }}
         onChange={(event) => {
