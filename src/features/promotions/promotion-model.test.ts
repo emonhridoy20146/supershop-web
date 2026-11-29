@@ -157,3 +157,19 @@ describe("promotion form", () => {
     });
   });
 });
+
+describe("promotion editor messages", () => {
+  it("rewords schema messages for empty fields", async () => {
+    const { friendlyIssue } = await import("./promotion-form");
+    expect(friendlyIssue("name", "Required")).toBe("Enter a name");
+    expect(friendlyIssue("config.percentBp", "Rate must be a whole number of basis points")).toBe(
+      "Write a percentage, e.g. 10 or 12.5",
+    );
+    expect(
+      friendlyIssue("config.pricePaisa", "Invalid input: expected number, received null"),
+    ).toBe("Enter the amount");
+    expect(friendlyIssue("targets", "Choose the items the promotion applies to")).toBe(
+      "Choose the items the promotion applies to",
+    );
+  });
+});

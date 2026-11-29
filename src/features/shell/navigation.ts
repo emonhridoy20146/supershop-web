@@ -10,6 +10,7 @@ import {
   Package,
   ScrollText,
   Settings,
+  TicketPercent,
   Timer,
   ShieldCheck,
   Store,
@@ -167,6 +168,14 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ["customer.view"],
         primary: true,
         keywords: ["clients", "members", "points", "loyalty", "groups", "phone"],
+      },
+      {
+        href: "/promotions",
+        label: "Promotions",
+        icon: TicketPercent,
+        anyOf: ["promotion.view"],
+        primary: true,
+        keywords: ["offers", "discounts", "coupons", "deals", "buy one get one", "bundle"],
       },
       {
         href: "/credit",
