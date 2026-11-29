@@ -1,0 +1,290 @@
+"use client";
+
+import { normalizeBdPhone, uuidv7, type CustomerDto } from "@supershop/shared";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Field, FormError } from "@/components/form/field";
+import { FormLayout, FormSection } from "@/components/form/form-layout";
+import { PageHeader } from "@/components/page-header";
+import { ErrorState, PageSkeleton } from "@/components/states";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { errorMessage, isStale } from "@/features/settings/common";
+import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
+import { changedValues } from "@/features/settings/form-values";
+import { ApiError } from "@/lib/api";
+import { useAllCustomerGroups, useCustomer, useCustomerMutation } from "./api";
+
+/** CUS-01: a customer's contact details; addresses are kept on the customer page. */
+function CustomerForm({ customer }: { customer?: CustomerDto }) {
+  const router = useRouter();
+  const groups = useAllCustomerGroups("active");
+  const mutation = useCustomerMutation();
+  const current = customer ?? null;
+  const [id] = useState(() => current?.id ?? uuidv7());
+  const [addressId] = useState(() => uuidv7());
+  const [name, setName] = useState(current?.name ?? "");
+  const [phone, setPhone] = useState(current?.phone ?? "");
+  const [email, setEmail] = useState(current?.email ?? "");
+  const [groupId, setGroupId] = useState(current?.group?.id ?? "");
+  const [consent, setConsent] = useState(current?.marketingConsent ?? false);
+  const [notes, setNotes] = useState(current?.notes ?? "");
+  const [addressLine, setAddressLine] = useState("");
+  const [area, setArea] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [touched, setTouched] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const touch = () => setTouched(true);
+
+  const submit = () => {
+    const problems: Record<string, string> = {};
+    if (!name.trim()) problems.name = "Enter the customer's name";
+    const normalized = phone.trim() ? normalizeBdPhone(phone) : null;
+    if (phone.trim() && normalized === null)
+      problems.phone = "Enter a Bangladeshi mobile number, e.g. 01712 345678";
+    setErrors(problems);
+    if (Object.keys(problems).length > 0) return;
+    setFormError(null);
+    const body = {
+      name: name.trim(),
+      phone: normalized,
+      email: email.trim() || null,
+      groupId: groupId || null,
+      marketingConsent: consent,
+      notes: notes.trim() || null,
+    };
+    const request = current
+      ? {
+          method: "patch" as const,
+          path: `/customers/${current.id}`,
+          body: {
+            ...changedValues(body, { ...current, groupId: current.group?.id ?? null }),
+            ifUnmodifiedSince: current.updatedAt,
+          },
+        }
+      : {
+          method: "post" as const,
+          path: "/customers",
+          body: {
+            id,
+            ...body,
+            addresses: addressLine.trim()
+              ? [
+                  {
+                    id: addressId,
+                    label: "Home",
+                    line: addressLine.trim(),
+                    area: area.trim() || null,
+                    isDefault: true,
+                  },
+                ]
+              : [],
+          },
+        };
+    if (current && Object.keys(request.body).length === 1) {
+      router.push(`/customers/${current.id}`);
+      return;
+    }
+    mutation.mutate(request, {
+      onSuccess: () => {
+        setSaved(true);
+        toast.success(current ? "Customer saved" : `${body.name} added`);
+        router.push(`/customers/${id}`);
+      },
+      onError: (error) => {
+        if (error instanceof ApiError)
+          setErrors(
+            Object.fromEntries(
+              error.fieldErrors.map((issue) => [
+                issue.path.startsWith("addresses") ? "address" : issue.path,
+                issue.message,
+              ]),
+            ),
+          );
+        setFormError(
+          isStale(error)
+            ? "Someone else changed this customer. Reload the page and try again."
+            : errorMessage(error),
+        );
+      },
+    });
+  };
+
+  return (
+    <FormLayout
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+      dirty={touched && !saved}
+      pending={mutation.isPending}
+      submitLabel={current ? "Save customer" : "Add customer"}
+      onCancel={() => router.push(current ? `/customers/${current.id}` : "/customers")}
+      error={<FormError message={formError} />}
+    >
+      <FormSection title="Contact" description="The phone number finds the customer at the till.">
+        <Field id="customer-name" label="Name" required error={errors.name}>
+          <Input
+            id="customer-name"
+            value={name}
+            onChange={(event) => {
+              touch();
+              setName(event.target.value);
+            }}
+            maxLength={120}
+            autoComplete="off"
+            aria-invalid={errors.name ? true : undefined}
+          />
+        </Field>
+        <Field
+          id="customer-phone"
+          label="Mobile number"
+          hint="Unique per customer; SMS receipts and points go to it."
+          error={errors.phone}
+        >
+          <Input
+            id="customer-phone"
+            value={phone}
+            onChange={(event) => {
+              touch();
+              setErrors((all) => ({ ...all, phone: "" }));
+              setPhone(event.target.value);
+            }}
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="01XXXXXXXXX"
+            className="tabular-nums"
+            aria-invalid={errors.phone ? true : undefined}
+          />
+        </Field>
+        <Field id="customer-email" label="Email" error={errors.email}>
+          <Input
+            id="customer-email"
+            type="email"
+            value={email}
+            onChange={(event) => {
+              touch();
+              setEmail(event.target.value);
+            }}
+            maxLength={200}
+            autoComplete="off"
+            aria-invalid={errors.email ? true : undefined}
+          />
+        </Field>
+        <Field id="customer-group" label="Group" error={errors.groupId}>
+          <SelectControl
+            id="customer-group"
+            value={groupId}
+            onChange={(value) => {
+              touch();
+              setGroupId(value);
+            }}
+            placeholder="No group"
+            noneLabel="No group"
+            options={(groups.data ?? []).map((group) => ({ value: group.id, label: group.name }))}
+          />
+        </Field>
+        <div className="md:col-span-2">
+          <SwitchRow
+            id="customer-consent"
+            label="Agrees to marketing messages"
+            description="Offers by SMS and email. Receipts and points messages are sent either way."
+            checked={consent}
+            onCheckedChange={(value) => {
+              touch();
+              setConsent(value);
+            }}
+          />
+        </div>
+        <Field id="customer-notes" label="Notes" className="md:col-span-2">
+          <Textarea
+            id="customer-notes"
+            value={notes}
+            onChange={(event) => {
+              touch();
+              setNotes(event.target.value);
+            }}
+            maxLength={1000}
+            rows={2}
+          />
+        </Field>
+      </FormSection>
+      {current ? null : (
+        <FormSection title="Address" description="Optional; for home delivery. Add more later.">
+          <Field
+            id="customer-address"
+            label="Address"
+            error={errors.address}
+            className="md:col-span-2"
+          >
+            <Input
+              id="customer-address"
+              value={addressLine}
+              onChange={(event) => {
+                touch();
+                setAddressLine(event.target.value);
+              }}
+              maxLength={300}
+              placeholder="House, road, village or ward"
+            />
+          </Field>
+          <Field id="customer-area" label="Area">
+            <Input
+              id="customer-area"
+              value={area}
+              onChange={(event) => {
+                touch();
+                setArea(event.target.value);
+              }}
+              maxLength={120}
+              placeholder="e.g. Gaibandha Sadar"
+            />
+          </Field>
+        </FormSection>
+      )}
+    </FormLayout>
+  );
+}
+
+export function CustomerNew() {
+  return (
+    <>
+      <PageHeader
+        title="Add customer"
+        breadcrumbs={[{ label: "Customers", href: "/customers" }, { label: "New" }]}
+      />
+      <CustomerForm />
+    </>
+  );
+}
+
+export function CustomerEdit({ id }: { id: string }) {
+  const customer = useCustomer(id);
+  const crumbs = [{ label: "Customers", href: "/customers" }];
+  if (customer.isPending || customer.isError)
+    return (
+      <>
+        <PageHeader title="Edit customer" breadcrumbs={crumbs} />
+        {customer.isPending ? (
+          <PageSkeleton />
+        ) : (
+          <ErrorState error={customer.error} onRetry={() => void customer.refetch()} />
+        )}
+      </>
+    );
+  return (
+    <>
+      <PageHeader
+        title={`Edit ${customer.data.name}`}
+        breadcrumbs={[
+          ...crumbs,
+          { label: customer.data.name, href: `/customers/${id}` },
+          { label: "Edit" },
+        ]}
+      />
+      <CustomerForm key={customer.data.updatedAt} customer={customer.data} />
+    </>
+  );
+}

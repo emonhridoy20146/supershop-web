@@ -14,6 +14,7 @@ function category(id: string, name: string, parent: string | null, sortOrder = 0
     image: null,
     isActive: true,
     productCount: 0,
+    pointsExcluded: false,
     childCount: 0,
     createdAt: "2026-11-29T00:00:00.000Z",
     updatedAt: "2026-11-29T00:00:00.000Z",
