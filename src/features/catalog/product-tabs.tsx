@@ -29,6 +29,7 @@ import { EmptyState, ErrorState } from "@/components/states";
 import { StatusBadge, type Status } from "@/components/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/misc";
 import {
   Table,
@@ -53,6 +55,7 @@ import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useProductMutation, useVariantBranch } from "./api";
+import { useAllPriceGroups } from "./price-groups";
 
 function Loading() {
   return (
@@ -381,7 +384,11 @@ function BranchSettingsFields({
         label="Branch price"
         hint={
           canPrice
-            ? `Leave empty to sell at the base price (${formatBDT(paisa(variant.pricePaisa))}). Takes effect at once and is kept in the price history.`
+            ? `Leave empty to sell at the ${
+                data.groupPricePaisa !== null
+                  ? `price group's price (${formatBDT(paisa(data.groupPricePaisa))})`
+                  : `base price (${formatBDT(paisa(variant.pricePaisa))})`
+              }. Takes effect at once and is kept in the price history.`
             : "Changing prices needs the price permission."
         }
         error={errors.override}
@@ -481,6 +488,13 @@ const PRICE_STATUS_LABEL: Readonly<Record<PriceChangeStatus, string>> = {
   failed: "Failed",
 };
 
+/** Where a price change applies: one branch, a price group, or the base price. */
+function whereOf(change: PriceChangeDto): string {
+  if (change.branch) return change.branch.code;
+  if (change.priceGroup) return `Group ${change.priceGroup.code}`;
+  return "All branches";
+}
+
 function ChangePriceDialog({
   product,
   open,
@@ -495,6 +509,10 @@ function ChangePriceDialog({
     product.variants.find((variant) => variant.isDefault)?.id ?? product.variants[0]?.id ?? "",
   );
   const [price, setPrice] = useState<Paisa | null>(null);
+  const [groupId, setGroupId] = useState("");
+  const [removeGroupPrice, setRemoveGroupPrice] = useState(false);
+  const groups = useAllPriceGroups("active");
+  const group = (groups.data ?? []).find((entry) => entry.id === groupId) ?? null;
   const [when, setWhen] = useState("");
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -505,6 +523,8 @@ function ChangePriceDialog({
   const close = (next: boolean) => {
     if (!next) {
       setPrice(null);
+      setGroupId("");
+      setRemoveGroupPrice(false);
       setWhen("");
       setReason("");
       setErrors({});
@@ -516,8 +536,9 @@ function ChangePriceDialog({
 
   const submit = async () => {
     const problems: Record<string, string> = {};
-    if (price === null) problems.price = "Enter the new price";
-    else if (variant?.mrpPaisa != null && price > variant.mrpPaisa)
+    const removing = group !== null && removeGroupPrice;
+    if (price === null && !removing) problems.price = "Enter the new price";
+    else if (price !== null && !removing && variant?.mrpPaisa != null && price > variant.mrpPaisa)
       problems.price = "The price cannot be above the MRP";
     let effectiveAt: string | undefined;
     if (when) {
@@ -537,12 +558,19 @@ function ChangePriceDialog({
           id,
           variantId,
           branchId: null,
-          newPricePaisa: price,
+          priceGroupId: group?.id ?? null,
+          newPricePaisa: removing ? null : price,
           ...(effectiveAt ? { effectiveAt } : {}),
           reason: reason.trim() || null,
         },
       });
-      toast.success(effectiveAt ? "Price change scheduled" : "Price changed");
+      toast.success(
+        effectiveAt
+          ? "Price change scheduled"
+          : removing
+            ? `${group?.code ?? ""} price removed`
+            : "Price changed",
+      );
       close(false);
     } catch (error) {
       setFormError(errorMessage(error));
@@ -563,7 +591,8 @@ function ChangePriceDialog({
           <DialogHeader>
             <DialogTitle>Change the selling price</DialogTitle>
             <DialogDescription>
-              The base price, used by every branch without its own price. Every change is kept.
+              The base price, or the price of a price group (zone). A branch charges its own price,
+              else its group&apos;s, else the base price. Every change is kept.
             </DialogDescription>
           </DialogHeader>
           <FormError message={formError} />
@@ -576,6 +605,47 @@ function ChangePriceDialog({
               options={variantChoices(product)}
             />
           </Field>
+          {(groups.data ?? []).length > 0 ? (
+            <Field
+              id="price-target"
+              label="Price for"
+              hint={
+                group
+                  ? `Branches in ${group.name} (${group.branchCount}).`
+                  : "Every branch without its own or a group price."
+              }
+            >
+              <SelectControl
+                id="price-target"
+                value={groupId}
+                onChange={(value) => {
+                  setGroupId(value);
+                  setRemoveGroupPrice(false);
+                }}
+                placeholder="Base price"
+                noneLabel="Base price (all branches)"
+                options={(groups.data ?? []).map((entry) => ({
+                  value: entry.id,
+                  label: `Group ${entry.code} · ${entry.name}`,
+                }))}
+              />
+            </Field>
+          ) : null}
+          {group ? (
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="price-remove-group"
+                checked={removeGroupPrice}
+                onCheckedChange={(value) => {
+                  setRemoveGroupPrice(value === true);
+                  setErrors((all) => ({ ...all, price: "" }));
+                }}
+              />
+              <Label htmlFor="price-remove-group" className="text-sm font-normal leading-snug">
+                Remove the {group.code} price: its branches go back to the base price.
+              </Label>
+            </div>
+          ) : null}
           {variant ? (
             <p className="text-sm text-muted-foreground">
               Now <Money value={paisa(variant.pricePaisa)} className="text-foreground" />
@@ -597,6 +667,7 @@ function ChangePriceDialog({
             >
               <MoneyInput
                 id="price-new"
+                disabled={group !== null && removeGroupPrice}
                 value={price}
                 onChange={setPrice}
                 onInputError={(message) => setErrors((all) => ({ ...all, price: message ?? "" }))}
@@ -713,7 +784,7 @@ export function PricesTab({ product }: { product: ProductDto }) {
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell>{change.branch ? change.branch.code : "All branches"}</TableCell>
+                    <TableCell>{whereOf(change)}</TableCell>
                     <TableCell className="text-right">
                       {change.oldPricePaisa === null ? (
                         "Base"
@@ -761,8 +832,7 @@ export function PricesTab({ product }: { product: ProductDto }) {
                   )}
                 </div>
                 <span className="text-sm text-muted-foreground">
-                  {formatDateTime(change.effectiveAt)} ·{" "}
-                  {change.branch ? change.branch.code : "All branches"}
+                  {formatDateTime(change.effectiveAt)} · {whereOf(change)}
                 </span>
                 <div className="flex items-center justify-between gap-2">
                   <StatusBadge
