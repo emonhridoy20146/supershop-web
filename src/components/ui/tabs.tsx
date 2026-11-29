@@ -15,9 +15,27 @@ export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrim
   );
 }
 
-export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) {
+/** Keeps the chosen tab in view when the tab list scrolls sideways (narrow screens). */
+function reveal(element: HTMLElement) {
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+export function TabsTrigger({
+  className,
+  onFocus,
+  onClick,
+  ...props
+}: ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
+      onFocus={(event) => {
+        reveal(event.currentTarget);
+        onFocus?.(event);
+      }}
+      onClick={(event) => {
+        reveal(event.currentTarget);
+        onClick?.(event);
+      }}
       className={cn(
         "-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground sm:min-h-9",
         className,

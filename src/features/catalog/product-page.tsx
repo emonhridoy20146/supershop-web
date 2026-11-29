@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { useSession } from "@/features/auth/session";
 import { formatPercent } from "@/lib/format";
 import { useProduct } from "./api";
+import { BundleTab, QuantityPricesTab } from "./product-extras";
 import { ProductForm } from "./product-form";
 import { BranchesTab, ImagesTab, PricesTab } from "./product-tabs";
 import { StatusDialog, VariantsTab } from "./product-variants";
@@ -101,6 +102,12 @@ export function ProductPage({ id }: { id: string }) {
             content: <BranchesTab product={data} canEdit={canEdit} />,
           },
           { value: "prices", label: "Prices", content: <PricesTab product={data} /> },
+          {
+            value: "quantity-prices",
+            label: "Quantity prices",
+            content: <QuantityPricesTab product={data} />,
+          },
+          { value: "bundle", label: "Bundle", content: <BundleTab product={data} /> },
         ]}
         timeline={{ entityType: "product", entityId: data.id }}
       />
