@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  formatBDT,
   businessDateSchema,
   milliQty,
   paisa,
+  type Paisa,
   repackSplit,
   uuidv7,
   type CatalogSearchResultDto,
@@ -24,6 +26,7 @@ import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { Money, Qty } from "@/components/money";
+import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/page-header";
 import { QtyInput } from "@/components/qty-input";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
@@ -222,6 +225,8 @@ interface Output {
   readonly content: MilliQty | null;
   readonly batchNo: string;
   readonly expiryDate: string;
+  /** MRP printed on the new packs; the SKU's MRP when empty (CAT-18, CAT-25). */
+  readonly mrp: Paisa | null;
 }
 
 function ItemPicker({
@@ -335,6 +340,7 @@ export function RepackNew() {
             contentMilli: output.content,
             batchNo: output.batchNo.trim() || null,
             expiryDate: output.expiryDate || null,
+            mrpPaisa: output.mrp,
           })),
           notes: notes.trim() || null,
         },
@@ -451,6 +457,7 @@ export function RepackNew() {
                   content: null,
                   batchNo: "",
                   expiryDate: "",
+                  mrp: item.mrpPaisa === null ? null : paisa(item.mrpPaisa),
                 },
               ]);
             }}
@@ -544,6 +551,22 @@ export function RepackNew() {
                         onChange={(event) =>
                           setOutput(output.key, { expiryDate: event.target.value })
                         }
+                      />
+                    </Field>
+                    <Field
+                      id={`mrp-${output.key}`}
+                      label="MRP on pack"
+                      error={errors[`mrp-${output.key}`]}
+                      className="md:w-32"
+                    >
+                      <MoneyInput
+                        id={`mrp-${output.key}`}
+                        value={output.mrp}
+                        onChange={(mrp) => {
+                          setOutput(output.key, { mrp });
+                          setError(`mrp-${output.key}`, "");
+                        }}
+                        onInputError={(message) => setError(`mrp-${output.key}`, message ?? "")}
                       />
                     </Field>
                     <Button
@@ -697,6 +720,9 @@ export function RepackPage({ id }: { id: string }) {
                               {output.batch?.batchNo ? ` · batch ${output.batch.batchNo}` : ""}
                               {output.batch?.expiryDate
                                 ? ` · expires ${formatDate(output.batch.expiryDate)}`
+                                : ""}
+                              {output.mrpPaisa !== null
+                                ? ` · MRP ${formatBDT(paisa(output.mrpPaisa))}`
                                 : ""}
                             </span>
                           </div>

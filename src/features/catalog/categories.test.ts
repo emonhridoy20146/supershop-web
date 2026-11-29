@@ -52,3 +52,11 @@ describe("category tree", () => {
     expect(categoryOptions(list)[1]).toEqual({ value: "oil", label: "grocery › Oil" });
   });
 });
+
+describe("product search words (CAT-26)", () => {
+  it("splits words typed one per line or with commas", async () => {
+    const { splitAliases } = await import("./product-form");
+    expect(splitAliases("alu, potato\n\n  batata ,")).toEqual(["alu", "potato", "batata"]);
+    expect(splitAliases("")).toEqual([]);
+  });
+});

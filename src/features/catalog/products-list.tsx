@@ -7,6 +7,7 @@ import {
   SALE_TYPES,
   type ProductListItemDto,
   type ProductStatus,
+  type RestrictedClass,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, CircleCheck, Globe, Grid3x3, Package, PackageX, Plus } from "lucide-react";
@@ -101,6 +102,13 @@ function Price({ product }: { product: ProductListItemDto }) {
   );
 }
 
+/** Short names of the restricted classes for list badges (CAT-20). */
+const RESTRICTED_SHORT: Readonly<Record<RestrictedClass, string>> = {
+  tobacco: "Tobacco",
+  infant_formula: "Infant formula",
+  banned_packaging: "Banned packaging",
+};
+
 const columns: ColumnDef<ProductListItemDto>[] = [
   {
     id: "name",
@@ -109,9 +117,14 @@ const columns: ColumnDef<ProductListItemDto>[] = [
       <div className="flex min-w-0 items-center gap-3">
         <ProductThumb url={row.original.image?.url} />
         <div className="flex min-w-0 flex-col">
-          <Link href={`/products/${row.original.id}`} className="font-medium hover:underline">
-            {row.original.name}
-          </Link>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Link href={`/products/${row.original.id}`} className="font-medium hover:underline">
+              {row.original.name}
+            </Link>
+            {row.original.restrictedClass ? (
+              <Badge tone="warning">{RESTRICTED_SHORT[row.original.restrictedClass]}</Badge>
+            ) : null}
+          </span>
           <span className="truncate text-xs text-muted-foreground">
             {row.original.defaultVariant ? (
               <span className="font-mono">{row.original.defaultVariant.sku}</span>

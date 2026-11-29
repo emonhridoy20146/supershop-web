@@ -11,8 +11,13 @@ import {
   SALE_TYPES,
   skuSchema,
   slugSchema,
+  MAX_SEARCH_ALIASES,
+  RESTRICTED_CLASS_LABELS,
+  RESTRICTED_CLASSES,
+  searchAliasesSchema,
   STORAGE_CONDITION_LABELS,
   STORAGE_CONDITIONS,
+  type RestrictedClass,
   textSchema,
   uuidv7,
   type Paisa,
@@ -76,7 +81,26 @@ const productShape = {
   allergens: blankToNull(textSchema(500)),
   storageCondition: z.string(),
   storageInstructions: blankToNull(textSchema(200)),
+  bfsaNo: blankToNull(textSchema(60)),
+  bfsaValidUntil: z.string(),
+  restrictedClass: z.string(),
+  searchAliases: z.string().superRefine((value, ctx) => {
+    const result = searchAliasesSchema.safeParse(splitAliases(value));
+    if (!result.success)
+      ctx.addIssue({
+        code: "custom",
+        message: result.error.issues[0]?.message ?? "Check the words",
+      });
+  }),
 };
+
+/** Search words typed one per line or separated by commas. */
+export function splitAliases(value: string): string[] {
+  return value
+    .split(/[\n,]/)
+    .map((word) => word.trim())
+    .filter(Boolean);
+}
 
 /** The first variant, entered with a new product (every product sells at least one SKU). */
 const firstVariantShape = {
@@ -137,6 +161,10 @@ const PRODUCT_FIELDS = [
   "allergens",
   "storageCondition",
   "storageInstructions",
+  "bfsaNo",
+  "bfsaValidUntil",
+  "restrictedClass",
+  "searchAliases",
 ] as const;
 
 const ALIASES = {
@@ -170,6 +198,10 @@ function productDefaults(product: ProductDto | null, vatRateBp: number): CreateI
     allergens: product?.allergens ?? "",
     storageCondition: product?.storageCondition ?? "",
     storageInstructions: product?.storageInstructions ?? "",
+    bfsaNo: product?.bfsaNo ?? "",
+    bfsaValidUntil: product?.bfsaValidUntil ?? "",
+    restrictedClass: product?.restrictedClass ?? "",
+    searchAliases: (product?.searchAliases ?? []).join("\n"),
     variantName: "",
     sku: "",
     pricePaisa: null,
@@ -201,6 +233,11 @@ function productBody(values: z.output<typeof editSchema>) {
         ? null
         : (values.storageCondition as (typeof STORAGE_CONDITIONS)[number]),
     storageInstructions: values.storageInstructions,
+    bfsaNo: values.bfsaNo,
+    bfsaValidUntil: values.bfsaValidUntil || null,
+    restrictedClass:
+      values.restrictedClass === "" ? null : (values.restrictedClass as RestrictedClass),
+    searchAliases: splitAliases(values.searchAliases),
   };
 }
 
@@ -231,9 +268,9 @@ export function ProductForm({ product }: { product?: ProductDto }) {
     defaultValues: productDefaults(current, business.data?.defaultVatRateBp ?? 1500),
   });
   const { errors, isDirty } = form.formState;
-  const [barcodeMode, trackExpiry, categoryId, brandId] = useWatch({
+  const [barcodeMode, trackExpiry, categoryId, brandId, restrictedClass] = useWatch({
     control: form.control,
-    name: ["barcodeMode", "trackExpiry", "categoryId", "brandId"],
+    name: ["barcodeMode", "trackExpiry", "categoryId", "brandId", "restrictedClass"],
   });
 
   // Inactive choices stay listed only while this product still uses them.
@@ -598,6 +635,70 @@ export function ProductForm({ product }: { product?: ProductDto }) {
           className="md:col-span-2"
         >
           <Input {...text("allergens", { maxLength: 500 })} />
+        </Field>
+        <Field
+          id="product-bfsaNo"
+          label="BFSA registration number"
+          hint="Food products: printed on repack labels, which cannot print without it."
+          error={errors.bfsaNo?.message}
+        >
+          <Input {...text("bfsaNo", { maxLength: 60 })} />
+        </Field>
+        <Field
+          id="product-bfsaValidUntil"
+          label="Registration valid until"
+          hint="Repack labels are refused after this date."
+          error={errors.bfsaValidUntil?.message}
+        >
+          <Input {...text("bfsaValidUntil", { type: "date" })} />
+        </Field>
+        <Field
+          id="product-restrictedClass"
+          label="Restricted class"
+          hint={
+            restrictedClass === "tobacco"
+              ? "Hidden online; not sold at branches flagged near a school or hospital."
+              : restrictedClass === "infant_formula"
+                ? "Never discounted or promoted (breast-milk substitute law)."
+                : restrictedClass === "banned_packaging"
+                  ? "Cannot be ordered or received."
+                  : "Most products have none."
+          }
+          error={errors.restrictedClass?.message}
+        >
+          <Controller
+            control={form.control}
+            name="restrictedClass"
+            render={({ field }) => (
+              <SelectControl
+                id="product-restrictedClass"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="None"
+                noneLabel="None"
+                options={RESTRICTED_CLASSES.map((value) => ({
+                  value,
+                  label: RESTRICTED_CLASS_LABELS[value],
+                }))}
+                disabled={!canEdit}
+              />
+            )}
+          />
+        </Field>
+      </FormSection>
+
+      <FormSection
+        title="Search words"
+        description="Other names people use for this product, so the POS and the storefront find it."
+      >
+        <Field
+          id="product-searchAliases"
+          label="Search words"
+          hint={`One per line or separated by commas, e.g. alu, potato. Up to ${MAX_SEARCH_ALIASES}.`}
+          error={errors.searchAliases?.message}
+          className="md:col-span-2"
+        >
+          <Textarea {...text("searchAliases", { rows: 3 })} />
         </Field>
       </FormSection>
 
