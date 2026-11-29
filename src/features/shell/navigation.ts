@@ -2,6 +2,7 @@ import type { Permission } from "@supershop/shared";
 import {
   Boxes,
   ClipboardList,
+  CreditCard,
   Building2,
   LayoutDashboard,
   Map,
@@ -165,6 +166,14 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ["customer.view"],
         primary: true,
         keywords: ["clients", "members", "points", "loyalty", "groups", "phone"],
+      },
+      {
+        href: "/credit",
+        label: "Credit",
+        icon: CreditCard,
+        anyOf: ["credit.view"],
+        primary: true,
+        keywords: ["baki", "khata", "due", "owes", "limit", "overdue"],
       },
     ],
   },
