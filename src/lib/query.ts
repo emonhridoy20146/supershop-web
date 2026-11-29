@@ -28,6 +28,8 @@ export const queryKeys = {
   business: ["business"] as const,
   branches: (query?: object) => (query ? (["branches", query] as const) : (["branches"] as const)),
   branch: (id: string) => ["branches", "detail", id] as const,
+  regions: (query?: object) => (query ? (["regions", query] as const) : (["regions"] as const)),
+  region: (id: string) => ["regions", "detail", id] as const,
   terminals: (query?: object) =>
     query ? (["terminals", query] as const) : (["terminals"] as const),
   users: (query?: object) => (query ? (["users", query] as const) : (["users"] as const)),

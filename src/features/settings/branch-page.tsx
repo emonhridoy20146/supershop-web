@@ -1,0 +1,114 @@
+"use client";
+
+import { Ban, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DocumentPage } from "@/components/document-page";
+import { PageHeader } from "@/components/page-header";
+import { ErrorState, PageSkeleton } from "@/components/states";
+import { StatusBadge } from "@/components/status-badge";
+import { useSession } from "@/features/auth/session";
+import { useBranch, useBranchAction } from "./api";
+import { BranchForm } from "./branch-form";
+import { ClosingRuleBadge } from "./branches-list";
+import { errorMessage } from "./common";
+
+const crumbs = [
+  { label: "Settings", href: "/settings" },
+  { label: "Branches", href: "/settings/branches" },
+];
+
+/** One branch: its details and history; deactivate or reactivate it. */
+export function BranchPage({ id }: { id: string }) {
+  const branch = useBranch(id);
+  const action = useBranchAction();
+  const { can } = useSession();
+  const [confirming, setConfirming] = useState(false);
+  const canManage = can("branch.manage");
+
+  if (branch.isPending || branch.isError) {
+    return (
+      <>
+        <PageHeader title="Branch" breadcrumbs={crumbs} />
+        {branch.isPending ? (
+          <PageSkeleton />
+        ) : (
+          <ErrorState error={branch.error} onRetry={() => void branch.refetch()} />
+        )}
+      </>
+    );
+  }
+  const data = branch.data;
+  const deactivating = data.isActive;
+  return (
+    <>
+      <DocumentPage
+        title={`${data.code} · ${data.name}`}
+        breadcrumbs={[...crumbs, { label: data.code }]}
+        status={
+          <>
+            <StatusBadge status={data.isActive ? "active" : "inactive"} />
+            <ClosingRuleBadge branch={data} />
+          </>
+        }
+        facts={[
+          { label: "Terminals", value: data.terminalCount },
+          { label: "Region", value: data.region?.name ?? "None" },
+        ]}
+        actions={
+          canManage
+            ? [
+                deactivating
+                  ? {
+                      label: "Deactivate branch",
+                      icon: Ban,
+                      destructive: true,
+                      onSelect: () => setConfirming(true),
+                    }
+                  : {
+                      label: "Reactivate branch",
+                      icon: RotateCcw,
+                      onSelect: () => setConfirming(true),
+                    },
+              ]
+            : []
+        }
+        tabs={[
+          {
+            value: "details",
+            label: "Details",
+            content: <BranchForm key={data.updatedAt} branch={data} canEdit={canManage} />,
+          },
+        ]}
+        timeline={{ entityType: "branch", entityId: data.id }}
+      />
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={deactivating ? `Deactivate ${data.code}?` : `Reactivate ${data.code}?`}
+        description={
+          deactivating
+            ? "Nobody can sell or receive stock in this branch until it is reactivated. Its history stays."
+            : "The branch can trade again and appears in branch pickers."
+        }
+        confirmLabel={deactivating ? "Deactivate" : "Reactivate"}
+        destructive={deactivating}
+        requireReason={deactivating}
+        pending={action.isPending}
+        onConfirm={(reason) =>
+          action.mutate(
+            { id: data.id, action: deactivating ? "deactivate" : "activate", reason },
+            {
+              onSuccess: () => {
+                toast.success(deactivating ? "Branch deactivated" : "Branch reactivated");
+                setConfirming(false);
+              },
+              onError: (error) => toast.error(errorMessage(error)),
+            },
+          )
+        }
+      />
+    </>
+  );
+}

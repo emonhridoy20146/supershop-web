@@ -71,12 +71,19 @@ export function applyServerErrors<T extends FieldValues>(
   error: unknown,
   setError: UseFormSetError<T>,
   fields: readonly Path<T>[],
+  /** API paths that belong to a differently named form field, e.g. `defaultVatRateBp`. */
+  aliases: Readonly<Record<string, Path<T>>> = {},
 ): string | null {
   if (!(error instanceof ApiError)) return "Something went wrong. Try again.";
   let unmatched = false;
   const issues = error.fieldErrors;
   for (const issue of issues) {
-    const field = fields.find((name) => name === issue.path);
+    // Nested paths ("openingHours.2.closes") land on the nested control of a listed field.
+    const field =
+      aliases[issue.path] ??
+      (fields.some((name) => name === issue.path || issue.path.startsWith(`${name}.`))
+        ? (issue.path as Path<T>)
+        : undefined);
     if (field) setError(field, { type: "server", message: issue.message });
     else unmatched = true;
   }

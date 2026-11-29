@@ -58,3 +58,13 @@ export function formatMoney(amount: Paisa): string {
 export function formatQuantity(qty: MilliQty): string {
   return formatQty(qty);
 }
+
+/** Basis points as a percentage: 1500 → "15%", 750 → "7.5%", 1525 → "15.25%". */
+export function formatPercent(basisPoints: number, options: { symbol?: boolean } = {}): string {
+  const sign = basisPoints < 0 ? "-" : "";
+  const abs = Math.abs(basisPoints);
+  const whole = Math.trunc(abs / 100);
+  const fraction = abs % 100;
+  const digits = fraction === 0 ? "" : `.${String(fraction).padStart(2, "0").replace(/0$/, "")}`;
+  return `${sign}${whole}${digits}${options.symbol === false ? "" : "%"}`;
+}

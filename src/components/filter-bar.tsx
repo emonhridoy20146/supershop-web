@@ -21,6 +21,9 @@ import {
 } from "@/components/ui/sheet";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
+/** Radix Select cannot hold an empty value; "" (no filter) is shown as this option. */
+const ANY = "__any";
+
 export interface SelectFilter {
   readonly key: string;
   readonly label: string;
@@ -112,13 +115,17 @@ function FilterControls({
   return (
     <>
       {filters.map((filter) => (
-        <Select key={filter.key} value={filter.value} onValueChange={filter.onChange}>
+        <Select
+          key={filter.key}
+          value={filter.value === "" ? ANY : filter.value}
+          onValueChange={(value) => filter.onChange(value === ANY ? "" : value)}
+        >
           <SelectTrigger className="sm:w-44" aria-label={filter.label}>
             <SelectValue placeholder={filter.label} />
           </SelectTrigger>
           <SelectContent>
             {filter.options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
+              <SelectItem key={option.value} value={option.value === "" ? ANY : option.value}>
                 {option.label}
               </SelectItem>
             ))}

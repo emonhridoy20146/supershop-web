@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatRelative } from "./format";
+import { formatDate, formatDateTime, formatPercent, formatRelative } from "./format";
 
 describe("display formats (05 §8)", () => {
   it("shows dates and times in Asia/Dhaka", () => {
@@ -15,5 +15,20 @@ describe("display formats (05 §8)", () => {
     expect(formatRelative("2026-12-12T09:55:00.000Z", now)).toBe("5 min ago");
     expect(formatRelative("2026-12-12T07:00:00.000Z", now)).toBe("3 hours ago");
     expect(formatRelative("2026-12-11T09:00:00.000Z", now)).toBe("11 Dec 2026, 3:00 PM");
+  });
+});
+
+describe("formatPercent", () => {
+  it("shows basis points as a percentage without trailing zeros", () => {
+    expect(formatPercent(1500)).toBe("15%");
+    expect(formatPercent(750)).toBe("7.5%");
+    expect(formatPercent(1525)).toBe("15.25%");
+    expect(formatPercent(5)).toBe("0.05%");
+    expect(formatPercent(0)).toBe("0%");
+    expect(formatPercent(10_000)).toBe("100%");
+  });
+
+  it("can leave out the sign for input boxes", () => {
+    expect(formatPercent(750, { symbol: false })).toBe("7.5");
   });
 });
