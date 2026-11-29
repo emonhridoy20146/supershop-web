@@ -9,9 +9,18 @@ import { QtyInput } from "@/components/qty-input";
 import { Button } from "@/components/ui/button";
 import { searchCatalog } from "@/features/suppliers/api";
 
+/** What a line needs to know about its item, from a search result or a saved document line. */
+export interface ItemRef {
+  readonly variantId: string;
+  readonly sku: string;
+  readonly name: string;
+  readonly unitCode: string;
+  readonly allowsFraction: boolean;
+}
+
 export interface ItemLine {
   readonly key: string;
-  readonly item: CatalogSearchResultDto;
+  readonly item: ItemRef;
   readonly qty: MilliQty | null;
 }
 
@@ -19,6 +28,17 @@ export function searchResultName(item: CatalogSearchResultDto): string {
   return item.variantName && item.variantName !== item.productName
     ? `${item.productName} · ${item.variantName}`
     : item.productName;
+}
+
+export function itemRefOf(item: CatalogSearchResultDto): ItemRef {
+  return {
+    variantId: item.variantId,
+    sku: item.sku,
+    name: searchResultName(item),
+    unitCode: item.unitCode,
+    // Pieces are counted whole; weighed and measured goods take decimals (07 §2).
+    allowsFraction: item.saleType !== "piece",
+  };
 }
 
 /** Problems with entered quantities, keyed `qty-<variantId>`; empty when every line is valid. */
@@ -59,7 +79,7 @@ export function LineItemsEditor({
       toast.info(`${item.sku} is already on the list`);
       return;
     }
-    onChange([...lines, { key: item.variantId, item, qty: null }]);
+    onChange([...lines, { key: item.variantId, item: itemRefOf(item), qty: null }]);
   };
 
   return (
@@ -99,9 +119,7 @@ export function LineItemsEditor({
             return (
               <li key={line.key} className="flex flex-wrap items-start gap-2 p-2">
                 <span className="flex min-w-0 flex-1 basis-40 flex-col">
-                  <span className="truncate text-sm font-medium">
-                    {searchResultName(line.item)}
-                  </span>
+                  <span className="truncate text-sm font-medium">{line.item.name}</span>
                   <span className="font-mono text-xs text-muted-foreground">{line.item.sku}</span>
                 </span>
                 {extra ? extra(line) : null}
@@ -118,7 +136,7 @@ export function LineItemsEditor({
                     }}
                     onInputError={(message) => onError(`qty-${line.key}`, message ?? "")}
                     unit={line.item.unitCode}
-                    allowsFraction={line.item.saleType !== "piece"}
+                    allowsFraction={line.item.allowsFraction}
                     disabled={disabled}
                   />
                   {error ? (

@@ -40,6 +40,17 @@ export function ConfirmDialog({
   onConfirm: (reason: string) => void;
   children?: ReactNode;
 }) {
+  // Callers often clear what the text is built from as they close the dialog; keep showing the
+  // last open content during the closing animation instead of an empty box.
+  const [shown, setShown] = useState({ title, description, confirmLabel });
+  if (
+    open &&
+    (shown.title !== title ||
+      shown.description !== description ||
+      shown.confirmLabel !== confirmLabel)
+  ) {
+    setShown({ title, description, confirmLabel });
+  }
   const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
   const missing = requireReason && reason.trim().length === 0;
@@ -57,8 +68,8 @@ export function ConfirmDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description ? <DialogDescription>{description}</DialogDescription> : null}
+          <DialogTitle>{shown.title}</DialogTitle>
+          {shown.description ? <DialogDescription>{shown.description}</DialogDescription> : null}
         </DialogHeader>
         {children}
         {requireReason ? (
@@ -91,7 +102,7 @@ export function ConfirmDialog({
               if (!missing) onConfirm(reason.trim());
             }}
           >
-            {pending ? "Working…" : confirmLabel}
+            {pending ? "Working…" : shown.confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

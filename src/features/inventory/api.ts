@@ -63,11 +63,13 @@ export function useInventoryMutation() {
 }
 
 /** Whether a unit takes decimals (kg, l) or only whole numbers (pc, ctn), by its code. */
-export function useFractionUnits(): (unitCode: string) => boolean {
+export function useFractionUnits(): ((unitCode: string) => boolean) & { ready: boolean } {
   const units = useQuery({
     queryKey: ["units", { every: "all" }],
     queryFn: () => fetchAllPages<UnitDto>("/units", { status: "all", sort: "code" }),
     staleTime: 60_000,
   });
-  return (unitCode) => units.data?.find((unit) => unit.code === unitCode)?.allowsFraction ?? false;
+  const allows = (unitCode: string) =>
+    units.data?.find((unit) => unit.code === unitCode)?.allowsFraction ?? false;
+  return Object.assign(allows, { ready: units.isSuccess });
 }
