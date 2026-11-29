@@ -1,16 +1,36 @@
 import type { NextConfig } from "next";
 
 const apiUrl = process.env.API_URL ?? "http://localhost:4000";
+const isProduction = process.env.NODE_ENV === "production";
 
+/**
+ * Pages render per request so each response carries a fresh CSP nonce (src/proxy.ts,
+ * docs/06-security.md §5). Cache Components and Partial Prefetching are off because nonce-based
+ * CSP cannot work with prerendered shells (D-039).
+ */
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
   // @supershop/shared ships TypeScript source and is compiled by Next.
   transpilePackages: ["@supershop/shared"],
+  poweredByHeader: false,
   // The browser only ever talks to this origin; /api/* is forwarded to the API server.
   // This keeps session cookies first-party and avoids CORS. See docs/02-architecture.md §5.
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
+  },
+  async headers() {
+    const security = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "X-Frame-Options", value: "DENY" },
+      {
+        key: "Permissions-Policy",
+        value: "camera=(self), microphone=(), geolocation=(self), payment=()",
+      },
+      ...(isProduction
+        ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
+        : []),
+    ];
+    return [{ source: "/:path*", headers: security }];
   },
   turbopack: {
     rules: {

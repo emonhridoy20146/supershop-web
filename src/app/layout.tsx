@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -13,7 +14,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // The per-request nonce from src/proxy.ts; Next.js adds it to its own scripts by itself.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
@@ -23,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         {/* eslint-disable-next-line @next/next/no-sync-scripts -- must run before first paint to avoid a theme flash; a tiny same-origin file, no inline script (06-security §5) */}
-        <script src="/theme-init.js" />
+        <script src="/theme-init.js" nonce={nonce} />
       </head>
       <body className="min-h-dvh">
         <Providers>{children}</Providers>

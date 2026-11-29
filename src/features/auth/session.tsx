@@ -1,0 +1,135 @@
+"use client";
+
+import {
+  can as hasAll,
+  canAny as hasAny,
+  type MeBranchDto,
+  type MeDto,
+  type Permission,
+} from "@supershop/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { ErrorState } from "@/components/states";
+import { onUnauthenticated, setActiveBranchId } from "@/lib/api";
+import { useMe } from "./api";
+
+export interface Session {
+  readonly me: MeDto;
+  readonly permissions: ReadonlySet<string>;
+  /** All of the permissions. Hiding UI is convenience; the API enforces (05 §13). */
+  can(...permissions: Permission[]): boolean;
+  canAny(...permissions: Permission[]): boolean;
+  readonly activeBranch: MeBranchDto | null;
+  setActiveBranch(branchId: string): void;
+}
+
+const SessionContext = createContext<Session | null>(null);
+
+function branchKey(userId: string): string {
+  return `supershop.branch.${userId}`;
+}
+
+function rememberedBranch(me: MeDto): MeBranchDto | null {
+  let saved: string | null = null;
+  try {
+    saved = window.localStorage.getItem(branchKey(me.user.id));
+  } catch {
+    saved = null;
+  }
+  return me.branches.find((branch) => branch.id === saved) ?? me.branches[0] ?? null;
+}
+
+/**
+ * Loads the signed-in user once for the authenticated app, sends people back to sign-in when the
+ * session ends, enforces a pending password change, and tracks the branch being worked in.
+ */
+export function SessionProvider({
+  children,
+  fallback,
+}: {
+  children: ReactNode;
+  fallback: ReactNode;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const [branchId, setBranchId] = useState<string | null>(null);
+
+  useEffect(
+    () =>
+      onUnauthenticated(() => {
+        queryClient.clear();
+        router.replace(`/login?reason=expired&next=${encodeURIComponent(pathname)}`);
+      }),
+    [pathname, queryClient, router],
+  );
+
+  useEffect(() => {
+    if (me.data?.user.mustChangePassword) {
+      router.replace(`/change-password?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [me.data, pathname, router]);
+
+  const activeBranch = useMemo(() => {
+    if (!me.data) return null;
+    return me.data.branches.find((branch) => branch.id === branchId) ?? rememberedBranch(me.data);
+  }, [branchId, me.data]);
+
+  useEffect(() => {
+    setActiveBranchId(activeBranch?.id ?? null);
+  }, [activeBranch]);
+
+  const setActiveBranch = useCallback(
+    (id: string) => {
+      if (!me.data) return;
+      try {
+        window.localStorage.setItem(branchKey(me.data.user.id), id);
+      } catch {
+        // Not remembered across visits; still applies now.
+      }
+      setActiveBranchId(id);
+      setBranchId(id);
+      void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "auth" });
+    },
+    [me.data, queryClient],
+  );
+
+  const session = useMemo<Session | null>(() => {
+    if (!me.data) return null;
+    const permissions = new Set(me.data.permissions);
+    return {
+      me: me.data,
+      permissions,
+      can: (...required) => hasAll(permissions, ...required),
+      canAny: (...required) => hasAny(permissions, ...required),
+      activeBranch,
+      setActiveBranch,
+    };
+  }, [activeBranch, me.data, setActiveBranch]);
+
+  if (me.isError && !session) {
+    return (
+      <div className="grid min-h-dvh place-content-center p-4">
+        <ErrorState error={me.error} onRetry={() => void me.refetch()} />
+      </div>
+    );
+  }
+  if (!session || session.me.user.mustChangePassword) return fallback;
+  return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): Session {
+  const session = useContext(SessionContext);
+  if (!session) throw new Error("useSession() must be used inside <SessionProvider>");
+  return session;
+}
