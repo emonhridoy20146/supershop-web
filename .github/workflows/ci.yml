@@ -1,0 +1,56 @@
+# CI for the SuperShop web app (OPS-03): lint, typecheck, component tests, production build and
+# a dependency audit on every push.
+#
+# The web app depends on `file:../shared`, so the shared repository is checked out next to it.
+# If `supershop-shared` is private, add a repository secret SHARED_REPO_TOKEN (a fine-grained
+# token with read access to it). Set the repository variable SHARED_REF to build against a
+# shared branch or tag other than `main`.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check, build and audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: web
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/supershop-shared
+          ref: ${{ vars.SHARED_REF || 'main' }}
+          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
+          path: shared
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+      - run: pnpm audit
