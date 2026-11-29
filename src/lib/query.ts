@@ -1,0 +1,44 @@
+import { QueryClient } from "@tanstack/react-query";
+import { ApiError } from "./api";
+
+/**
+ * Data cache defaults (docs/05-design-system.md §1: show cached data instead of spinners).
+ * Client errors (4xx) are never retried; network and server errors are retried twice.
+ */
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        gcTime: 5 * 60_000,
+        retry: (failures, error) => {
+          if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;
+          return failures < 2;
+        },
+      },
+      mutations: { retry: false },
+    },
+  });
+}
+
+/** Query keys in one place so mutations can invalidate exactly what they change. */
+export const queryKeys = {
+  me: ["auth", "me"] as const,
+  sessions: ["auth", "sessions"] as const,
+  business: ["business"] as const,
+  branches: (query?: object) => (query ? (["branches", query] as const) : (["branches"] as const)),
+  branch: (id: string) => ["branches", "detail", id] as const,
+  terminals: (query?: object) =>
+    query ? (["terminals", query] as const) : (["terminals"] as const),
+  users: (query?: object) => (query ? (["users", query] as const) : (["users"] as const)),
+  user: (id: string) => ["users", "detail", id] as const,
+  userSessions: (id: string) => ["users", "sessions", id] as const,
+  roles: (query?: object) => (query ? (["roles", query] as const) : (["roles"] as const)),
+  role: (id: string) => ["roles", "detail", id] as const,
+  audit: (query?: object) => (query ? (["audit", query] as const) : (["audit"] as const)),
+  auditEntry: (id: string) => ["audit", "detail", id] as const,
+  settings: (branchId?: string) => ["settings", branchId ?? "global"] as const,
+  numberSeries: (branchId?: string) => ["number-series", branchId ?? "all"] as const,
+  savedViews: (screen: string) => ["saved-views", screen] as const,
+  search: (q: string) => ["search", q] as const,
+};
