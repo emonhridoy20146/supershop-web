@@ -1,0 +1,135 @@
+"use client";
+
+import { paisa } from "@supershop/shared";
+import { Ban, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DocumentPage } from "@/components/document-page";
+import { Money } from "@/components/money";
+import { PageHeader } from "@/components/page-header";
+import { ErrorState, PageSkeleton } from "@/components/states";
+import { StatusBadge } from "@/components/status-badge";
+import { useSession } from "@/features/auth/session";
+import { errorMessage } from "@/features/settings/common";
+import { useSupplier, useSupplierMutation } from "./api";
+import { SupplierAccountsTab } from "./supplier-accounts";
+import { SupplierForm } from "./supplier-form";
+import { SupplierProductsTab } from "./supplier-products";
+import { SupplierStatementTab } from "./supplier-statement";
+import { termsLabel } from "./suppliers-list";
+
+const crumbs = [{ label: "Suppliers", href: "/suppliers" }];
+
+/** PUR-01, PUR-02, PAY-10: one supplier — details, payout accounts, products and statement. */
+export function SupplierPage({ id }: { id: string }) {
+  const supplier = useSupplier(id);
+  const mutation = useSupplierMutation();
+  const { can } = useSession();
+  const [confirming, setConfirming] = useState(false);
+  const canManage = can("supplier.manage");
+
+  if (supplier.isPending || supplier.isError) {
+    return (
+      <>
+        <PageHeader title="Supplier" breadcrumbs={crumbs} />
+        {supplier.isPending ? (
+          <PageSkeleton />
+        ) : (
+          <ErrorState error={supplier.error} onRetry={() => void supplier.refetch()} />
+        )}
+      </>
+    );
+  }
+  const data = supplier.data;
+  const deactivating = data.isActive;
+
+  return (
+    <>
+      <DocumentPage
+        title={data.name}
+        breadcrumbs={[...crumbs, { label: data.code }]}
+        status={<StatusBadge status={data.isActive ? "active" : "inactive"} />}
+        facts={[
+          { label: "Code", value: <span className="font-mono">{data.code}</span> },
+          { label: "Terms", value: termsLabel(data.paymentTermsDays) },
+          ...(data.balancePaisa === undefined
+            ? []
+            : [
+                {
+                  label: "We owe",
+                  value: <Money value={paisa(data.balancePaisa)} className="font-medium" />,
+                },
+              ]),
+        ]}
+        actions={
+          canManage
+            ? [
+                deactivating
+                  ? {
+                      label: "Deactivate supplier",
+                      icon: Ban,
+                      destructive: true,
+                      onSelect: () => setConfirming(true),
+                    }
+                  : {
+                      label: "Reactivate supplier",
+                      icon: RotateCcw,
+                      onSelect: () => setConfirming(true),
+                    },
+              ]
+            : []
+        }
+        tabs={[
+          {
+            value: "details",
+            label: "Details",
+            content: <SupplierForm key={data.updatedAt} supplier={data} canEdit={canManage} />,
+          },
+          {
+            value: "accounts",
+            label: "Payout accounts",
+            content: <SupplierAccountsTab supplier={data} canManage={canManage} />,
+          },
+          {
+            value: "products",
+            label: "Products",
+            content: <SupplierProductsTab supplierId={data.id} canManage={canManage} />,
+          },
+          {
+            value: "statement",
+            label: "Statement",
+            content: <SupplierStatementTab supplierId={data.id} />,
+          },
+        ]}
+        timeline={{ entityType: "supplier", entityId: data.id }}
+      />
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={deactivating ? `Deactivate ${data.name}?` : `Reactivate ${data.name}?`}
+        description={
+          deactivating
+            ? "No new purchase orders or receipts can be made for this supplier. Its history and balance stay."
+            : "The supplier can be chosen on purchase orders and receipts again."
+        }
+        confirmLabel={deactivating ? "Deactivate supplier" : "Reactivate supplier"}
+        destructive={deactivating}
+        requireReason={deactivating}
+        pending={mutation.isPending}
+        onConfirm={(reason) =>
+          mutation.mutate(
+            { id: data.id, action: deactivating ? "deactivate" : "activate", reason },
+            {
+              onSuccess: () => {
+                toast.success(deactivating ? "Supplier deactivated" : "Supplier reactivated");
+                setConfirming(false);
+              },
+              onError: (error) => toast.error(errorMessage(error)),
+            },
+          )
+        }
+      />
+    </>
+  );
+}

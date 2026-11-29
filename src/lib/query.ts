@@ -41,6 +41,15 @@ export const queryKeys = {
   auditEntry: (id: string) => ["audit", "detail", id] as const,
   settings: (branchId?: string) => ["settings", branchId ?? "global"] as const,
   numberSeries: (branchId?: string) => ["number-series", branchId ?? "all"] as const,
+  suppliers: (query?: object) =>
+    query ? (["suppliers", query] as const) : (["suppliers"] as const),
+  supplier: (id: string) => ["suppliers", "detail", id] as const,
+  supplierProducts: (id: string, query?: object) =>
+    query
+      ? (["suppliers", "products", id, query] as const)
+      : (["suppliers", "products", id] as const),
+  supplierLedger: (id: string, query?: object) =>
+    query ? (["suppliers", "ledger", id, query] as const) : (["suppliers", "ledger", id] as const),
   savedViews: (screen: string) => ["saved-views", screen] as const,
   search: (q: string) => ["search", q] as const,
 };

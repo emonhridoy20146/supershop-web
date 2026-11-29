@@ -181,6 +181,11 @@ export const api = {
       meta: result.meta ?? { page: 1, pageSize: result.data.length, total: result.data.length },
     };
   },
+  /** A single object that comes with paging meta (a statement with its entries). */
+  getPage: async <T>(
+    path: string,
+    options?: RequestOptions,
+  ): Promise<{ data: T; meta: ListMeta | undefined }> => request<T>("GET", path, options),
   post: async <T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> =>
     (await request<T>("POST", path, { ...options, body })).data,
   put: async <T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> =>

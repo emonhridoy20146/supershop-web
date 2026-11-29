@@ -8,6 +8,7 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  Truck,
   UserRound,
   Users,
   type LucideIcon,
@@ -106,6 +107,19 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: LayoutDashboard,
         primary: true,
         keywords: ["home", "overview"],
+      },
+    ],
+  },
+  {
+    label: "Purchasing",
+    items: [
+      {
+        href: "/suppliers",
+        label: "Suppliers",
+        icon: Truck,
+        anyOf: ["supplier.view"],
+        primary: true,
+        keywords: ["vendors", "wholesalers", "payables"],
       },
     ],
   },

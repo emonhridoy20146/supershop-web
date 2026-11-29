@@ -46,18 +46,22 @@ export function changedFields(before: unknown, after: unknown): FieldChange[] {
   const left = isRecord(before) ? before : {};
   const right = isRecord(after) ? after : {};
   const fields = [...new Set([...Object.keys(left), ...Object.keys(right)])];
-  return fields
-    .filter((field) => JSON.stringify(left[field]) !== JSON.stringify(right[field]))
-    .map((field) => {
-      const from = left[field];
-      const to = right[field];
-      if (isPlainList(from) && isPlainList(to)) {
-        const removed = from.filter((item) => !to.includes(item));
-        const added = to.filter((item) => !from.includes(item));
-        return { field, from: show(removed), to: show(added), list: true };
-      }
-      return { field, from: show(from), to: show(to), list: false };
-    });
+  return (
+    fields
+      .filter((field) => JSON.stringify(left[field]) !== JSON.stringify(right[field]))
+      .map((field) => {
+        const from = left[field];
+        const to = right[field];
+        if (isPlainList(from) && isPlainList(to)) {
+          const removed = from.filter((item) => !to.includes(item));
+          const added = to.filter((item) => !from.includes(item));
+          return { field, from: show(removed), to: show(added), list: true };
+        }
+        return { field, from: show(from), to: show(to), list: false };
+      })
+      // null, "" and a missing key all mean "not set": that is not a change worth showing.
+      .filter((change) => change.from !== change.to)
+  );
 }
 
 function Entry({ entry }: { entry: AuditEntryDto }) {
