@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Map,
   MonitorSmartphone,
+  Package,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -107,6 +108,19 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: LayoutDashboard,
         primary: true,
         keywords: ["home", "overview"],
+      },
+    ],
+  },
+  {
+    label: "Catalog",
+    items: [
+      {
+        href: "/products",
+        label: "Products",
+        icon: Package,
+        anyOf: ["product.view"],
+        primary: true,
+        keywords: ["items", "sku", "barcode", "categories", "brands", "prices"],
       },
     ],
   },

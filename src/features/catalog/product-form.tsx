@@ -1,0 +1,745 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  barcodeCodeSchema,
+  countryCodeSchema,
+  hsCodeSchema,
+  paisa,
+  parsePercentBp,
+  SALE_TYPE_LABELS,
+  SALE_TYPES,
+  skuSchema,
+  slugSchema,
+  STORAGE_CONDITION_LABELS,
+  STORAGE_CONDITIONS,
+  textSchema,
+  uuidv7,
+  type Paisa,
+  type ProductDto,
+} from "@supershop/shared";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { applyServerErrors, describedBy, Field, FormError } from "@/components/form/field";
+import { FormLayout, FormSection } from "@/components/form/form-layout";
+import { MoneyInput } from "@/components/money-input";
+import { PageHeader } from "@/components/page-header";
+import { PageSkeleton } from "@/components/states";
+import { Alert } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useSession } from "@/features/auth/session";
+import { useBusiness } from "@/features/settings/api";
+import { isStale, ViewOnlyNotice } from "@/features/settings/common";
+import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
+import { blankToNull, changedValues, wholeNumber } from "@/features/settings/form-values";
+import { ApiError } from "@/lib/api";
+import { formatPercent } from "@/lib/format";
+import {
+  useAllBrands,
+  useAllCategories,
+  useAllUnits,
+  useCreateProduct,
+  useProductMutation,
+} from "./api";
+import { categoryOptions } from "./categories";
+
+const percentField = z.string().transform((value, ctx) => {
+  try {
+    return parsePercentBp(value);
+  } catch {
+    ctx.addIssue({ code: "custom", message: "Enter a rate from 0 to 100, e.g. 15 or 7.5" });
+    return z.NEVER;
+  }
+});
+
+const productShape = {
+  name: textSchema(160),
+  slug: blankToNull(slugSchema),
+  categoryId: z.string().min(1, { error: "Choose a category" }),
+  brandId: z.string(),
+  description: blankToNull(textSchema(4000)),
+  baseUnitId: z.string().min(1, { error: "Choose the unit stock is counted in" }),
+  saleType: z.enum(SALE_TYPES),
+  vatRate: percentField,
+  hsCode: blankToNull(hsCodeSchema),
+  trackExpiry: z.boolean(),
+  shelfLifeDays: wholeNumber({ min: 1, max: 3650, label: "the shelf life" }),
+  isOnline: z.boolean(),
+  bstiLicenceNo: blankToNull(textSchema(60)),
+  countryOfOrigin: blankToNull(countryCodeSchema),
+  importer: blankToNull(textSchema(200)),
+  ingredients: blankToNull(textSchema(2000)),
+  allergens: blankToNull(textSchema(500)),
+  storageCondition: z.string(),
+  storageInstructions: blankToNull(textSchema(200)),
+};
+
+/** The first variant, entered with a new product (every product sells at least one SKU). */
+const firstVariantShape = {
+  variantName: z.string(),
+  sku: blankToNull(skuSchema),
+  pricePaisa: z.number({ error: "Enter the selling price" }).int().min(0).nullable(),
+  mrpPaisa: z.number().int().positive().nullable(),
+  barcodeMode: z.enum(["none", "printed", "generate"]),
+  barcode: z.string(),
+};
+
+const createSchema = z
+  .object({ ...productShape, ...firstVariantShape })
+  .superRefine((values, ctx) => {
+    if (values.pricePaisa === null)
+      ctx.addIssue({ code: "custom", path: ["pricePaisa"], message: "Enter the selling price" });
+    if (
+      values.pricePaisa !== null &&
+      values.mrpPaisa !== null &&
+      values.pricePaisa > values.mrpPaisa
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["pricePaisa"],
+        message: "The price cannot be above the MRP",
+      });
+    if (values.barcodeMode === "printed") {
+      const result = barcodeCodeSchema.safeParse(values.barcode);
+      if (!result.success)
+        ctx.addIssue({
+          code: "custom",
+          path: ["barcode"],
+          message: result.error.issues[0]?.message ?? "Check the barcode",
+        });
+    }
+  });
+const editSchema = z.object(productShape);
+type CreateInput = z.input<typeof createSchema>;
+type CreateOutput = z.output<typeof createSchema>;
+
+const PRODUCT_FIELDS = [
+  "name",
+  "slug",
+  "categoryId",
+  "brandId",
+  "description",
+  "baseUnitId",
+  "saleType",
+  "vatRate",
+  "hsCode",
+  "trackExpiry",
+  "shelfLifeDays",
+  "isOnline",
+  "bstiLicenceNo",
+  "countryOfOrigin",
+  "importer",
+  "ingredients",
+  "allergens",
+  "storageCondition",
+  "storageInstructions",
+] as const;
+
+const ALIASES = {
+  vatRateBp: "vatRate",
+  "variants.0.sku": "sku",
+  "variants.0.name": "variantName",
+  "variants.0.pricePaisa": "pricePaisa",
+  "variants.0.mrpPaisa": "mrpPaisa",
+  "variants.0.barcodes": "barcode",
+  "variants.0.barcodes.0.code": "barcode",
+} as const;
+
+function productDefaults(product: ProductDto | null, vatRateBp: number): CreateInput {
+  return {
+    name: product?.name ?? "",
+    slug: product?.slug ?? "",
+    categoryId: product?.category.id ?? "",
+    brandId: product?.brand?.id ?? "",
+    description: product?.description ?? "",
+    baseUnitId: product?.baseUnit.id ?? "",
+    saleType: product?.saleType ?? "piece",
+    vatRate: formatPercent(product?.vatRateBp ?? vatRateBp, { symbol: false }),
+    hsCode: product?.hsCode ?? "",
+    trackExpiry: product?.trackExpiry ?? false,
+    shelfLifeDays: product?.shelfLifeDays == null ? "" : String(product.shelfLifeDays),
+    isOnline: product?.isOnline ?? false,
+    bstiLicenceNo: product?.bstiLicenceNo ?? "",
+    countryOfOrigin: product?.countryOfOrigin ?? "",
+    importer: product?.importer ?? "",
+    ingredients: product?.ingredients ?? "",
+    allergens: product?.allergens ?? "",
+    storageCondition: product?.storageCondition ?? "",
+    storageInstructions: product?.storageInstructions ?? "",
+    variantName: "",
+    sku: "",
+    pricePaisa: null,
+    mrpPaisa: null,
+    barcodeMode: "none",
+    barcode: "",
+  };
+}
+
+/** The product part of a submitted form, as the API takes it. */
+function productBody(values: z.output<typeof editSchema>) {
+  return {
+    name: values.name,
+    categoryId: values.categoryId,
+    brandId: values.brandId === "" ? null : values.brandId,
+    description: values.description,
+    vatRateBp: values.vatRate,
+    hsCode: values.hsCode,
+    trackExpiry: values.trackExpiry,
+    shelfLifeDays: values.shelfLifeDays,
+    isOnline: values.isOnline,
+    bstiLicenceNo: values.bstiLicenceNo,
+    countryOfOrigin: values.countryOfOrigin,
+    importer: values.importer,
+    ingredients: values.ingredients,
+    allergens: values.allergens,
+    storageCondition:
+      values.storageCondition === ""
+        ? null
+        : (values.storageCondition as (typeof STORAGE_CONDITIONS)[number]),
+    storageInstructions: values.storageInstructions,
+  };
+}
+
+/**
+ * CAT-02, CAT-04, CAT-16: the product form — identity, how it is sold, VAT and the label
+ * details the law asks for. A new product also gets its first variant (SKU, price, barcode).
+ */
+export function ProductForm({ product }: { product?: ProductDto }) {
+  const router = useRouter();
+  const { can } = useSession();
+  const business = useBusiness();
+  const categories = useAllCategories("all");
+  const brands = useAllBrands("all");
+  const units = useAllUnits("all");
+  const create = useCreateProduct();
+  const update = useProductMutation(product?.id);
+  const current = product ?? null;
+  const canEdit = current ? can("product.update") : can("product.create");
+  const [id] = useState(() => uuidv7());
+  const [variantId] = useState(() => uuidv7());
+  const [saved, setSaved] = useState(false);
+  const [moneyErrors, setMoneyErrors] = useState<{ price?: string; mrp?: string }>({});
+  const [formError, setFormError] = useState<{ message: string; requestId: string | null } | null>(
+    null,
+  );
+  const form = useForm<CreateInput, unknown, CreateOutput>({
+    resolver: zodResolver(current ? (editSchema as unknown as typeof createSchema) : createSchema),
+    defaultValues: productDefaults(current, business.data?.defaultVatRateBp ?? 1500),
+  });
+  const { errors, isDirty } = form.formState;
+  const [barcodeMode, trackExpiry, categoryId, brandId] = useWatch({
+    control: form.control,
+    name: ["barcodeMode", "trackExpiry", "categoryId", "brandId"],
+  });
+
+  // Inactive choices stay listed only while this product still uses them.
+  const categoryChoices = categoryOptions(
+    (categories.data ?? []).filter((item) => item.isActive || item.id === categoryId),
+  );
+  const brandChoices = (brands.data ?? [])
+    .filter((item) => item.isActive || item.id === brandId)
+    .map((item) => ({ value: item.id, label: item.name }));
+  const unitChoices = (units.data ?? [])
+    .filter((item) => item.isActive || item.id === current?.baseUnit.id)
+    .map((item) => ({ value: item.id, label: `${item.name} (${item.code})` }));
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    if (moneyErrors.price || moneyErrors.mrp) return;
+    const body = productBody(values);
+    try {
+      if (current) {
+        const changes = changedValues(body, {
+          ...current,
+          brandId: current.brand?.id ?? null,
+          categoryId: current.category.id,
+        });
+        if (values.slug && values.slug !== current.slug)
+          Object.assign(changes, { slug: values.slug });
+        if (Object.keys(changes).length > 0)
+          await update.mutateAsync({
+            method: "patch",
+            path: `/products/${current.id}`,
+            body: { ...changes, ifUnmodifiedSince: current.updatedAt },
+          });
+        toast.success("Product saved");
+      } else {
+        const created = await create.mutateAsync({
+          id,
+          ...body,
+          ...(values.slug ? { slug: values.slug } : {}),
+          baseUnitId: values.baseUnitId,
+          saleType: values.saleType,
+          variants: [
+            {
+              id: variantId,
+              ...(values.sku ? { sku: values.sku } : {}),
+              name: values.variantName.trim() || values.name,
+              pricePaisa: values.pricePaisa,
+              mrpPaisa: values.mrpPaisa,
+              isDefault: true,
+              barcodes:
+                values.barcodeMode === "printed"
+                  ? [{ code: values.barcode.trim(), isPrimary: true }]
+                  : values.barcodeMode === "generate"
+                    ? [{ generate: true, isPrimary: true }]
+                    : [],
+            },
+          ],
+        });
+        setSaved(true);
+        toast.success(`${created.name} added`);
+        router.push(`/products/${created.id}`);
+      }
+    } catch (error) {
+      const message = isStale(error)
+        ? "Someone else changed this product. Reload the page to see the latest details."
+        : applyServerErrors(
+            error,
+            form.setError,
+            [...PRODUCT_FIELDS, "sku", "variantName", "pricePaisa", "mrpPaisa", "barcode"],
+            ALIASES,
+          );
+      if (message)
+        setFormError({ message, requestId: error instanceof ApiError ? error.requestId : null });
+    }
+  });
+
+  const pending = create.isPending || update.isPending;
+  const text = (name: (typeof PRODUCT_FIELDS)[number], extra: Record<string, unknown> = {}) => ({
+    ...describedBy(`product-${name}`, errors[name]?.message),
+    ...form.register(name),
+    autoComplete: "off",
+    disabled: !canEdit,
+    ...extra,
+  });
+
+  return (
+    <FormLayout
+      onSubmit={onSubmit}
+      dirty={isDirty && !saved}
+      pending={pending}
+      submitLabel={current ? "Save product" : "Add product"}
+      onCancel={current ? undefined : () => router.push("/products")}
+      error={
+        <FormError message={formError?.message ?? null} requestId={formError?.requestId ?? null} />
+      }
+    >
+      {canEdit ? null : (
+        <ViewOnlyNotice permission={current ? "product.update" : "product.create"} />
+      )}
+      <FormSection title="Product" description="What it is and where it sits in the catalog.">
+        <Field
+          id="product-name"
+          label="Name"
+          required
+          hint="As customers know it, e.g. Miniket rice 5 kg."
+          error={errors.name?.message}
+          className="md:col-span-2"
+        >
+          <Input {...text("name", { maxLength: 160 })} />
+        </Field>
+        <Field id="product-categoryId" label="Category" required error={errors.categoryId?.message}>
+          <Controller
+            control={form.control}
+            name="categoryId"
+            render={({ field }) => (
+              <SelectControl
+                id="product-categoryId"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder={categories.isPending ? "Loading…" : "Choose a category"}
+                options={categoryChoices}
+                disabled={!canEdit}
+                invalid={Boolean(errors.categoryId)}
+                describedById={errors.categoryId ? "product-categoryId-error" : undefined}
+              />
+            )}
+          />
+        </Field>
+        <Field id="product-brandId" label="Brand" error={errors.brandId?.message}>
+          <Controller
+            control={form.control}
+            name="brandId"
+            render={({ field }) => (
+              <SelectControl
+                id="product-brandId"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="No brand"
+                noneLabel="No brand"
+                options={brandChoices}
+                disabled={!canEdit}
+              />
+            )}
+          />
+        </Field>
+        <Field
+          id="product-description"
+          label="Description"
+          hint="Shown on the storefront."
+          error={errors.description?.message}
+          className="md:col-span-2"
+        >
+          <Textarea {...text("description", { maxLength: 4000 })} />
+        </Field>
+      </FormSection>
+
+      <FormSection
+        title="How it is sold"
+        description={
+          current
+            ? "The stock unit and the way it is sold are fixed once the product exists: stock is counted in them."
+            : "Choose carefully: stock is counted in this unit and it cannot change later."
+        }
+      >
+        <Field
+          id="product-baseUnitId"
+          label="Stock unit"
+          required
+          hint="Pieces, kg or litres. Cartons and dozens are added as packs."
+          error={errors.baseUnitId?.message}
+        >
+          <Controller
+            control={form.control}
+            name="baseUnitId"
+            render={({ field }) => (
+              <SelectControl
+                id="product-baseUnitId"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder={units.isPending ? "Loading…" : "Choose a unit"}
+                options={unitChoices}
+                disabled={!canEdit || current !== null}
+                invalid={Boolean(errors.baseUnitId)}
+                describedById={
+                  errors.baseUnitId ? "product-baseUnitId-error" : "product-baseUnitId-hint"
+                }
+              />
+            )}
+          />
+        </Field>
+        <Field id="product-saleType" label="Sold" required error={errors.saleType?.message}>
+          <Controller
+            control={form.control}
+            name="saleType"
+            render={({ field }) => (
+              <SelectControl
+                id="product-saleType"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="Choose"
+                options={SALE_TYPES.map((type) => ({ value: type, label: SALE_TYPE_LABELS[type] }))}
+                disabled={!canEdit || current !== null}
+              />
+            )}
+          />
+        </Field>
+        <Controller
+          control={form.control}
+          name="isOnline"
+          render={({ field }) => (
+            <SwitchRow
+              id="product-isOnline"
+              label="Sell online"
+              description="Listed on the storefront and the app."
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={!canEdit}
+            />
+          )}
+        />
+        <Field
+          id="product-slug"
+          label="Web address name"
+          hint="Made from the name when left empty."
+          error={errors.slug?.message}
+        >
+          <Input
+            {...text("slug", {
+              maxLength: 120,
+              autoCapitalize: "none",
+              spellCheck: false,
+              className: "font-mono",
+            })}
+          />
+        </Field>
+      </FormSection>
+
+      <FormSection
+        title="VAT"
+        description="Shelf prices include VAT; the VAT in each price is worked out from this rate."
+      >
+        <Field
+          id="product-vatRate"
+          label="VAT rate (%)"
+          required
+          hint={`The business standard is ${formatPercent(business.data?.defaultVatRateBp ?? 1500)}.`}
+          error={errors.vatRate?.message}
+        >
+          <Input {...text("vatRate", { inputMode: "decimal", className: "tabular-nums" })} />
+        </Field>
+        <Field
+          id="product-hsCode"
+          label="HS code"
+          hint="4 to 10 digits, from the customs tariff."
+          error={errors.hsCode?.message}
+        >
+          <Input {...text("hsCode", { inputMode: "numeric", className: "font-mono" })} />
+        </Field>
+      </FormSection>
+
+      <FormSection
+        title="Expiry"
+        description="Batches and expiry dates are recorded when goods are received."
+      >
+        <Controller
+          control={form.control}
+          name="trackExpiry"
+          render={({ field }) => (
+            <SwitchRow
+              id="product-trackExpiry"
+              label="Track batches and expiry"
+              description="Receiving asks for the expiry date; stock is sold first-expiry-first-out."
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={!canEdit}
+            />
+          )}
+        />
+        <Field
+          id="product-shelfLifeDays"
+          label="Shelf life (days)"
+          hint={trackExpiry ? "Suggests the expiry date when goods are received." : "Optional."}
+          error={errors.shelfLifeDays?.message}
+        >
+          <Input {...text("shelfLifeDays", { inputMode: "numeric", className: "tabular-nums" })} />
+        </Field>
+      </FormSection>
+
+      <FormSection
+        title="Label and compliance"
+        description="What the BSTI and food-safety rules require on the pack and the storefront."
+      >
+        <Field
+          id="product-bstiLicenceNo"
+          label="BSTI licence number"
+          error={errors.bstiLicenceNo?.message}
+        >
+          <Input {...text("bstiLicenceNo", { maxLength: 60 })} />
+        </Field>
+        <Field
+          id="product-countryOfOrigin"
+          label="Country of origin"
+          hint="Two-letter code, e.g. BD or IN."
+          error={errors.countryOfOrigin?.message}
+        >
+          <Input
+            {...text("countryOfOrigin", {
+              maxLength: 2,
+              autoCapitalize: "characters",
+              className: "font-mono uppercase",
+            })}
+          />
+        </Field>
+        <Field
+          id="product-importer"
+          label="Importer"
+          hint="For imported goods."
+          error={errors.importer?.message}
+          className="md:col-span-2"
+        >
+          <Input {...text("importer", { maxLength: 200 })} />
+        </Field>
+        <Field id="product-storageCondition" label="Storage">
+          <Controller
+            control={form.control}
+            name="storageCondition"
+            render={({ field }) => (
+              <SelectControl
+                id="product-storageCondition"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="Not set"
+                noneLabel="Not set"
+                options={STORAGE_CONDITIONS.map((value) => ({
+                  value,
+                  label: STORAGE_CONDITION_LABELS[value],
+                }))}
+                disabled={!canEdit}
+              />
+            )}
+          />
+        </Field>
+        <Field
+          id="product-storageInstructions"
+          label="Storage instructions"
+          error={errors.storageInstructions?.message}
+        >
+          <Input {...text("storageInstructions", { maxLength: 200 })} />
+        </Field>
+        <Field
+          id="product-ingredients"
+          label="Ingredients"
+          error={errors.ingredients?.message}
+          className="md:col-span-2"
+        >
+          <Textarea {...text("ingredients", { maxLength: 2000 })} />
+        </Field>
+        <Field
+          id="product-allergens"
+          label="Allergens"
+          hint="e.g. Contains milk and nuts."
+          error={errors.allergens?.message}
+          className="md:col-span-2"
+        >
+          <Input {...text("allergens", { maxLength: 500 })} />
+        </Field>
+      </FormSection>
+
+      {current ? null : (
+        <FormSection
+          title="First variant"
+          description="The SKU that is sold. Add sizes or flavours as further variants on the product page."
+        >
+          <Field
+            id="product-variantName"
+            label="Variant name"
+            hint="Leave empty to use the product name."
+            error={errors.variantName?.message}
+          >
+            <Input
+              {...describedBy("product-variantName", errors.variantName?.message)}
+              {...form.register("variantName")}
+              maxLength={120}
+              autoComplete="off"
+            />
+          </Field>
+          <Field
+            id="product-sku"
+            label="SKU"
+            hint="Leave empty to get the next number (P000123)."
+            error={errors.sku?.message}
+          >
+            <Input
+              {...describedBy("product-sku", errors.sku?.message)}
+              {...form.register("sku")}
+              maxLength={40}
+              autoComplete="off"
+              autoCapitalize="characters"
+              className="font-mono uppercase"
+            />
+          </Field>
+          <Field
+            id="product-pricePaisa"
+            label="Selling price"
+            required
+            hint="VAT included."
+            error={moneyErrors.price ?? errors.pricePaisa?.message}
+          >
+            <Controller
+              control={form.control}
+              name="pricePaisa"
+              render={({ field }) => (
+                <MoneyInput
+                  {...describedBy(
+                    "product-pricePaisa",
+                    moneyErrors.price ?? errors.pricePaisa?.message,
+                  )}
+                  value={field.value === null ? null : paisa(field.value)}
+                  onChange={(value: Paisa | null) => field.onChange(value)}
+                  onInputError={(message) =>
+                    setMoneyErrors((all) => ({ ...all, price: message ?? undefined }))
+                  }
+                />
+              )}
+            />
+          </Field>
+          <Field
+            id="product-mrpPaisa"
+            label="MRP"
+            hint="The printed maximum retail price. Leave empty for loose goods without one."
+            error={moneyErrors.mrp ?? errors.mrpPaisa?.message}
+          >
+            <Controller
+              control={form.control}
+              name="mrpPaisa"
+              render={({ field }) => (
+                <MoneyInput
+                  {...describedBy("product-mrpPaisa", moneyErrors.mrp ?? errors.mrpPaisa?.message)}
+                  value={field.value === null ? null : paisa(field.value)}
+                  onChange={(value: Paisa | null) => field.onChange(value)}
+                  onInputError={(message) =>
+                    setMoneyErrors((all) => ({ ...all, mrp: message ?? undefined }))
+                  }
+                />
+              )}
+            />
+          </Field>
+          <Field id="product-barcodeMode" label="Barcode">
+            <Controller
+              control={form.control}
+              name="barcodeMode"
+              render={({ field }) => (
+                <SelectControl
+                  id="product-barcodeMode"
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="Choose"
+                  options={[
+                    { value: "none", label: "No barcode yet" },
+                    { value: "printed", label: "Printed on the pack" },
+                    { value: "generate", label: "Make an in-house barcode" },
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          {barcodeMode === "printed" ? (
+            <Field
+              id="product-barcode"
+              label="Barcode number"
+              required
+              hint="Scan it or type it; EAN check digits are verified."
+              error={errors.barcode?.message}
+            >
+              <Input
+                {...describedBy("product-barcode", errors.barcode?.message)}
+                {...form.register("barcode")}
+                inputMode="numeric"
+                autoComplete="off"
+                className="font-mono"
+              />
+            </Field>
+          ) : barcodeMode === "generate" ? (
+            <Alert tone="info" title="An EAN-13 starting with 04 is made when you save">
+              Print it from the product page with the label printer.
+            </Alert>
+          ) : null}
+        </FormSection>
+      )}
+    </FormLayout>
+  );
+}
+
+export function ProductNew() {
+  const business = useBusiness();
+  return (
+    <>
+      <PageHeader
+        title="Add product"
+        breadcrumbs={[{ label: "Products", href: "/products" }, { label: "Add" }]}
+      />
+      {/* The VAT default comes from the business profile, so wait for it before the form mounts. */}
+      {business.isPending ? (
+        <PageSkeleton />
+      ) : (
+        <ProductForm key={business.data?.defaultVatRateBp ?? "x"} />
+      )}
+    </>
+  );
+}

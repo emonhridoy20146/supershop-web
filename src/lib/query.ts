@@ -41,6 +41,14 @@ export const queryKeys = {
   auditEntry: (id: string) => ["audit", "detail", id] as const,
   settings: (branchId?: string) => ["settings", branchId ?? "global"] as const,
   numberSeries: (branchId?: string) => ["number-series", branchId ?? "all"] as const,
+  categories: (query?: object) =>
+    query ? (["categories", query] as const) : (["categories"] as const),
+  brands: (query?: object) => (query ? (["brands", query] as const) : (["brands"] as const)),
+  units: (query?: object) => (query ? (["units", query] as const) : (["units"] as const)),
+  products: (query?: object) => (query ? (["products", query] as const) : (["products"] as const)),
+  product: (id: string) => ["products", "detail", id] as const,
+  variantBranch: (variantId: string, branchId: string) =>
+    ["products", "variant-branch", variantId, branchId] as const,
   suppliers: (query?: object) =>
     query ? (["suppliers", query] as const) : (["suppliers"] as const),
   supplier: (id: string) => ["suppliers", "detail", id] as const,
