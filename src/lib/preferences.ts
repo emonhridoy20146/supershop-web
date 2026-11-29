@@ -72,3 +72,16 @@ export function useDensity() {
   }, []);
   return { density, setDensity };
 }
+
+const SIDEBAR_KEY = "supershop.sidebar.collapsed";
+
+function sidebarSnapshot(): boolean {
+  return read(SIDEBAR_KEY) === "1";
+}
+
+/** Whether the desktop sidebar is collapsed to a rail (remembered per browser). */
+export function useSidebarCollapsed() {
+  const collapsed = useSyncExternalStore(subscribe, sidebarSnapshot, () => false);
+  const toggle = useCallback(() => write(SIDEBAR_KEY, sidebarSnapshot() ? "0" : "1"), []);
+  return { collapsed, toggle };
+}

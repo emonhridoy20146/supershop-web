@@ -157,6 +157,8 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
+  --container-content: 90rem;
+
   --spacing-cell: var(--cell-py);
   --spacing-row: var(--row-gap);
 }

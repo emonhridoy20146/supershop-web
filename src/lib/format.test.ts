@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { formatDate, formatDateTime, formatRelative } from "./format";
+
+describe("display formats (05 §8)", () => {
+  it("shows dates and times in Asia/Dhaka", () => {
+    // 18:30 UTC on 11 Dec is 00:30 on 12 Dec in Dhaka.
+    expect(formatDate("2026-12-11T18:30:00.000Z")).toBe("12 Dec 2026");
+    expect(formatDateTime("2026-12-12T09:45:00.000Z")).toBe("12 Dec 2026, 3:45 PM");
+    expect(formatDate("2026-12-12")).toBe("12 Dec 2026");
+  });
+
+  it("uses relative time only within the last 24 hours", () => {
+    const now = new Date("2026-12-12T10:00:00.000Z");
+    expect(formatRelative("2026-12-12T09:59:30.000Z", now)).toBe("just now");
+    expect(formatRelative("2026-12-12T09:55:00.000Z", now)).toBe("5 min ago");
+    expect(formatRelative("2026-12-12T07:00:00.000Z", now)).toBe("3 hours ago");
+    expect(formatRelative("2026-12-11T09:00:00.000Z", now)).toBe("11 Dec 2026, 3:00 PM");
+  });
+});
