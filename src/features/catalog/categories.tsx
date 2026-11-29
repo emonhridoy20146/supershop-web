@@ -31,6 +31,7 @@ import { ImageUploadButton } from "@/components/image-upload";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -49,7 +50,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session";
 import { errorMessage, isStale, STATUS_FILTER_OPTIONS } from "@/features/settings/common";
-import { SelectControl } from "@/features/settings/form-controls";
+import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { blankToNull, wholeNumber } from "@/features/settings/form-values";
 import { cn } from "@/lib/cn";
 import { useAllCategories, useMasterMutation } from "./api";
@@ -121,6 +122,7 @@ const formSchema = z.object({
   parentId: z.string(),
   sortOrder: wholeNumber({ min: 0, max: 100_000, label: "the position" }),
   image: z.object({ id: z.string(), url: z.string() }).nullable(),
+  pointsExcluded: z.boolean(),
 });
 type FormInput = z.input<typeof formSchema>;
 type FormOutput = z.output<typeof formSchema>;
@@ -152,6 +154,7 @@ function CategoryForm({
           : "",
       sortOrder: String(current?.sortOrder ?? 0),
       image: current?.image ? { id: current.image.id, url: current.image.url } : null,
+      pointsExcluded: current?.pointsExcluded ?? false,
     },
   });
   const { errors, isSubmitting, isDirty } = form.formState;
@@ -188,6 +191,9 @@ function CategoryForm({
           ...(parentId !== (current.parent?.id ?? null) ? { parentId } : {}),
           ...(sortOrder !== current.sortOrder ? { sortOrder } : {}),
           ...(imageFileId !== (current.image?.id ?? null) ? { imageFileId } : {}),
+          ...(values.pointsExcluded !== current.pointsExcluded
+            ? { pointsExcluded: values.pointsExcluded }
+            : {}),
         };
         if (Object.keys(changes).length > 0)
           await mutation.mutateAsync({
@@ -205,6 +211,7 @@ function CategoryForm({
             parentId,
             sortOrder,
             imageFileId,
+            pointsExcluded: values.pointsExcluded,
           },
         });
         toast.success(`Category ${values.name} added`);
@@ -262,6 +269,19 @@ function CategoryForm({
           )}
         />
       </Field>
+      <Controller
+        control={form.control}
+        name="pointsExcluded"
+        render={({ field }) => (
+          <SwitchRow
+            id="category-points"
+            label="No loyalty points"
+            description="Purchases in this category (and its sub-categories) earn no points, e.g. infant formula or cigarettes."
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
+        )}
+      />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field
           id="category-order"
@@ -460,6 +480,7 @@ export function CategoriesManager() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{category.name}</span>
                       {category.isActive ? null : <StatusBadge status="inactive" />}
+                      {category.pointsExcluded ? <Badge tone="neutral">No points</Badge> : null}
                     </span>
                     <span className="text-sm text-muted-foreground">
                       {category.productCount > 0 ? (
