@@ -158,6 +158,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 
   --container-content: 90rem;
+  --table-max-height: 70dvh;
 
   --spacing-cell: var(--cell-py);
   --spacing-row: var(--row-gap);

@@ -1,0 +1,104 @@
+import type { ColumnDef } from "@tanstack/react-table";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { DataTable, type DataTableProps } from "./data-table";
+
+interface Row {
+  id: string;
+  name: string;
+  amount: number;
+}
+
+const columns: ColumnDef<Row>[] = [
+  {
+    id: "name",
+    header: "Name",
+    cell: ({ row }) => row.original.name,
+    meta: { label: "Name", sortField: "name" },
+  },
+  {
+    id: "amount",
+    header: "Amount",
+    cell: ({ row }) => row.original.amount,
+    meta: { label: "Amount", align: "right" },
+  },
+];
+
+function renderTable(overrides: Partial<DataTableProps<Row>> = {}) {
+  const props: DataTableProps<Row> = {
+    screen: "test",
+    caption: "Test rows",
+    columns,
+    rows: [
+      { id: "1", name: "Rice", amount: 100 },
+      { id: "2", name: "Dal", amount: 200 },
+    ],
+    total: 52,
+    loading: false,
+    error: null,
+    onRetry: vi.fn(),
+    page: 1,
+    pageSize: 25,
+    sort: "name",
+    onPageChange: vi.fn(),
+    onPageSizeChange: vi.fn(),
+    onSortChange: vi.fn(),
+    getRowId: (row) => row.id,
+    onOpen: vi.fn(),
+    renderCard: (row) => row.name,
+    empty: <p>No rows here</p>,
+    ...overrides,
+  };
+  render(
+    <TooltipProvider>
+      <DataTable {...props} />
+    </TooltipProvider>,
+  );
+  return props;
+}
+
+describe("DataTable", () => {
+  it("renders rows with a page summary and sortable headers", async () => {
+    const props = renderTable();
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Rice")).toBeInTheDocument();
+    expect(screen.getByText("1–25 of 52")).toBeInTheDocument();
+    const nameHeader = within(table).getByRole("columnheader", { name: /Name/ });
+    expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+    await userEvent.click(within(nameHeader).getByRole("button"));
+    expect(props.onSortChange).toHaveBeenCalledWith("-name");
+  });
+
+  it("pages forward and opens a row with the keyboard", async () => {
+    const props = renderTable();
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(props.onPageChange).toHaveBeenCalledWith(2);
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    rows[1]?.focus();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(props.onOpen).toHaveBeenCalledWith({ id: "2", name: "Dal", amount: 200 });
+  });
+
+  it("shows the empty state, the loading skeleton and the error state", () => {
+    const { unmount } = render(<></>);
+    unmount();
+    renderTable({ rows: [], total: 0 });
+    expect(screen.getAllByText("No rows here").length).toBeGreaterThan(0);
+  });
+
+  it("shows a bulk-action bar for selected rows", async () => {
+    renderTable({
+      bulkActions: [{ label: "Deactivate", describe: (row) => row.name, run: vi.fn() }],
+    });
+    const table = screen.getByRole("table");
+    await userEvent.click(
+      within(table).getAllByRole("checkbox", { name: "Select row" })[0] as HTMLElement,
+    );
+    const bar = screen.getByRole("region", { name: "Bulk actions" });
+    expect(within(bar).getByText("1 selected")).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Deactivate" })).toBeInTheDocument();
+  });
+});

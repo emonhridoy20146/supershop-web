@@ -1,0 +1,121 @@
+"use client";
+
+import { AUDIT_ACTIONS, type AuditEntryDetailDto, type AuditEntryDto } from "@supershop/shared";
+import { useQuery } from "@tanstack/react-query";
+import { History } from "lucide-react";
+import { EmptyState, ErrorState } from "@/components/states";
+import { Skeleton } from "@/components/ui/misc";
+import { useSession } from "@/features/auth/session";
+import { api } from "@/lib/api";
+import { formatDateTime, formatRelative } from "@/lib/format";
+import { queryKeys } from "@/lib/query";
+
+const labels = AUDIT_ACTIONS as Record<string, string>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function show(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) return value.length === 0 ? "none" : value.map(show).join(", ");
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+/** Fields whose value differs between the audit row's before and after snapshots. */
+export function changedFields(
+  before: unknown,
+  after: unknown,
+): { field: string; from: string; to: string }[] {
+  const left = isRecord(before) ? before : {};
+  const right = isRecord(after) ? after : {};
+  const fields = [...new Set([...Object.keys(left), ...Object.keys(right)])];
+  return fields
+    .filter((field) => JSON.stringify(left[field]) !== JSON.stringify(right[field]))
+    .map((field) => ({ field, from: show(left[field]), to: show(right[field]) }));
+}
+
+function Entry({ entry }: { entry: AuditEntryDto }) {
+  const detail = useQuery({
+    queryKey: queryKeys.auditEntry(entry.id),
+    queryFn: () => api.get<AuditEntryDetailDto>(`/audit/${entry.id}`),
+  });
+  const changes = detail.data ? changedFields(detail.data.before, detail.data.after) : [];
+  return (
+    <li className="relative flex flex-col gap-1 border-l pb-4 pl-4 last:pb-0">
+      <span className="absolute -left-1 top-1.5 size-2 rounded-full bg-primary" aria-hidden />
+      <span className="text-sm">
+        <span className="font-medium">{entry.actor?.name ?? "System"}</span>{" "}
+        <span className="text-muted-foreground">
+          {(labels[entry.action] ?? entry.action).toLowerCase()}
+        </span>
+      </span>
+      <time
+        dateTime={entry.at}
+        title={formatDateTime(entry.at)}
+        className="text-xs text-muted-foreground"
+      >
+        {formatRelative(entry.at)}
+      </time>
+      {entry.reason ? <p className="text-xs">“{entry.reason}”</p> : null}
+      {changes.length > 0 ? (
+        <dl className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+          {changes.slice(0, 6).map((change) => (
+            <div key={change.field} className="break-words">
+              <dt className="inline font-medium text-foreground">{change.field}: </dt>
+              <dd className="inline">
+                {change.from} → {change.to}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The activity timeline of a record (05 §6a document pattern): its audit history with who, when,
+ * why and what changed. Shown to people with `audit.view`; comments and mentions join in phase 7.
+ */
+export function ActivityTimeline({
+  entityType,
+  entityId,
+}: {
+  entityType: string;
+  entityId: string;
+}) {
+  const { can } = useSession();
+  const allowed = can("audit.view");
+  const history = useQuery({
+    queryKey: queryKeys.audit({ entityType, entityId }),
+    queryFn: () =>
+      api.list<AuditEntryDto>("/audit", { query: { entityType, entityId, pageSize: 20 } }),
+    enabled: allowed,
+  });
+  if (!allowed)
+    return (
+      <p className="text-sm text-muted-foreground">
+        You can see this record’s history with access to the audit log.
+      </p>
+    );
+  if (history.isError)
+    return <ErrorState error={history.error} onRetry={() => void history.refetch()} />;
+  if (history.isPending) {
+    return (
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    );
+  }
+  if (history.data.data.length === 0) return <EmptyState icon={History} title="No history yet" />;
+  return (
+    <ol className="flex flex-col pl-1" aria-label="Activity">
+      {history.data.data.map((entry) => (
+        <Entry key={entry.id} entry={entry} />
+      ))}
+    </ol>
+  );
+}

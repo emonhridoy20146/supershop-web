@@ -1,0 +1,92 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { ActivityTimeline } from "@/components/activity-timeline";
+import { PageHeader, type HeaderAction } from "@/components/page-header";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+/**
+ * The document page pattern (05 §6a): header with title, status and key facts and actions;
+ * tabs for the parts of the record; the activity timeline on the right from 1280 px and as a
+ * tab below that.
+ */
+export function DocumentPage({
+  title,
+  breadcrumbs,
+  status,
+  facts = [],
+  primaryAction,
+  actions,
+  tabs,
+  timeline,
+}: {
+  title: ReactNode;
+  breadcrumbs: readonly { label: string; href?: string }[];
+  status?: ReactNode;
+  facts?: readonly { label: string; value: ReactNode }[];
+  primaryAction?: ReactNode;
+  actions?: readonly HeaderAction[];
+  tabs: readonly { value: string; label: string; content: ReactNode }[];
+  timeline?: { entityType: string; entityId: string };
+}) {
+  const first = tabs[0]?.value ?? "details";
+  return (
+    <>
+      <PageHeader
+        title={title}
+        breadcrumbs={breadcrumbs}
+        primaryAction={primaryAction}
+        actions={actions ?? []}
+        meta={
+          status || facts.length > 0 ? (
+            <>
+              {status}
+              {facts.map((fact) => (
+                <span key={fact.label} className="text-sm text-muted-foreground">
+                  {fact.label}: <span className="text-foreground">{fact.value}</span>
+                </span>
+              ))}
+            </>
+          ) : undefined
+        }
+      />
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Tabs defaultValue={first} className="min-w-0 xl:col-span-2">
+          <TabsList>
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value}>
+                {tab.label}
+              </TabsTrigger>
+            ))}
+            {timeline ? (
+              <TabsTrigger value="activity" className="xl:hidden">
+                Activity
+              </TabsTrigger>
+            ) : null}
+          </TabsList>
+          {tabs.map((tab) => (
+            <TabsContent key={tab.value} value={tab.value}>
+              {tab.content}
+            </TabsContent>
+          ))}
+          {timeline ? (
+            <TabsContent value="activity" className="xl:hidden">
+              <ActivityTimeline {...timeline} />
+            </TabsContent>
+          ) : null}
+        </Tabs>
+        {timeline ? (
+          <Card className="hidden self-start xl:block">
+            <CardHeader>
+              <CardTitle>Activity</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ActivityTimeline {...timeline} />
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
+    </>
+  );
+}
