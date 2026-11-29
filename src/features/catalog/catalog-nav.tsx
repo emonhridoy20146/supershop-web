@@ -1,11 +1,19 @@
 "use client";
 
-import { FolderTree, Package, Ruler, Tag } from "lucide-react";
+import type { Permission } from "@supershop/shared";
+import { FileSpreadsheet, FolderTree, Package, Printer, Ruler, Tag } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
+import { useSession } from "@/features/auth/session";
 
-const MASTER_PATHS = ["/products/categories", "/products/brands", "/products/units"];
+const MASTER_PATHS = [
+  "/products/categories",
+  "/products/brands",
+  "/products/units",
+  "/products/import",
+  "/products/labels",
+];
 
-const TABS: readonly SectionTab[] = [
+const TABS: readonly (SectionTab & { anyOf?: readonly Permission[] })[] = [
   {
     href: "/products",
     label: "Products",
@@ -18,8 +26,17 @@ const TABS: readonly SectionTab[] = [
   { href: "/products/categories", label: "Categories", icon: FolderTree },
   { href: "/products/brands", label: "Brands", icon: Tag },
   { href: "/products/units", label: "Units", icon: Ruler },
+  {
+    href: "/products/import",
+    label: "Import and export",
+    icon: FileSpreadsheet,
+    anyOf: ["product.import", "stock.import", "product.export"],
+  },
+  { href: "/products/labels", label: "Labels", icon: Printer, anyOf: ["label.print"] },
 ];
 
 export function CatalogNav() {
-  return <SectionTabs label="Catalog" tabs={TABS} />;
+  const { can } = useSession();
+  const tabs = TABS.filter((tab) => !tab.anyOf || tab.anyOf.some((permission) => can(permission)));
+  return <SectionTabs label="Catalog" tabs={tabs} />;
 }
