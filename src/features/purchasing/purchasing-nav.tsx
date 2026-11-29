@@ -1,0 +1,45 @@
+"use client";
+
+import { ClipboardList, PackageCheck, Undo2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { SectionTabs, type SectionTab } from "@/components/section-tabs";
+import { PageSkeleton } from "@/components/states";
+import { useSession } from "@/features/auth/session";
+
+export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
+  { href: "/purchasing/orders", label: "Purchase orders", icon: ClipboardList, anyOf: ["po.view"] },
+  {
+    href: "/purchasing/receipts",
+    label: "Goods receipts",
+    icon: PackageCheck,
+    anyOf: ["grn.view"],
+  },
+  {
+    href: "/purchasing/returns",
+    label: "Purchase returns",
+    icon: Undo2,
+    anyOf: ["purchase_return.view"],
+  },
+];
+
+export function PurchasingNav() {
+  const { permissions } = useSession();
+  const tabs = PURCHASING_TABS.filter((tab) =>
+    tab.anyOf.some((permission) => permissions.has(permission)),
+  );
+  return <SectionTabs label="Purchasing" tabs={tabs} />;
+}
+
+/** `/purchasing` opens the first part of purchasing the user may see. */
+export function PurchasingIndex() {
+  const router = useRouter();
+  const { permissions } = useSession();
+  const first = PURCHASING_TABS.find((tab) =>
+    tab.anyOf.some((permission) => permissions.has(permission)),
+  );
+  useEffect(() => {
+    if (first) router.replace(first.href);
+  }, [first, router]);
+  return <PageSkeleton />;
+}

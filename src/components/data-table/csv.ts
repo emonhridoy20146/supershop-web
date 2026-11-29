@@ -3,6 +3,7 @@
  * (starting with = + - @, tab or carriage return) are prefixed with an apostrophe
  * (docs/06-security.md §4, formula injection).
  */
+import { saveBlob } from "@/lib/download";
 export interface CsvColumn<T> {
   readonly header: string;
   readonly value: (row: T) => string | number | boolean | null | undefined;
@@ -27,10 +28,5 @@ export function downloadText(
   text: string,
   type = "text/csv;charset=utf-8",
 ): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  saveBlob(filename, new Blob([text], { type }));
 }

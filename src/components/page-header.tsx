@@ -20,9 +20,12 @@ export interface HeaderAction {
 }
 
 /**
- * Title, breadcrumb and actions (05 §6). The primary action stays visible; other actions are
- * buttons from 1024 px and collapse into a menu below that.
+ * Title, breadcrumb and actions (05 §6). The primary action stays visible. From 1024 px the first
+ * two non-destructive actions are buttons and the rest sit in the "More actions" menu (destructive
+ * ones always do, away from a stray click); below 1024 px every action is in the menu.
  */
+const INLINE_ACTIONS = 2;
+
 export function PageHeader({
   title,
   description,
@@ -39,6 +42,8 @@ export function PageHeader({
   meta?: ReactNode;
 }) {
   const enabled = actions.filter((action) => action);
+  const inline = enabled.filter((action) => !action.destructive).slice(0, INLINE_ACTIONS);
+  const overflow = enabled.filter((action) => !inline.includes(action));
   return (
     <div className="flex flex-col gap-3 pb-6">
       {breadcrumbs.length > 0 ? (
@@ -72,10 +77,10 @@ export function PageHeader({
           {enabled.length > 0 ? (
             <>
               <div className="hidden items-center gap-2 lg:flex">
-                {enabled.map((action) => (
+                {inline.map((action) => (
                   <Button
                     key={action.label}
-                    variant={action.destructive ? "outline" : "outline"}
+                    variant="outline"
                     onClick={action.onSelect}
                     disabled={action.disabled}
                   >
@@ -89,7 +94,7 @@ export function PageHeader({
                   <Button
                     variant="outline"
                     size="icon"
-                    className="lg:hidden"
+                    className={overflow.length > 0 ? undefined : "lg:hidden"}
                     aria-label="More actions"
                   >
                     <MoreHorizontal aria-hidden />
@@ -99,6 +104,7 @@ export function PageHeader({
                   {enabled.map((action) => (
                     <DropdownMenuItem
                       key={action.label}
+                      className={inline.includes(action) ? "lg:hidden" : undefined}
                       onSelect={action.onSelect}
                       disabled={action.disabled}
                       destructive={action.destructive}

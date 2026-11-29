@@ -1,6 +1,7 @@
 import type { Permission } from "@supershop/shared";
 import {
   Boxes,
+  ClipboardList,
   Building2,
   LayoutDashboard,
   Map,
@@ -143,6 +144,14 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ["supplier.view"],
         primary: true,
         keywords: ["vendors", "wholesalers", "payables"],
+      },
+      {
+        href: "/purchasing",
+        label: "Purchases",
+        icon: ClipboardList,
+        anyOf: ["po.view", "grn.view", "purchase_return.view"],
+        primary: true,
+        keywords: ["purchase orders", "po", "goods receipt", "grn", "purchase returns", "receive"],
       },
     ],
   },

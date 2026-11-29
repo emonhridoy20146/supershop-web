@@ -114,8 +114,13 @@ export interface RequestOptions {
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-async function request<T>(method: Method, path: string, options: RequestOptions = {}) {
-  const headers: Record<string, string> = { Accept: "application/json", "X-Client": "web" };
+async function send(
+  method: Method,
+  path: string,
+  options: RequestOptions,
+  accept = "application/json",
+): Promise<Response> {
+  const headers: Record<string, string> = { Accept: accept, "X-Client": "web" };
   const branchId = options.branchId === undefined ? activeBranchId : options.branchId;
   if (branchId) headers["X-Branch-Id"] = branchId;
   let body: BodyInit | undefined;
@@ -126,9 +131,8 @@ async function request<T>(method: Method, path: string, options: RequestOptions 
     body = JSON.stringify(options.body);
   }
 
-  let response: Response;
   try {
-    response = await fetch(`/api/v1${path}${toQueryString(options.query)}`, {
+    return await fetch(`/api/v1${path}${toQueryString(options.query)}`, {
       method,
       headers,
       body,
@@ -145,14 +149,27 @@ async function request<T>(method: Method, path: string, options: RequestOptions 
       null,
     );
   }
+}
 
-  if (response.status === 204) return { data: undefined as T, meta: undefined };
+async function failure(response: Response): Promise<ApiError> {
   const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = parseErrorBody(response.status, payload);
-    if (response.status === 401) for (const listener of unauthenticatedListeners) listener();
-    throw error;
-  }
+  const error = parseErrorBody(response.status, payload);
+  if (response.status === 401) for (const listener of unauthenticatedListeners) listener();
+  return error;
+}
+
+/** The file name from `Content-Disposition`, or the fallback. */
+function fileNameOf(response: Response, fallback: string): string {
+  const header = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="?([^";]+)"?/i.exec(header);
+  return match?.[1] ?? fallback;
+}
+
+async function request<T>(method: Method, path: string, options: RequestOptions = {}) {
+  const response = await send(method, path, options);
+  if (response.status === 204) return { data: undefined as T, meta: undefined };
+  if (!response.ok) throw await failure(response);
+  const payload: unknown = await response.json().catch(() => null);
   if (!isRecord(payload) || !("data" in payload)) {
     throw new ApiError(
       response.status,
@@ -196,4 +213,14 @@ export const api = {
     (await request<T>("DELETE", path, options)).data,
   upload: async <T>(path: string, formData: FormData, options?: RequestOptions): Promise<T> =>
     (await request<T>("POST", path, { ...options, formData })).data,
+  /** A file (PDF, CSV, XLSX) with the name the server gives it; errors arrive as `ApiError`. */
+  download: async (
+    path: string,
+    fallbackName: string,
+    options: RequestOptions = {},
+  ): Promise<{ blob: Blob; fileName: string }> => {
+    const response = await send("GET", path, options, "*/*");
+    if (!response.ok) throw await failure(response);
+    return { blob: await response.blob(), fileName: fileNameOf(response, fallbackName) };
+  },
 };
