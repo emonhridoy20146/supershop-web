@@ -6,10 +6,8 @@ import {
   locationCodeSchema,
   textSchema,
   uuidv7,
-  type CatalogSearchResultDto,
   type LocationDto,
   type LocationType,
-  type MilliQty,
 } from "@supershop/shared";
 import {
   ArrowRightLeft,
@@ -20,15 +18,12 @@ import {
   Plus,
   RotateCcw,
   Star,
-  Trash2,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EntityPicker } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { PageHeader } from "@/components/page-header";
-import { QtyInput } from "@/components/qty-input";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -52,8 +47,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
-import { searchCatalog } from "@/features/suppliers/api";
 import { useInventoryMutation, useLocations } from "./api";
+import { LineItemsEditor, lineErrors, type ItemLine } from "./line-items";
 
 function LocationForm({
   location,
@@ -205,12 +200,6 @@ function LocationForm({
   );
 }
 
-interface MoveLine {
-  readonly key: string;
-  readonly item: CatalogSearchResultDto;
-  readonly qty: MilliQty | null;
-}
-
 /** INV-02: moves stock between two locations of the branch (back room → shelf …). */
 function MoveStockForm({
   locations,
@@ -226,18 +215,9 @@ function MoveStockForm({
   const [from, setFrom] = useState(backroom?.id ?? "");
   const [to, setTo] = useState(sellable?.id && sellable.id !== backroom?.id ? sellable.id : "");
   const [reason, setReason] = useState("Shelf refill");
-  const [lines, setLines] = useState<MoveLine[]>([]);
+  const [lines, setLines] = useState<ItemLine[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-
-  const add = (item: CatalogSearchResultDto | null) => {
-    if (!item) return;
-    if (lines.some((line) => line.item.variantId === item.variantId)) {
-      toast.info(`${item.sku} is already on the list`);
-      return;
-    }
-    setLines((all) => [...all, { key: item.variantId, item, qty: null }]);
-  };
 
   const submit = () => {
     const problems: Record<string, string> = {};
@@ -246,9 +226,7 @@ function MoveStockForm({
     if (from && from === to) problems.to = "Choose two different locations";
     if (!reason.trim()) problems.reason = "Give a reason";
     if (lines.length === 0) problems.lines = "Add at least one item";
-    lines.forEach((line) => {
-      if (line.qty === null || line.qty <= 0) problems[`qty-${line.key}`] = "Enter a quantity";
-    });
+    Object.assign(problems, lineErrors(lines));
     setErrors(problems);
     if (Object.values(problems).some(Boolean)) return;
     setFormError(null);
@@ -317,78 +295,14 @@ function MoveStockForm({
           />
         </Field>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="move-add" className="text-sm font-medium">
-          Items
-        </label>
-        <EntityPicker<CatalogSearchResultDto>
-          id="move-add"
-          value={null}
-          onChange={add}
-          search={searchCatalog}
-          onScan={async (code) => (await searchCatalog(code))[0] ?? null}
-          getKey={(item) => item.variantId}
-          renderOption={(item) => (
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate">
-                {item.variantName && item.variantName !== item.productName
-                  ? `${item.productName} · ${item.variantName}`
-                  : item.productName}
-              </span>
-              <span className="font-mono text-xs text-muted-foreground">{item.sku}</span>
-            </span>
-          )}
-          renderValue={(item) => item.productName}
-          placeholder="Search or scan to add an item"
-          queryKey={["catalog", "search"]}
-        />
-        {errors.lines ? (
-          <p role="alert" className="text-xs font-medium text-destructive-strong">
-            {errors.lines}
-          </p>
-        ) : null}
-      </div>
-      {lines.length > 0 ? (
-        <ul className="flex flex-col divide-y rounded-md border" aria-label="Items to move">
-          {lines.map((line) => (
-            <li key={line.key} className="flex flex-wrap items-center gap-2 p-2">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium">{line.item.productName}</span>
-                <span className="font-mono text-xs text-muted-foreground">{line.item.sku}</span>
-              </span>
-              <div className="flex w-36 flex-col gap-0.5">
-                <QtyInput
-                  aria-label={`Quantity of ${line.item.sku}`}
-                  value={line.qty}
-                  onChange={(qty) =>
-                    setLines((all) =>
-                      all.map((item) => (item.key === line.key ? { ...item, qty } : item)),
-                    )
-                  }
-                  onInputError={(message) =>
-                    setErrors((all) => ({ ...all, [`qty-${line.key}`]: message ?? "" }))
-                  }
-                  unit={line.item.unitCode}
-                  allowsFraction={line.item.saleType !== "piece"}
-                />
-                {errors[`qty-${line.key}`] ? (
-                  <span role="alert" className="text-xs font-medium text-destructive-strong">
-                    {errors[`qty-${line.key}`]}
-                  </span>
-                ) : null}
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove ${line.item.sku}`}
-                onClick={() => setLines((all) => all.filter((item) => item.key !== line.key))}
-              >
-                <Trash2 aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <LineItemsEditor
+        id="move-add"
+        label="Items"
+        lines={lines}
+        onChange={setLines}
+        errors={errors}
+        onError={(key, message) => setErrors((all) => ({ ...all, [key]: message }))}
+      />
       <Field id="move-reason" label="Reason" required error={errors.reason}>
         <Textarea
           id="move-reason"

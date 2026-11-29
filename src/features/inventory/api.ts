@@ -1,7 +1,8 @@
 "use client";
 
-import type { LocationDto, StockCardDto, VariantStockDto } from "@supershop/shared";
+import type { LocationDto, StockCardDto, UnitDto, VariantStockDto } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchAllPages } from "@/features/settings/api";
 import { api, type Query } from "@/lib/api";
 
 /** Everything stock-related is cached under "inventory" so any posting refreshes all of it. */
@@ -59,4 +60,14 @@ export function useInventoryMutation() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
   });
+}
+
+/** Whether a unit takes decimals (kg, l) or only whole numbers (pc, ctn), by its code. */
+export function useFractionUnits(): (unitCode: string) => boolean {
+  const units = useQuery({
+    queryKey: ["units", { every: "all" }],
+    queryFn: () => fetchAllPages<UnitDto>("/units", { status: "all", sort: "code" }),
+    staleTime: 60_000,
+  });
+  return (unitCode) => units.data?.find((unit) => unit.code === unitCode)?.allowsFraction ?? false;
 }

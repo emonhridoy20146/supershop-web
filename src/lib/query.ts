@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { ApiError } from "./api";
 
 /**
@@ -6,7 +6,13 @@ import { ApiError } from "./api";
  * Client errors (4xx) are never retried; network and server errors are retried twice.
  */
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  // Every change the API accepts writes an audit row (06 §9), so activity timelines and the audit
+  // log are refreshed after any successful mutation instead of each hook remembering to do it.
+  const mutationCache = new MutationCache({
+    onSuccess: () => client.invalidateQueries({ queryKey: ["audit"] }),
+  });
+  const client: QueryClient = new QueryClient({
+    mutationCache,
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -19,6 +25,7 @@ export function createQueryClient(): QueryClient {
       mutations: { retry: false },
     },
   });
+  return client;
 }
 
 /** Query keys in one place so mutations can invalidate exactly what they change. */
