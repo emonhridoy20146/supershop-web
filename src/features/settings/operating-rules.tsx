@@ -1,0 +1,379 @@
+"use client";
+
+import {
+  formatPercentBp,
+  paisa,
+  parsePercentBp,
+  SETTING_DEFINITIONS,
+  type Paisa,
+  type SettingDto,
+  type SettingGroup,
+} from "@supershop/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Money } from "@/components/money";
+import { MoneyInput } from "@/components/money-input";
+import { PageHeader } from "@/components/page-header";
+import { ErrorState, PageSkeleton } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useSession } from "@/features/auth/session";
+import { errorMessage, isStale, useAllBranches } from "./common";
+import { SelectControl } from "./form-controls";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { queryKeys } from "@/lib/query";
+
+export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; description: string }>> =
+  {
+    sales: { title: "Selling", description: "Cash rounding, selling without stock and returns." },
+    pos: { title: "Till and scales", description: "Barcodes printed by weighing scales." },
+    credit: {
+      title: "Credit (baki)",
+      description: "Manager approvals over the limit and offline credit.",
+    },
+    loyalty: { title: "Loyalty points", description: "How customers earn and spend points." },
+    purchasing: {
+      title: "Purchasing",
+      description: "Cost warnings and input VAT on supplier bills.",
+    },
+    inventory: {
+      title: "Inventory",
+      description: "When stock adjustments need a manager's approval.",
+    },
+  };
+
+const GROUP_ORDER: readonly SettingGroup[] = [
+  "sales",
+  "pos",
+  "loyalty",
+  "credit",
+  "purchasing",
+  "inventory",
+];
+
+type Kind = "money" | "percent" | "boolean" | "choice" | "number" | "text";
+
+/** How a setting is edited, from its key and default value. */
+export function kindOf(key: string, value: unknown): Kind {
+  if (typeof value === "boolean") return "boolean";
+  if (key === "sales.cashRoundingStepPaisa" || key === "pos.scaleBarcodeValue") return "choice";
+  if (key.endsWith("Paisa")) return "money";
+  if (key.endsWith("Bp")) return "percent";
+  if (typeof value === "number") return "number";
+  return "text";
+}
+
+const CHOICES: Readonly<Record<string, readonly { value: string; label: string }[]>> = {
+  "sales.cashRoundingStepPaisa": [
+    { value: "1", label: "No rounding (to the paisa)" },
+    { value: "50", label: "To 50 paisa" },
+    { value: "100", label: "To ৳1" },
+    { value: "500", label: "To ৳5" },
+    { value: "1000", label: "To ৳10" },
+  ],
+  "pos.scaleBarcodeValue": [
+    { value: "weight", label: "The weight" },
+    { value: "price", label: "The price" },
+  ],
+};
+
+/** The value typed in the editor, as the setting stores it; an error message when it is not valid. */
+export function parseSettingInput(
+  key: string,
+  kind: Kind,
+  text: string,
+  money: Paisa | null,
+): { value?: unknown; error?: string } {
+  let value: unknown;
+  if (kind === "money") value = money;
+  else if (kind === "percent") {
+    try {
+      value = parsePercentBp(text);
+    } catch {
+      return { error: "Write a percentage, e.g. 10 or 12.5" };
+    }
+  } else if (kind === "number") {
+    if (!/^\d+$/.test(text.trim())) return { error: "Enter a whole number" };
+    value = Number(text);
+  } else if (kind === "choice") value = key === "sales.cashRoundingStepPaisa" ? Number(text) : text;
+  else value = text.trim();
+  const definition = SETTING_DEFINITIONS[key as keyof typeof SETTING_DEFINITIONS];
+  const parsed = definition.schema.safeParse(value);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
+    if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
+    return { error: issue?.message ?? "Check the value" };
+  }
+  return { value: parsed.data };
+}
+
+function show(setting: SettingDto, value: unknown) {
+  const kind = kindOf(setting.key, setting.defaultValue);
+  if (kind === "boolean") return value ? "On" : "Off";
+  if (kind === "money") return <Money value={paisa(Number(value))} />;
+  if (kind === "percent") return `${formatPercentBp(Number(value))}%`;
+  if (kind === "choice")
+    return (
+      CHOICES[setting.key]?.find((choice) => choice.value === String(value))?.label ?? String(value)
+    );
+  return String(value);
+}
+
+function SettingRow({
+  setting,
+  branchId,
+  canEdit,
+}: {
+  setting: SettingDto;
+  branchId: string;
+  canEdit: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const kind = kindOf(setting.key, setting.defaultValue);
+  const [text, setText] = useState(
+    kind === "percent"
+      ? formatPercentBp(Number(setting.value))
+      : kind === "money"
+        ? ""
+        : String(setting.value),
+  );
+  const [money, setMoney] = useState<Paisa | null>(
+    kind === "money" ? paisa(Number(setting.value)) : null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const atBranch = branchId !== "";
+  const editable = canEdit && (!atBranch || setting.branchOverride);
+  const save = useMutation({
+    mutationFn: (value: unknown) =>
+      api.put<SettingDto>(`/settings/${setting.key}`, {
+        value,
+        ...(atBranch ? { branchId } : {}),
+        ...(setting.updatedAt ? { ifUnmodifiedSince: setting.updatedAt } : {}),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
+  });
+  const reset = useMutation({
+    mutationFn: () => api.delete<SettingDto>(`/settings/${setting.key}`, { query: { branchId } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
+  });
+  const commit = (value: unknown) =>
+    save.mutate(value, {
+      onSuccess: () => toast.success(`${setting.label} saved`),
+      onError: (failure) =>
+        setError(
+          isStale(failure)
+            ? "Someone else changed this setting; it has been reloaded."
+            : errorMessage(failure),
+        ),
+    });
+  const id = `setting-${setting.key.replace(/\./g, "-")}`;
+  const dirty =
+    kind === "money"
+      ? money !== setting.value
+      : kind === "percent"
+        ? text !== formatPercentBp(Number(setting.value))
+        : text !== String(setting.value);
+
+  return (
+    <li className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between md:gap-6">
+      <div className="flex min-w-0 flex-col gap-1">
+        <label htmlFor={id} className="text-sm font-medium">
+          {setting.label}
+        </label>
+        <p className="text-sm text-muted-foreground">
+          {setting.description.replace(/\s*\(basis points\)/, "")}
+        </p>
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {setting.source === "branch" ? (
+            <Badge tone="info">This branch</Badge>
+          ) : setting.source === "global" ? (
+            <Badge tone="neutral">All branches</Badge>
+          ) : (
+            <Badge tone="neutral">Default</Badge>
+          )}
+          {atBranch && setting.source === "branch" ? (
+            <span>All branches: {show(setting, setting.globalValue ?? setting.defaultValue)}</span>
+          ) : null}
+          {atBranch && !setting.branchOverride ? <span>Set for all branches only.</span> : null}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-col gap-1 md:w-72 md:items-end">
+        {kind === "boolean" ? (
+          <Switch
+            id={id}
+            checked={setting.value === true}
+            disabled={!editable || save.isPending}
+            onCheckedChange={(checked) => commit(checked)}
+          />
+        ) : (
+          <form
+            className="flex w-full gap-2 md:justify-end"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const parsed = parseSettingInput(setting.key, kind, text, money);
+              if (parsed.error) return setError(parsed.error);
+              setError(null);
+              commit(parsed.value);
+            }}
+          >
+            {kind === "money" ? (
+              <MoneyInput
+                id={id}
+                value={money}
+                onChange={(value) => {
+                  setError(null);
+                  setMoney(value);
+                }}
+                disabled={!editable}
+                className="md:w-40"
+              />
+            ) : kind === "choice" ? (
+              <div className="w-full md:w-56">
+                <SelectControl
+                  id={id}
+                  value={text}
+                  onChange={(value) => {
+                    setError(null);
+                    setText(value);
+                  }}
+                  placeholder="Choose"
+                  options={CHOICES[setting.key] ?? []}
+                  disabled={!editable}
+                />
+              </div>
+            ) : (
+              <div className="relative w-full md:w-32">
+                <Input
+                  id={id}
+                  value={text}
+                  onChange={(event) => {
+                    setError(null);
+                    setText(event.target.value);
+                  }}
+                  inputMode={kind === "text" ? "text" : "decimal"}
+                  className={cn("text-right tabular-nums", kind === "percent" && "pr-7")}
+                  disabled={!editable}
+                  aria-invalid={error ? true : undefined}
+                />
+                {kind === "percent" ? (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-0 right-3 grid place-content-center text-muted-foreground"
+                  >
+                    %
+                  </span>
+                ) : null}
+              </div>
+            )}
+            {editable ? (
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={!dirty || save.isPending}
+                aria-busy={save.isPending}
+              >
+                Save
+              </Button>
+            ) : null}
+          </form>
+        )}
+        {error ? (
+          <p role="alert" className="text-xs font-medium text-destructive-strong">
+            {error}
+          </p>
+        ) : null}
+        {editable && atBranch && setting.source === "branch" ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={reset.isPending}
+            onClick={() =>
+              reset.mutate(undefined, {
+                onSuccess: () => toast.success("This branch now follows the all-branch value"),
+                onError: (failure) => setError(errorMessage(failure)),
+              })
+            }
+          >
+            <RotateCcw aria-hidden />
+            Use the all-branch value
+          </Button>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** ORG-05 and later groups: the rules the shop runs by, for all branches or one branch. */
+export function OperatingRules() {
+  const { can } = useSession();
+  const branches = useAllBranches("active");
+  const [branchId, setBranchId] = useState("");
+  const settings = useQuery({
+    queryKey: queryKeys.settings(branchId || undefined),
+    queryFn: () => api.get<SettingDto[]>("/settings", { query: branchId ? { branchId } : {} }),
+  });
+  const canEdit = can("settings.update");
+  return (
+    <>
+      <PageHeader
+        title="Operating rules"
+        description="How selling, the till, loyalty, credit, purchasing and stock work. Some rules can differ by branch."
+      />
+      <div className="mb-6 flex max-w-md flex-col gap-1.5">
+        <label htmlFor="rules-scope" className="text-sm font-medium">
+          Showing rules for
+        </label>
+        <SelectControl
+          id="rules-scope"
+          value={branchId}
+          onChange={setBranchId}
+          placeholder="All branches"
+          noneLabel="All branches"
+          options={(branches.data ?? []).map((branch) => ({
+            value: branch.id,
+            label: `${branch.code} · ${branch.name}`,
+          }))}
+        />
+      </div>
+      {settings.isPending ? (
+        <PageSkeleton />
+      ) : settings.isError ? (
+        <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
+      ) : (
+        <div className="flex flex-col gap-6">
+          {GROUP_ORDER.map((group) => {
+            const rows = settings.data.filter((setting) => setting.group === group);
+            if (rows.length === 0) return null;
+            return (
+              <Card key={group} id={`rules-${group}`}>
+                <CardHeader>
+                  <CardTitle className="text-base">{GROUP_LABELS[group].title}</CardTitle>
+                  <p className="text-sm text-muted-foreground">{GROUP_LABELS[group].description}</p>
+                </CardHeader>
+                <CardContent>
+                  <ul className="flex flex-col divide-y">
+                    {rows.map((setting) => (
+                      <SettingRow
+                        key={`${setting.key}-${branchId}-${setting.updatedAt ?? "default"}-${String(setting.value)}`}
+                        setting={setting}
+                        branchId={branchId}
+                        canEdit={canEdit}
+                      />
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}

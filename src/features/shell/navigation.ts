@@ -10,6 +10,7 @@ import {
   Package,
   ScrollText,
   Settings,
+  SlidersHorizontal,
   TicketPercent,
   Timer,
   ShieldCheck,
@@ -50,6 +51,14 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     anyOf: ["business.view"],
     keywords: ["bin", "tin", "vat", "logo"],
     description: "Name, logo, contact details, registration numbers and VAT.",
+  },
+  {
+    href: "/settings/rules",
+    label: "Operating rules",
+    icon: SlidersHorizontal,
+    anyOf: ["settings.view"],
+    keywords: ["loyalty", "points", "rounding", "returns", "credit", "scale", "vat", "approval"],
+    description: "Cash rounding, returns, loyalty points, credit, purchasing and stock rules.",
   },
   {
     href: "/settings/branches",
