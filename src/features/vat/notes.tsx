@@ -140,6 +140,7 @@ function IssueNote({ onDone }: { onDone: (note: VatNoteDto) => void }) {
   const [sourceType, setSourceType] = useState<VatNoteSource>("sale_return");
   const [chosen, setChosen] = useState<VatNoteCandidateDto | null>(null);
   const [reason, setReason] = useState("");
+  const [party, setParty] = useState({ name: "", address: "", bin: "" });
   const [id, setId] = useState(() => uuidv7());
   const [error, setError] = useState<string | null>(null);
   const candidates = useQuery({
@@ -151,6 +152,8 @@ function IssueNote({ onDone }: { onDone: (note: VatNoteDto) => void }) {
 
   const issue = () => {
     if (!chosen) return setError("Choose the return the note is for");
+    const bin = party.bin.replace(/\D/g, "");
+    if (bin && !/^\d{9}(\d{4})?$/.test(bin)) return setError("A BIN has 9 or 13 digits");
     setError(null);
     mutation.mutate(
       {
@@ -160,6 +163,9 @@ function IssueNote({ onDone }: { onDone: (note: VatNoteDto) => void }) {
           sourceType: chosen.sourceType,
           sourceId: chosen.sourceId,
           ...(reason.trim() ? { reason: reason.trim() } : {}),
+          ...(party.name.trim() ? { partyName: party.name.trim() } : {}),
+          ...(party.address.trim() ? { partyAddress: party.address.trim() } : {}),
+          ...(bin ? { partyBin: bin } : {}),
         },
       },
       {
@@ -230,7 +236,10 @@ function IssueNote({ onDone }: { onDone: (note: VatNoteDto) => void }) {
                     name="note-return"
                     className="size-4 accent-primary"
                     checked={chosen?.sourceId === row.sourceId}
-                    onChange={() => setChosen(row)}
+                    onChange={() => {
+                      setChosen(row);
+                      setParty((current) => ({ ...current, name: row.partyName ?? "" }));
+                    }}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="font-mono text-sm">{row.sourceNumber ?? "—"}</span>
@@ -251,6 +260,43 @@ function IssueNote({ onDone }: { onDone: (note: VatNoteDto) => void }) {
           </ul>
         </fieldset>
       )}
+      <fieldset className="flex flex-col gap-3 rounded-md border p-3">
+        <legend className="px-1 text-sm font-medium">
+          {sourceType === "sale_return" ? "Buyer" : "Supplier"} on the note
+        </legend>
+        <p className="text-xs text-muted-foreground">
+          Needed with the address and BIN when the note&apos;s VAT is above the statutory threshold
+          (Settings → Statutory values); filled from the return where it has them.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field id="note-party-name" label="Name">
+            <Input
+              id="note-party-name"
+              maxLength={150}
+              value={party.name}
+              onChange={(event) => setParty({ ...party, name: event.target.value })}
+            />
+          </Field>
+          <Field id="note-party-bin" label="BIN">
+            <Input
+              id="note-party-bin"
+              inputMode="numeric"
+              maxLength={17}
+              value={party.bin}
+              onChange={(event) => setParty({ ...party, bin: event.target.value })}
+              className="font-mono"
+            />
+          </Field>
+        </div>
+        <Field id="note-party-address" label="Address">
+          <Input
+            id="note-party-address"
+            maxLength={300}
+            value={party.address}
+            onChange={(event) => setParty({ ...party, address: event.target.value })}
+          />
+        </Field>
+      </fieldset>
       <Field
         id="note-reason"
         label="Reason on the note"
@@ -470,6 +516,7 @@ export function VatNotePage({ id }: { id: string }) {
   const facts: [string, string][] = [
     [data.kind === "credit" ? "Buyer" : "Supplier", data.partyName ?? "—"],
     [data.kind === "credit" ? "Buyer's BIN" : "Supplier's BIN", data.partyBin ?? "—"],
+    [data.kind === "credit" ? "Buyer's address" : "Supplier's address", data.partyAddress ?? "—"],
     [
       data.kind === "credit" ? "Original invoice" : "Original bill",
       `${data.originalDocumentNo ?? "—"}${data.originalDocumentDate ? `, ${formatDate(data.originalDocumentDate)}` : ""}`,

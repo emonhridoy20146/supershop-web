@@ -9,7 +9,15 @@ import {
   type TransferStatus,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowLeftRight, ArrowRight, PackageCheck, Plus, Truck, XCircle } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  FileText,
+  PackageCheck,
+  Plus,
+  Truck,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -44,12 +52,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { errorMessage, useAllBranches } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
+import { saveBlob } from "@/lib/download";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useQuery } from "@tanstack/react-query";
 import { inventoryKeys, useFractionUnits, useInventoryMutation, useLocations } from "./api";
@@ -394,6 +404,8 @@ function QuantitiesDialog({
   const mutation = useInventoryMutation();
   const [locationId, setLocationId] = useState("");
   const [note, setNote] = useState("");
+  const [vehicleNo, setVehicleNo] = useState("");
+  const [carrierName, setCarrierName] = useState("");
   const [qty, setQty] = useState<Record<string, MilliQty | null>>(() =>
     Object.fromEntries(
       transfer.lines.map((line) => [
@@ -425,6 +437,8 @@ function QuantitiesDialog({
       mode === "dispatch"
         ? {
             fromLocationId: locationId || null,
+            vehicleNo: vehicleNo.trim() || null,
+            carrierName: carrierName.trim() || null,
             lines: lines.map((line) => ({ itemId: line.id, qtyMilli: qty[line.id] })),
           }
         : {
@@ -514,6 +528,32 @@ function QuantitiesDialog({
               </li>
             ))}
           </ul>
+          {mode === "dispatch" ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                id="transfer-vehicle"
+                label="Vehicle number"
+                hint="Printed on the Mushak-6.5 challan that travels with the goods"
+              >
+                <Input
+                  id="transfer-vehicle"
+                  maxLength={30}
+                  value={vehicleNo}
+                  onChange={(event) => setVehicleNo(event.target.value)}
+                  placeholder="e.g. Dhaka Metro-Ta 11-2233"
+                />
+              </Field>
+              <Field id="transfer-carrier" label="Carried by">
+                <Input
+                  id="transfer-carrier"
+                  maxLength={100}
+                  value={carrierName}
+                  onChange={(event) => setCarrierName(event.target.value)}
+                  placeholder="Driver or transport company"
+                />
+              </Field>
+            </div>
+          ) : null}
           {mode === "receive" ? (
             <Field id="transfer-note" label="Note">
               <Textarea
@@ -537,6 +577,19 @@ function QuantitiesDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** VAT-10: the Mushak-6.5 challan of a dispatched transfer, as the PDF that travels with it. */
+async function downloadChallan(id: string, number: string) {
+  try {
+    const { blob, fileName } = await api.download(
+      `/transfers/${id}/challan.pdf`,
+      `mushak-6.5-${number}.pdf`,
+    );
+    saveBlob(fileName, blob);
+  } catch (error) {
+    toast.error(errorMessage(error));
+  }
 }
 
 /** INV-04: one transfer — its lines through request, dispatch and receipt, and its history. */
@@ -591,10 +644,22 @@ export function TransferPage({ id }: { id: string }) {
           ...(showCost && data.valuePaisa != null
             ? [{ label: "Value", value: <Money value={paisa(data.valuePaisa)} /> }]
             : []),
+          ...(data.challanNo
+            ? [{ label: "Mushak-6.5", value: <span className="font-mono">{data.challanNo}</span> }]
+            : []),
         ]}
         primaryAction={primary}
-        actions={
-          data.status === "requested" && (can("transfer.create") || can("transfer.dispatch"))
+        actions={[
+          ...(data.challanNo
+            ? [
+                {
+                  label: "Challan (Mushak-6.5)",
+                  icon: FileText,
+                  onSelect: () => void downloadChallan(data.id, data.number),
+                },
+              ]
+            : []),
+          ...(data.status === "requested" && (can("transfer.create") || can("transfer.dispatch"))
             ? [
                 {
                   label: "Cancel transfer",
@@ -603,8 +668,8 @@ export function TransferPage({ id }: { id: string }) {
                   onSelect: () => setCancelling(true),
                 },
               ]
-            : []
-        }
+            : []),
+        ]}
         tabs={[
           {
             value: "lines",
