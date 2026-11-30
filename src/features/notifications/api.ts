@@ -59,8 +59,9 @@ export function webLink(link: string | null): string | null {
 /** "stock.near_expiry" → its group, for the icon and the filter. */
 export function notificationGroup(
   type: string,
-): "stock" | "purchasing" | "pricing" | "pos" | "system" {
+): "stock" | "purchasing" | "pricing" | "pos" | "credit" | "system" {
   if (type.startsWith("stock.")) return "stock";
+  if (type.startsWith("credit.")) return "credit";
   if (type.startsWith("purchasing.")) return "purchasing";
   if (type.startsWith("pricing.")) return "pricing";
   if (type.startsWith("pos.")) return "pos";
