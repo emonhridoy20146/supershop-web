@@ -1,14 +1,22 @@
 "use client";
 
-import { CustomerDisplay, PosScreen, type PosDevices } from "@supershop/pos-ui";
+import {
+  CustomerDisplay,
+  drawerKickBytes,
+  PosScreen,
+  receiptToEscPos,
+  type PosDevices,
+} from "@supershop/pos-ui";
 import { Store } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { receiptWidthOf, usePrinter } from "@/features/sales/receipt";
 import { createApiDataSource } from "./api-data-source";
+import { DevicesDialog } from "./devices-dialog";
+import { counterHardware } from "./hardware";
 
 /** 3.15: the web POS — the shared POS screens on the API data source, receipts via the browser. */
 export function PosPage() {
@@ -16,6 +24,15 @@ export function PosPage() {
   const router = useRouter();
   const printer = usePrinter();
   const print = printer.print;
+  const hardware = useSyncExternalStore(
+    counterHardware.subscribe,
+    counterHardware.snapshot,
+    counterHardware.snapshot,
+  );
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  useEffect(() => {
+    void counterHardware.start();
+  }, []);
   const branch = session.activeBranch;
   const permissions = session.permissions;
   const source = useMemo(
@@ -29,18 +46,26 @@ export function PosPage() {
         : null,
     [branch, permissions, session.me.user.id, session.me.user.name],
   );
+  const hasPrinter = hardware.printer !== null;
+  const hasScale = hardware.scale !== null;
   const devices: PosDevices = useMemo(
     () => ({
-      printReceipt: (receipt, options) =>
-        print(
-          receipt,
-          receiptWidthOf(receipt),
-          options?.receiptLinkPath ? `${window.location.origin}${options.receiptLinkPath}` : null,
-        ),
-      // A browser cannot kick a drawer; the desktop POS does (POS-20, POS-29).
-      openDrawer: () => undefined,
+      // POS-29: straight to the ESC/POS printer when one is connected, else the browser's print.
+      printReceipt: async (receipt, options) => {
+        const linkUrl = options?.receiptLinkPath
+          ? `${window.location.origin}${options.receiptLinkPath}`
+          : null;
+        if (hasPrinter) await counterHardware.write(receiptToEscPos(receipt, { linkUrl }));
+        else print(receipt, receiptWidthOf(receipt), linkUrl);
+      },
+      // The drawer hangs off the receipt printer; without one there is nothing to open.
+      openDrawer: async () => {
+        if (hasPrinter) await counterHardware.write(drawerKickBytes());
+      },
+      ...(hasScale ? { readScale: counterHardware.readScale } : {}),
+      onScan: counterHardware.onScan,
     }),
-    [print],
+    [hasPrinter, hasScale, print],
   );
   if (!source)
     return (
@@ -58,6 +83,7 @@ export function PosPage() {
         source={source}
         devices={devices}
         onExit={() => router.push("/dashboard")}
+        onOpenDevices={() => setDevicesOpen(true)}
         onOpenDisplay={(channel) =>
           window.open(
             `/pos/display?channel=${encodeURIComponent(channel)}`,
@@ -67,6 +93,7 @@ export function PosPage() {
         }
       />
       {printer.node}
+      <DevicesDialog open={devicesOpen} onOpenChange={setDevicesOpen} state={hardware} />
     </>
   );
 }
