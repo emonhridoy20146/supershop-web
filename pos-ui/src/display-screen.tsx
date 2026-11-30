@@ -26,9 +26,19 @@ export function CustomerDisplay({ channel }: { channel: string }) {
         data-theme="dark"
         className={cn(shell, "items-center justify-center gap-6 p-10 text-center")}
       >
-        <ShoppingBasket className="size-24 text-primary" aria-hidden />
-        <p className="text-5xl font-semibold">{state?.shopName ?? "Welcome"}</p>
-        <p className="text-2xl text-muted-foreground">Welcome — your items will appear here.</p>
+        {state && state.images.length > 0 ? (
+          <IdleSlides images={state.images} seconds={state.imageSeconds} logoUrl={state.logoUrl} />
+        ) : (
+          <>
+            {state?.logoUrl ? (
+              <Picture src={state.logoUrl} alt={state.shopName} className="max-h-48 max-w-[60vw]" />
+            ) : (
+              <ShoppingBasket className="size-24 text-primary" aria-hidden />
+            )}
+            <p className="text-5xl font-semibold">{state?.shopName ?? "Welcome"}</p>
+            <p className="text-2xl text-muted-foreground">Welcome — your items will appear here.</p>
+          </>
+        )}
       </div>
     );
   }
@@ -107,11 +117,25 @@ export function CustomerDisplay({ channel }: { channel: string }) {
         ))}
       </ol>
       {state.payTo ? (
-        <div className="mx-8 mb-4 rounded-lg border border-primary/50 bg-primary/10 px-6 py-4 text-center">
-          <p className="text-xl text-muted-foreground">
-            Pay with {state.payTo.method} to {state.payTo.label}
-          </p>
-          <p className="font-mono text-5xl font-bold tracking-wider">{state.payTo.number}</p>
+        <div className="mx-8 mb-4 flex items-center justify-center gap-8 rounded-lg border border-primary/50 bg-primary/10 px-6 py-4">
+          {state.payTo.qrUrl ? (
+            <Picture
+              src={state.payTo.qrUrl}
+              alt={`${state.payTo.method} QR code`}
+              className="size-48 rounded-md bg-paper p-2"
+            />
+          ) : null}
+          <div className="text-center">
+            <p className="text-xl text-muted-foreground">
+              Pay with {state.payTo.method}
+              {state.payTo.number ? ` to ${state.payTo.label}` : ""}
+            </p>
+            {state.payTo.number ? (
+              <p className="font-mono text-5xl font-bold tracking-wider">{state.payTo.number}</p>
+            ) : (
+              <p className="text-3xl font-semibold">Scan the QR code</p>
+            )}
+          </div>
         </div>
       ) : null}
       <footer className="flex items-end justify-between gap-6 border-t border-border px-8 py-6">
@@ -144,6 +168,42 @@ export function CustomerDisplay({ channel }: { channel: string }) {
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+/** A picture from the shop's files. pos-ui cannot use Next's image component (D-077). */
+function Picture({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- pos-ui must not import Next (D-077)
+  return <img src={src} alt={alt} className={cn("object-contain", className)} />;
+}
+
+/** CFD-02: the idle pictures one after another, with the logo in a corner. */
+function IdleSlides({
+  images,
+  seconds,
+  logoUrl,
+}: {
+  images: readonly string[];
+  seconds: number;
+  logoUrl: string | null;
+}) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (images.length < 2) return;
+    const timer = window.setInterval(
+      () => setIndex((current) => (current + 1) % images.length),
+      Math.max(3, seconds) * 1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [images.length, seconds]);
+  const src = images[index % images.length];
+  return (
+    <div className="relative flex size-full items-center justify-center">
+      {src ? <Picture src={src} alt="" className="max-h-full max-w-full" /> : null}
+      {logoUrl ? (
+        <Picture src={logoUrl} alt="" className="absolute top-0 left-0 max-h-20 max-w-48" />
+      ) : null}
     </div>
   );
 }

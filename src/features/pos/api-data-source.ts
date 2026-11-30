@@ -18,7 +18,7 @@ import type {
   SaleReturnDto,
   ShiftDto,
   ShiftReportDto,
-  TerminalDto,
+  PosTerminalDto,
 } from "@supershop/shared";
 import { api, ApiError } from "@/lib/api";
 
@@ -107,20 +107,11 @@ export function createApiDataSource(session: PosSession): PosDataSource {
     discardHeld: (id) => wrap(api.delete<unknown>(`/held-carts/${id}`)).then(() => undefined),
 
     async terminals() {
-      // Managers see the branch's web counters; a cashier gets the counter this browser was set
-      // up as, since listing terminals needs `terminal.view`.
-      if (!session.can("terminal.view")) {
-        const remembered = rememberedTerminal(branchId);
-        return remembered ? [remembered] : [];
-      }
-      const list = await wrap(
-        api.list<TerminalDto>("/terminals", {
-          query: { branchId, status: "active", pageSize: 100 },
-        }),
-      );
-      return list.data
-        .filter((terminal) => terminal.type === "web")
-        .map((terminal) => ({ id: terminal.id, code: terminal.code, name: terminal.name }));
+      // GET /pos/terminals needs only `pos.access` (D-086); a web POS opens on web counters.
+      const list = await wrap(api.get<PosTerminalDto[]>("/pos/terminals"));
+      const web = list.filter((terminal) => terminal.type === "web");
+      const remembered = rememberedTerminal(branchId);
+      return web.sort((a, b) => (a.id === remembered?.id ? -1 : b.id === remembered?.id ? 1 : 0));
     },
     currentShift: () => wrap(api.get<ShiftDto | null>("/shifts/current")),
     async openShift(body) {
@@ -144,6 +135,7 @@ export function createApiDataSource(session: PosSession): PosDataSource {
     xReport: (shiftId) => wrap(api.get<ShiftReportDto>(`/shifts/${shiftId}/x-report`)),
     closeShift: (shiftId, body) => wrap(api.post<ShiftReportDto>(`/shifts/${shiftId}/close`, body)),
 
+    recordEvents: (body) => wrap(api.post<unknown>("/pos/events", body)).then(() => undefined),
     approvers: (type) =>
       wrap(api.get<{ id: string; name: string }[]>("/overrides/approvers", { query: { type } })),
     approve: (body) => wrap(api.post<OverrideDto>("/overrides", body)),

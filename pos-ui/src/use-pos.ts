@@ -72,7 +72,6 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
   const [coupons, setCoupons] = useState<ReadonlyMap<string, PricingCoupon>>(new Map());
   const [notice, setNotice] = useState<PosNotice | null>(null);
   const [lastSale, setLastSale] = useState<SaleDto | null>(null);
-  const [removed, setRemoved] = useState<string[]>([]);
   const [paying, setPaying] = useState(false);
   const minute = useMinuteClock();
   const versionRef = useRef<string | null>(null);
@@ -146,6 +145,16 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     );
   }, [cart, catalog, coupons, minute]);
 
+  /** CAT-06: the branch's scale label formats and the SKU behind each scale code. */
+  const scaleSetup: ScaleSetup | undefined = useMemo(() => {
+    if (!catalog?.dto.scaleFormats || catalog.dto.scaleFormats.length === 0) return undefined;
+    const variantByScaleCode = new Map<string, string>();
+    for (const item of catalog.dto.items) {
+      if (item.scaleCode) variantByScaleCode.set(item.scaleCode, item.variantId);
+    }
+    return { formats: catalog.dto.scaleFormats, variantByScaleCode };
+  }, [catalog]);
+
   const approvals: PendingApproval[] = useMemo(
     () =>
       (result?.issues ?? []).flatMap((issue) => {
@@ -186,22 +195,54 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
         notify("warning", "The price list is still loading");
         return false;
       }
-      const found = resolveScan(catalog.index, raw, options.scale);
+      const found = resolveScan(catalog.index, raw, options.scale ?? scaleSetup);
       if (found.kind === "unknown") return false;
       return addItem(found.item, found.qtyMilli, found.labelPricePaisa);
     },
-    [addItem, catalog, notify, options.scale],
+    [addItem, catalog, notify, options.scale, scaleSetup],
+  );
+
+  /** Records what left the counter without a sale (POS-02, POS-21); never blocks the cashier. */
+  const report = useCallback(
+    (type: "line_removed" | "bill_cancelled", lineIds: readonly string[], reason: string) => {
+      const lines = cart.lines
+        .filter((line) => lineIds.includes(line.id))
+        .map((line) => {
+          const priced = result?.lines.find(
+            (entry) => entry.sourceLineId === line.id || entry.lineId === line.id,
+          );
+          return {
+            variantId: line.variantId,
+            qtyMilli: line.qtyMilli,
+            unitPricePaisa: priced?.unitPricePaisa ?? 0,
+          };
+        });
+      if (lines.length === 0) return;
+      void source
+        .recordEvents({
+          events: [
+            {
+              id: uuidv7(),
+              type,
+              occurredAt: new Date().toISOString(),
+              cartId: cart.id,
+              lines,
+              reason,
+            },
+          ],
+        })
+        .catch((error: unknown) => notify("warning", `Not recorded: ${errorText(error)}`));
+    },
+    [cart.id, cart.lines, notify, result, source],
   );
 
   const removeLine = useCallback(
     (lineId: string, reason: string) => {
-      const line = cart.lines.find((entry) => entry.id === lineId);
-      if (!line) return;
-      const name = catalog?.index.byVariant.get(line.variantId)?.name ?? line.variantId;
-      setRemoved((current) => [...current, `${name}: ${reason}`]);
+      if (!cart.lines.some((entry) => entry.id === lineId)) return;
+      report("line_removed", [lineId], reason);
       dispatch({ type: "remove", lineId });
     },
-    [cart.lines, catalog],
+    [cart.lines, report],
   );
 
   const addCoupon = useCallback(
@@ -278,9 +319,21 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
 
   const newBill = useCallback(() => {
     dispatch({ type: "reset", id: uuidv7() });
-    setRemoved([]);
     setCoupons(new Map());
   }, []);
+
+  /** Voids the bill before payment (POS-10); the lines and the reason are recorded. */
+  const cancelBill = useCallback(
+    (reason: string) => {
+      report(
+        "bill_cancelled",
+        cart.lines.map((line) => line.id),
+        reason,
+      );
+      newBill();
+    },
+    [cart.lines, newBill, report],
+  );
 
   /** The bill priced with these payments: rounding, change and what is still due. */
   const quote = useCallback(
@@ -319,16 +372,7 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
       if (!priced.status.fullyPaid) throw new PosDataError("The payments do not cover the bill");
       setPaying(true);
       try {
-        const notes = [
-          cart.notes,
-          removed.length > 0 ? `Removed lines: ${removed.join("; ")}` : null,
-        ]
-          .filter(Boolean)
-          .join("\n")
-          .slice(0, 500);
-        const sale = await source.createSale(
-          toSaleBody({ ...withPayments, notes: notes || null }, priced.totals.totalPaisa),
-        );
+        const sale = await source.createSale(toSaleBody(withPayments, priced.totals.totalPaisa));
         setLastSale(sale);
         newBill();
         return sale;
@@ -341,7 +385,7 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
         setPaying(false);
       }
     },
-    [cart, newBill, quote, refreshCatalog, removed, source],
+    [cart, newBill, quote, refreshCatalog, source],
   );
 
   const hold = useCallback(
@@ -382,7 +426,6 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
         if (coupon) setCoupons((current) => new Map(current).set(code, coupon));
       }
       dispatch({ type: "recall", held: taken, customer, at: Date.now() });
-      setRemoved([]);
       notify("info", `Bill “${taken.label}” recalled`);
     },
     [notify, source],
@@ -418,6 +461,7 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     hold,
     recall,
     newBill,
+    cancelBill,
   };
 }
 

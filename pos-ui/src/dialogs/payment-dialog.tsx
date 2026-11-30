@@ -9,6 +9,7 @@ import {
 } from "@supershop/shared";
 import { Banknote, CreditCard, Smartphone, Trash2, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import type { PayTo } from "../display";
 import { methodOptions, quickCashAmounts } from "../payment-model";
 import { PosDataError } from "../data-source";
 import { errorText, type PosController } from "../use-pos";
@@ -45,11 +46,7 @@ function PaymentDialogBody({
   onOpenChange: (open: boolean) => void;
   onPaid: (sale: SaleDto) => void;
   /** Paid so far, change due and where to pay, for the customer display (CFD-01, CFD-04). */
-  onQuote?: (paying: {
-    paid: number;
-    change: number;
-    payTo: { method: string; label: string; number: string } | null;
-  }) => void;
+  onQuote?: (paying: { paid: number; change: number; payTo: PayTo | null }) => void;
 }) {
   const [payments, setPayments] = useState<CartPayment[]>([]);
   const [method, setMethod] = useState<PaymentMethod>("cash");
@@ -133,22 +130,24 @@ function PaymentDialogBody({
   const changeDue = totals?.changePaisa ?? 0;
   const account =
     (pos.catalogDto?.payments?.accounts ?? []).find((entry) => entry.method === method) ?? null;
-  const accountKey = account ? `${account.method}|${account.label}|${account.number}` : "";
+  const qr =
+    (pos.catalogDto?.payments?.qrImages ?? []).find((entry) => entry.method === method) ?? null;
+  const payToKey =
+    account || qr
+      ? JSON.stringify({
+          method: PAYMENT_METHOD_LABELS[method],
+          label: account?.label ?? PAYMENT_METHOD_LABELS[method],
+          number: account?.number ?? null,
+          qrUrl: qr?.url ?? null,
+        })
+      : "";
   useEffect(() => {
-    const [accountMethod, label, number] = accountKey ? accountKey.split("|") : [];
     onQuote?.({
       paid: paidSoFar,
       change: changeDue,
-      payTo:
-        accountMethod && number
-          ? {
-              method: PAYMENT_METHOD_LABELS[accountMethod as PaymentMethod],
-              label: label ?? "",
-              number,
-            }
-          : null,
+      payTo: payToKey ? (JSON.parse(payToKey) as PayTo) : null,
     });
-  }, [accountKey, changeDue, onQuote, paidSoFar]);
+  }, [changeDue, onQuote, paidSoFar, payToKey]);
 
   return (
     <>

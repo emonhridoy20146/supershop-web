@@ -15,6 +15,7 @@ import type {
   PosCatalogDto,
   PricingCoupon,
   PricingCustomer,
+  RecordPosEventsBody,
   ReceiptDto,
   ReceiptLinkDto,
   SaleDto,
@@ -95,6 +96,9 @@ export interface PosDataSource {
   cashMovement(shiftId: string, body: CashMovementBody): Promise<CashMovementDto>;
   xReport(shiftId: string): Promise<ShiftReportDto>;
   closeShift(shiftId: string, body: CloseShiftBody): Promise<ShiftReportDto>;
+
+  /** Lines removed and bills cancelled before payment (POS-02, POS-21). */
+  recordEvents(body: RecordPosEventsBody): Promise<void>;
 
   /** People who may approve this kind of action at the branch (they have a PIN). */
   approvers(type: OverrideType): Promise<{ id: string; name: string }[]>;

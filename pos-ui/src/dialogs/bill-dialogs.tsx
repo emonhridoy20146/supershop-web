@@ -248,7 +248,7 @@ function VoidBillDialogBody({
   const [reason, setReason] = useState("");
   const reasons = ["Customer left", "Customer cannot pay", "Rung up by mistake"];
   const voidBill = (why: string) => {
-    pos.newBill();
+    pos.cancelBill(why);
     pos.notify("info", `Bill voided: ${why}`);
     onOpenChange(false);
   };

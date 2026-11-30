@@ -12,7 +12,14 @@ export interface DisplayLine {
 }
 
 export type DisplayState =
-  | { readonly phase: "idle"; readonly shopName: string }
+  | {
+      readonly phase: "idle";
+      readonly shopName: string;
+      /** CFD-02: the branch's display logo and the pictures it rotates through. */
+      readonly logoUrl: string | null;
+      readonly images: readonly string[];
+      readonly imageSeconds: number;
+    }
   | {
       readonly phase: "cart";
       readonly shopName: string;
@@ -29,11 +36,7 @@ export type DisplayState =
       readonly paid: number | null;
       readonly change: number | null;
       /** The merchant number for the method being paid with (CFD-04). */
-      readonly payTo: {
-        readonly method: string;
-        readonly label: string;
-        readonly number: string;
-      } | null;
+      readonly payTo: PayTo | null;
     }
   | {
       readonly phase: "paid";
@@ -46,6 +49,15 @@ export type DisplayState =
       readonly invoiceNo: string;
       readonly customerName: string | null;
     };
+
+/** Where the customer pays with a wallet, card or bank (CFD-04). */
+export interface PayTo {
+  readonly method: string;
+  readonly label: string;
+  readonly number: string | null;
+  /** The merchant QR picture uploaded for this method. */
+  readonly qrUrl: string | null;
+}
 
 export function displayChannelName(branchId: string, terminal: string): string {
   return `supershop-pos-display:${branchId}:${terminal}`;

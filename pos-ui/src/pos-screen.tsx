@@ -33,7 +33,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { sellsInFractions, searchCatalog, type ScaleSetup } from "./cart/catalog";
 import type { PosDataSource } from "./data-source";
 import { beep, type PosDevices } from "./devices";
-import { displayChannelName, openDisplayChannel, type DisplayState } from "./display";
+import { displayChannelName, openDisplayChannel, type DisplayState, type PayTo } from "./display";
 import { ApprovalDialog } from "./dialogs/approval-dialog";
 import {
   CouponDialog,
@@ -516,7 +516,7 @@ function displayStateOf(
   paying: {
     paid: number;
     change: number;
-    payTo: { method: string; label: string; number: string } | null;
+    payTo: PayTo | null;
   } | null,
 ): DisplayState {
   if (lastSale && pos.cart.lines.length === 0) {
@@ -532,7 +532,16 @@ function displayStateOf(
       customerName: lastSale.customer?.name ?? null,
     };
   }
-  if (pos.cart.lines.length === 0 || !pos.result) return { phase: "idle", shopName };
+  if (pos.cart.lines.length === 0 || !pos.result) {
+    const display = pos.catalogDto?.display;
+    return {
+      phase: "idle",
+      shopName,
+      logoUrl: display?.logo?.url ?? null,
+      images: (display?.idleImages ?? []).map((image) => image.url),
+      imageSeconds: display?.idleImageSeconds ?? 8,
+    };
+  }
   const lines = pos.result.lines.map((line) => ({
     name: line.name,
     qty: formatQty(milliQty(line.qtyMilli)),
@@ -584,7 +593,7 @@ function Counter({
   const [paying, setPaying] = useState<{
     paid: number;
     change: number;
-    payTo: { method: string; label: string; number: string } | null;
+    payTo: PayTo | null;
   } | null>(null);
   const scanRef = useRef<HTMLInputElement | null>(null);
   const session = pos.source.session;
