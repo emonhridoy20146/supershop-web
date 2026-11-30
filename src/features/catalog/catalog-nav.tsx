@@ -1,7 +1,17 @@
 "use client";
 
 import type { Permission } from "@supershop/shared";
-import { FileSpreadsheet, FolderTree, Layers, Package, Printer, Ruler, Tag } from "lucide-react";
+import {
+  FileSpreadsheet,
+  FolderTree,
+  Gavel,
+  Layers,
+  ListOrdered,
+  Package,
+  Printer,
+  Ruler,
+  Tag,
+} from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
@@ -10,6 +20,8 @@ const MASTER_PATHS = [
   "/products/brands",
   "/products/units",
   "/products/price-groups",
+  "/products/price-rules",
+  "/products/price-list",
   "/products/import",
   "/products/labels",
 ];
@@ -28,6 +40,13 @@ const TABS: readonly (SectionTab & { anyOf?: readonly Permission[] })[] = [
   { href: "/products/brands", label: "Brands", icon: Tag },
   { href: "/products/units", label: "Units", icon: Ruler },
   { href: "/products/price-groups", label: "Price groups", icon: Layers, anyOf: ["product.view"] },
+  {
+    href: "/products/price-rules",
+    label: "Price rules",
+    icon: Gavel,
+    anyOf: ["product.view", "promotion.view"],
+  },
+  { href: "/products/price-list", label: "Price list", icon: ListOrdered, anyOf: ["product.view"] },
   {
     href: "/products/import",
     label: "Import and export",

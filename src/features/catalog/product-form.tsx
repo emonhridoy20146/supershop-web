@@ -72,6 +72,7 @@ const productShape = {
   vatRate: percentField,
   hsCode: blankToNull(hsCodeSchema),
   trackExpiry: z.boolean(),
+  promotionExcluded: z.boolean(),
   shelfLifeDays: wholeNumber({ min: 1, max: 3650, label: "the shelf life" }),
   isOnline: z.boolean(),
   bstiLicenceNo: blankToNull(textSchema(60)),
@@ -152,6 +153,7 @@ const PRODUCT_FIELDS = [
   "vatRate",
   "hsCode",
   "trackExpiry",
+  "promotionExcluded",
   "shelfLifeDays",
   "isOnline",
   "bstiLicenceNo",
@@ -189,6 +191,7 @@ function productDefaults(product: ProductDto | null, vatRateBp: number): CreateI
     vatRate: formatPercent(product?.vatRateBp ?? vatRateBp, { symbol: false }),
     hsCode: product?.hsCode ?? "",
     trackExpiry: product?.trackExpiry ?? false,
+    promotionExcluded: product?.promotionExcluded ?? false,
     shelfLifeDays: product?.shelfLifeDays == null ? "" : String(product.shelfLifeDays),
     isOnline: product?.isOnline ?? false,
     bstiLicenceNo: product?.bstiLicenceNo ?? "",
@@ -221,6 +224,7 @@ function productBody(values: z.output<typeof editSchema>) {
     vatRateBp: values.vatRate,
     hsCode: values.hsCode,
     trackExpiry: values.trackExpiry,
+    promotionExcluded: values.promotionExcluded,
     shelfLifeDays: values.shelfLifeDays,
     isOnline: values.isOnline,
     bstiLicenceNo: values.bstiLicenceNo,
@@ -542,6 +546,20 @@ export function ProductForm({ product }: { product?: ProductDto }) {
               id="product-trackExpiry"
               label="Track batches and expiry"
               description="Receiving asks for the expiry date; stock is sold first-expiry-first-out."
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={!canEdit}
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="promotionExcluded"
+          render={({ field }) => (
+            <SwitchRow
+              id="product-promotionExcluded"
+              label="No promotions"
+              description="No promotion or member discount applies to this product (PRC-17). Its category can also exclude it."
               checked={field.value}
               onCheckedChange={field.onChange}
               disabled={!canEdit}

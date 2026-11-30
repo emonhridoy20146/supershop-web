@@ -123,6 +123,7 @@ const formSchema = z.object({
   sortOrder: wholeNumber({ min: 0, max: 100_000, label: "the position" }),
   image: z.object({ id: z.string(), url: z.string() }).nullable(),
   pointsExcluded: z.boolean(),
+  promotionExcluded: z.boolean(),
 });
 type FormInput = z.input<typeof formSchema>;
 type FormOutput = z.output<typeof formSchema>;
@@ -155,6 +156,7 @@ function CategoryForm({
       sortOrder: String(current?.sortOrder ?? 0),
       image: current?.image ? { id: current.image.id, url: current.image.url } : null,
       pointsExcluded: current?.pointsExcluded ?? false,
+      promotionExcluded: current?.promotionExcluded ?? false,
     },
   });
   const { errors, isSubmitting, isDirty } = form.formState;
@@ -194,6 +196,9 @@ function CategoryForm({
           ...(values.pointsExcluded !== current.pointsExcluded
             ? { pointsExcluded: values.pointsExcluded }
             : {}),
+          ...(values.promotionExcluded !== (current.promotionExcluded ?? false)
+            ? { promotionExcluded: values.promotionExcluded }
+            : {}),
         };
         if (Object.keys(changes).length > 0)
           await mutation.mutateAsync({
@@ -212,6 +217,7 @@ function CategoryForm({
             sortOrder,
             imageFileId,
             pointsExcluded: values.pointsExcluded,
+            promotionExcluded: values.promotionExcluded,
           },
         });
         toast.success(`Category ${values.name} added`);
@@ -269,6 +275,19 @@ function CategoryForm({
           )}
         />
       </Field>
+      <Controller
+        control={form.control}
+        name="promotionExcluded"
+        render={({ field }) => (
+          <SwitchRow
+            id="category-no-promotions"
+            label="No promotions"
+            description="No promotion or member discount applies to items in this category or below it (PRC-17)."
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
+        )}
+      />
       <Controller
         control={form.control}
         name="pointsExcluded"
@@ -481,6 +500,9 @@ export function CategoriesManager() {
                       <span className="font-medium">{category.name}</span>
                       {category.isActive ? null : <StatusBadge status="inactive" />}
                       {category.pointsExcluded ? <Badge tone="neutral">No points</Badge> : null}
+                      {category.promotionExcluded ? (
+                        <Badge tone="neutral">No promotions</Badge>
+                      ) : null}
                     </span>
                     <span className="text-sm text-muted-foreground">
                       {category.productCount > 0 ? (
