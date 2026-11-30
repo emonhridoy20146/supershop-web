@@ -2,6 +2,7 @@ import {
   ceilToStep,
   paisa,
   PAYMENT_METHOD_LABELS,
+  subtractPaisa,
   type PaymentMethod,
   type PricingRules,
 } from "@supershop/shared";
@@ -68,4 +69,12 @@ export function methodOptions(
       needsReference: !["cash", "credit", "points", "store_credit"].includes(method),
     };
   });
+}
+
+/**
+ * What is left to pay in cash before any cash is taken: the bill's cash total (net rounded to
+ * the taka) less what card, wallet or credit already cover. Never below zero.
+ */
+export function cashDue(cashTotalPaisa: number, paidPaisa: number): number {
+  return Math.max(0, subtractPaisa(paisa(cashTotalPaisa), paisa(paidPaisa)));
 }

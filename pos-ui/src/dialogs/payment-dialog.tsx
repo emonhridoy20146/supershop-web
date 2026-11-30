@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { PayTo } from "../display";
 import { buyerThresholdOf } from "../buyer-model";
 import type { PaidBill } from "../offline";
-import { methodOptions, quickCashAmounts } from "../payment-model";
+import { cashDue, methodOptions, quickCashAmounts } from "../payment-model";
 import { PosDataError } from "../data-source";
 import { errorText, type PosController } from "../use-pos";
 import { takaOf } from "../ui/amount";
@@ -72,8 +72,13 @@ function PaymentDialogBody({
   const quote = useMemo(() => pos.quote(payments), [payments, pos]);
   const totals = quote?.totals;
   const due = totals ? totals.balanceDuePaisa : 0;
-  // Before anything is paid in cash, the cash total (with rounding) is what a cash customer pays.
-  const dueIfCash = totals && payments.length === 0 ? totals.cashTotalPaisa : due;
+  // Until some cash is taken, what is left to pay in cash is the cash total (rounded to the
+  // taka, docs/07 §5) less what other methods already cover; after that the engine's own
+  // balance already includes the rounding.
+  const dueIfCash =
+    totals && !payments.some((payment) => payment.method === "cash")
+      ? cashDue(totals.cashTotalPaisa, totals.paidPaisa)
+      : due;
   const shownDue = method === "cash" ? dueIfCash : due;
   const option = options.find((entry) => entry.method === method);
   const paymentIssues = (quote?.issues ?? []).filter(

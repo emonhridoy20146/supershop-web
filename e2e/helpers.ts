@@ -20,7 +20,11 @@ export function uuidv7(): string {
 /** Calls the API with the signed-in browser's session. */
 export function apiOf(page: Page, branchId: () => string | null) {
   const origin = new URL(page.url()).origin;
-  const call = async <T>(method: "GET" | "POST", path: string, data?: unknown): Promise<T> => {
+  const call = async <T>(
+    method: "GET" | "POST" | "PATCH" | "DELETE",
+    path: string,
+    data?: unknown,
+  ): Promise<T> => {
     const headers: Record<string, string> = { Origin: origin, "X-Client": "web" };
     const branch = branchId();
     if (branch) headers["X-Branch-Id"] = branch;
@@ -29,7 +33,8 @@ export function apiOf(page: Page, branchId: () => string | null) {
       headers,
       ...(data === undefined ? {} : { data }),
     });
-    const body = (await response.json()) as {
+    const text = await response.text();
+    const body = (text ? JSON.parse(text) : { data: undefined }) as {
       data: T;
       error?: { message: string; details?: unknown };
     };
@@ -42,6 +47,8 @@ export function apiOf(page: Page, branchId: () => string | null) {
   return {
     get: <T>(path: string) => call<T>("GET", path),
     post: <T>(path: string, data: unknown) => call<T>("POST", path, data),
+    patch: <T>(path: string, data: unknown) => call<T>("PATCH", path, data),
+    delete: <T>(path: string) => call<T>("DELETE", path),
   };
 }
 

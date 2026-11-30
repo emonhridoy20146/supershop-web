@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { methodOptions, quickCashAmounts } from "./payment-model";
+import { cashDue, methodOptions, quickCashAmounts } from "./payment-model";
 
 describe("quickCashAmounts", () => {
   it("offers the exact amount and the next notes above it, once each", () => {
@@ -79,5 +79,14 @@ describe("methods the branch takes", () => {
     expect(options.find((option) => option.method === "nagad")?.unavailable).toBe(
       "Not taken at this branch",
     );
+  });
+});
+
+describe("cashDue", () => {
+  it("is the cash-rounded total less what other methods cover", () => {
+    // ৳49.50 rounds to ৳50 in cash; ৳20 already paid by bKash leaves ৳30 in cash.
+    expect(cashDue(5000, 2000)).toBe(3000);
+    expect(cashDue(5000, 0)).toBe(5000);
+    expect(cashDue(5000, 6000)).toBe(0);
   });
 });
