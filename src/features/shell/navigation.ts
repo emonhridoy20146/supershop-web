@@ -192,7 +192,7 @@ export const NAVIGATION: readonly NavSection[] = [
         href: "/customers",
         label: "Customers",
         icon: UserRound,
-        anyOf: ["customer.view"],
+        anyOf: ["customer.view_details"],
         primary: true,
         keywords: ["clients", "members", "points", "loyalty", "groups", "phone"],
       },

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Customers" };
 
 export default function Page() {
   return (
-    <RequirePermission anyOf={["customer.view"]}>
+    <RequirePermission anyOf={["customer.view_details"]}>
       <CustomersList />
     </RequirePermission>
   );

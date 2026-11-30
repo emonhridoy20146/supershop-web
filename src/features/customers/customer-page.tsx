@@ -437,6 +437,7 @@ function Points({ customer }: { customer: CustomerDto }) {
     queryFn: () => api.get<PointsSummaryDto>(`/customers/${customer.id}/points`),
   });
   const ledger = useQuery({
+    enabled: can("customer.view_details"),
     queryKey: customerKeys.pointsLedger(customer.id, { page }),
     queryFn: () =>
       api.list<PointsEntryDto>(`/customers/${customer.id}/points/ledger`, {
@@ -490,7 +491,11 @@ function Points({ customer }: { customer: CustomerDto }) {
           </Button>
         ) : null}
       </div>
-      {ledger.isPending ? (
+      {!can("customer.view_details") ? (
+        <p className="text-sm text-muted-foreground">
+          The points history is shown to staff who may see customers&apos; full details.
+        </p>
+      ) : ledger.isPending ? (
         <PageSkeleton />
       ) : ledger.isError ? (
         <ErrorState error={ledger.error} onRetry={() => void ledger.refetch()} />
@@ -742,6 +747,12 @@ export function CustomerPage({ id }: { id: string }) {
   const canEdit = can("customer.update");
   return (
     <>
+      {data.masked ? (
+        <Alert tone="info" title="Some details are hidden" className="mb-4">
+          Name and phone are shortened and the history is not shown. Seeing them needs the
+          permission to see customers&apos; full details and purchase history.
+        </Alert>
+      ) : null}
       <DocumentPage
         title={data.name}
         breadcrumbs={[...crumbs, { label: data.code }]}
@@ -779,7 +790,10 @@ export function CustomerPage({ id }: { id: string }) {
         tabs={[
           { value: "overview", label: "Overview", content: <Overview customer={data} /> },
           { value: "points", label: "Points", content: <Points customer={data} /> },
-          { value: "purchases", label: "Purchases", content: <Purchases customer={data} /> },
+          // Purchase history needs the full customer details (AUTH-14, D-083).
+          ...(can("customer.view_details")
+            ? [{ value: "purchases", label: "Purchases", content: <Purchases customer={data} /> }]
+            : []),
           ...(can("credit.view")
             ? [{ value: "credit", label: "Credit", content: <CreditSummary customer={data} /> }]
             : []),
