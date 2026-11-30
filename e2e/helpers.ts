@@ -21,7 +21,7 @@ export function uuidv7(): string {
 export function apiOf(page: Page, branchId: () => string | null) {
   const origin = new URL(page.url()).origin;
   const call = async <T>(
-    method: "GET" | "POST" | "PATCH" | "DELETE",
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     path: string,
     data?: unknown,
   ): Promise<T> => {
@@ -48,6 +48,7 @@ export function apiOf(page: Page, branchId: () => string | null) {
     get: <T>(path: string) => call<T>("GET", path),
     post: <T>(path: string, data: unknown) => call<T>("POST", path, data),
     patch: <T>(path: string, data: unknown) => call<T>("PATCH", path, data),
+    put: <T>(path: string, data: unknown) => call<T>("PUT", path, data),
     delete: <T>(path: string) => call<T>("DELETE", path),
   };
 }
