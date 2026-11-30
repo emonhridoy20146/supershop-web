@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/misc";
+import { useSession } from "@/features/auth/session";
 import { useSidebarCollapsed } from "@/lib/preferences";
 import { BranchSwitcher } from "./branch-switcher";
 import { CommandPalette } from "./command-palette";
@@ -12,6 +13,7 @@ import { MobileNav } from "./mobile-nav";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 import { UserMenu } from "./user-menu";
+import { NotificationBell } from "@/features/notifications/notifications";
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -20,10 +22,11 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * The back-office frame (05 §5, §6): sidebar ≥ 1024 px, rail 768–1023 px, bottom bar on phones;
- * top bar with branch switcher, search and the user menu.
+ * top bar with branch switcher, search, notifications and the user menu.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const { collapsed, toggle } = useSidebarCollapsed();
+  const { can } = useSession();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -82,6 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Search aria-hidden />
           </Button>
+          {can("notification.view") ? <NotificationBell /> : null}
           <UserMenu onShowShortcuts={() => setShortcutsOpen(true)} />
         </header>
         <main
