@@ -35,6 +35,7 @@ import {
 import { useSession } from "@/features/auth/session";
 import { queryKeys } from "@/lib/query";
 import { fetchAllPages, useNumberSeries, useUpdateNumberSeries } from "./api";
+import { formatDate } from "@/lib/format";
 import { isStale } from "./common";
 import { wholeNumber } from "./form-values";
 import { CreateTerminalDialog, TERMINAL_TYPE_LABELS, TerminalDialog } from "./terminals";
@@ -152,7 +153,7 @@ function SeriesDialog({ series, onClose }: { series: NumberSeriesDto; onClose: (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field
           id="series-next"
-          label="Next number"
+          label={series.fiscalYear ? `Next number in ${series.fiscalYear.label}` : "Next number"}
           required
           hint={`${series.nextNumber} or higher`}
           error={errors.nextNumber?.message}
@@ -212,12 +213,22 @@ export function NumberSeriesTab({ branchId }: { branchId: string }) {
       />
     );
   const editing = series.data.find((item) => item.id === editingId) ?? null;
+  const fiscalYear = series.data.find((item) => item.fiscalYear)?.fiscalYear ?? null;
 
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
         Every document is numbered without gaps. Sales invoices are numbered per counter so counters
-        never collide.
+        never collide. Numbers start again at 1 each fiscal year and carry its code
+        {fiscalYear ? (
+          <>
+            {" "}
+            (now <span className="font-medium text-foreground">{fiscalYear.label}</span>,{" "}
+            <span className="font-mono">{fiscalYear.code}</span>, {formatDate(fiscalYear.startsOn)}{" "}
+            to {formatDate(fiscalYear.endsOn)})
+          </>
+        ) : null}
+        .
       </p>
       <div className="hidden overflow-x-auto rounded-lg border md:block">
         <Table>
@@ -226,7 +237,7 @@ export function NumberSeriesTab({ branchId }: { branchId: string }) {
             <TableRow className="hover:bg-transparent">
               <TableHead>Document</TableHead>
               <TableHead>Prefix</TableHead>
-              <TableHead className="text-right">Next number</TableHead>
+              <TableHead className="text-right">Next number this year</TableHead>
               <TableHead>Next document</TableHead>
               {canManage ? <TableHead className="text-right">Edit</TableHead> : null}
             </TableRow>
