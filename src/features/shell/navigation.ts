@@ -1,6 +1,9 @@
 import type { Permission } from "@supershop/shared";
 import {
+  Banknote,
   BarChart3,
+  BookOpen,
+  HandCoins,
   Boxes,
   ClipboardList,
   CreditCard,
@@ -276,6 +279,27 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: Landmark,
         anyOf: ["account.view"],
         keywords: ["ledger", "accounts", "journal", "trial balance", "period lock", "books"],
+      },
+      {
+        href: "/expenses",
+        label: "Expenses",
+        icon: Banknote,
+        anyOf: ["expense.view"],
+        keywords: ["rent", "electricity", "bill", "salary", "advance", "recurring", "utilities"],
+      },
+      {
+        href: "/accounting/journals",
+        label: "Journal",
+        icon: BookOpen,
+        anyOf: ["account.view"],
+        keywords: ["journal", "manual entry", "depreciation", "accrual", "reverse", "posting"],
+      },
+      {
+        href: "/accounting/owner",
+        label: "Drawings and capital",
+        icon: HandCoins,
+        anyOf: ["account.view"],
+        keywords: ["owner", "drawing", "capital", "equity", "personal"],
       },
       {
         href: "/accounting/cheques",
