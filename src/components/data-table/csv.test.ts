@@ -17,4 +17,17 @@ describe("toCsv", () => {
     expect(lines[1]).toBe(`"'=HYPERLINK(""http://evil"")","a,b",-5`);
     expect(lines[2]).toBe(`'@SUM(A1),"say ""hi""",3`);
   });
+
+  it("keeps a negative amount written as text a number, but not a formula that starts with -", () => {
+    const csv = toCsv(
+      [{ v: "-50.00" }, { v: "-2+3" }, { v: "-A1" }],
+      [{ header: "V", value: (row) => row.v }],
+    );
+    expect(csv.replace("\uFEFF", "").trim().split("\r\n")).toEqual([
+      "V",
+      "-50.00",
+      "'-2+3",
+      "'-A1",
+    ]);
+  });
 });

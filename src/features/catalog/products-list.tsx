@@ -180,8 +180,7 @@ const columns: ColumnDef<ProductListItemDto>[] = [
   {
     id: "vat",
     header: "VAT",
-    cell: ({ row }) =>
-      row.original.vatExempt ? "Exempt" : formatPercent(row.original.vatRateBp),
+    cell: ({ row }) => (row.original.vatExempt ? "Exempt" : formatPercent(row.original.vatRateBp)),
     meta: {
       label: "VAT",
       align: "right",

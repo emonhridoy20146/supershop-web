@@ -1,5 +1,6 @@
 import type { Permission } from "@supershop/shared";
 import {
+  BarChart3,
   Boxes,
   ClipboardList,
   CreditCard,
@@ -218,6 +219,20 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: Timer,
         anyOf: ["shift.view", "shift.operate"],
         keywords: ["cash", "drawer", "x report", "z report", "float", "counter"],
+      },
+      {
+        href: "/reports",
+        label: "Reports",
+        icon: BarChart3,
+        anyOf: [
+          "report.sales",
+          "report.stock",
+          "report.purchase",
+          "report.cashier",
+          "report.accounting",
+          "report.profit",
+        ],
+        keywords: ["figures", "analysis", "over", "short", "variance", "export", "print"],
       },
     ],
   },
