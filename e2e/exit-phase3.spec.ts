@@ -96,7 +96,7 @@ async function completeSale(page: Page) {
 }
 
 test("200 mixed bills reconcile with an independent calculation", async ({ page }) => {
-  test.setTimeout(60 * 60_000);
+  test.setTimeout((BILLS * 15 + 180) * 1000);
   await signIn(page);
   let branch: string | null = null;
   const api = apiOf(page, () => branch);
@@ -226,7 +226,10 @@ test("200 mixed bills reconcile with an independent calculation", async ({ page 
         await page.getByRole("button", { name: "Find" }).click();
         await expect(page.getByText(/is on the bill/)).toBeVisible();
       }
+      // Pay opens once the counter has priced the bill (with the customer's prices, if any).
+      await expect(page.getByRole("button", { name: /^Pay/ })).toBeEnabled();
       await page.keyboard.press("F12");
+      await expect(page.getByRole("radiogroup", { name: "Payment method" })).toBeVisible();
       const amount = page.locator("#pos-pay-amount");
       if (bill.tender === "split") {
         await page.getByRole("radio", { name: /bKash/ }).click();
