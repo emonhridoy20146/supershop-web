@@ -8,6 +8,7 @@ import {
 } from "@supershop/shared";
 import { useState } from "react";
 import { sellsInFractions } from "../cart/catalog";
+import type { ScaleReading } from "../hardware/scale";
 import type { CartLineState } from "../cart/cart";
 import type { PosController } from "../use-pos";
 import { qtyOf, takaOf } from "../ui/amount";
@@ -23,19 +24,38 @@ function QtyDialogBody({
   item,
   open,
   onOpenChange,
+  readScale,
 }: {
   pos: PosController;
   line: CartLineState | null;
   item: PosCatalogItemDto | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The connected scale (POS-29): fills in the weight. */
+  readScale?: () => Promise<ScaleReading | null>;
 }) {
   const [text, setText] = useState(() =>
     line ? formatQty(milliQty(line.qtyMilli)).replace(/,/g, "") : "",
   );
   const [error, setError] = useState<string | null>(null);
+  const [weighing, setWeighing] = useState(false);
   if (!line || !item) return null;
   const fractions = sellsInFractions(item);
+  const weigh = async () => {
+    if (!readScale) return;
+    setWeighing(true);
+    setError(null);
+    try {
+      const reading = await readScale();
+      if (!reading) setError("The scale gave no weight; put the item on it and try again");
+      else if (!reading.stable) setError("The weight is still moving; wait for it to settle");
+      else setText(formatQty(milliQty(reading.qtyMilli)).replace(/,/g, ""));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The scale could not be read");
+    } finally {
+      setWeighing(false);
+    }
+  };
   const submit = () => {
     const qty = qtyOf(text);
     if (qty === null) return setError("Enter a quantity above zero");
@@ -67,6 +87,16 @@ function QtyDialogBody({
         }}
       >
         <PosField id="pos-qty-input" label={`Quantity (${item.unitCode})`} error={error}>
+          {fractions && readScale ? (
+            <PosButton
+              size="lg"
+              onClick={() => void weigh()}
+              disabled={weighing}
+              aria-busy={weighing}
+            >
+              {weighing ? "Reading the scale…" : "Read the scale"}
+            </PosButton>
+          ) : null}
           <PosInput
             id="pos-qty-input"
             autoFocus

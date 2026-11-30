@@ -8,3 +8,5 @@ export * from "./payment-model";
 export { usePos, type PosController, type PosNotice, type PendingApproval } from "./use-pos";
 export { PosScreen } from "./pos-screen";
 export { CustomerDisplay } from "./display-screen";
+export * from "./hardware/escpos";
+export * from "./hardware/scale";

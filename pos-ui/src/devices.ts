@@ -1,4 +1,5 @@
 import type { ReceiptDto } from "@supershop/shared";
+import type { ScaleReading } from "./hardware/scale";
 
 /**
  * The counter's hardware, supplied by the host (POS-08, POS-17, POS-20, POS-29): the web prints
@@ -12,6 +13,10 @@ export interface PosDevices {
   ): Promise<void> | void;
   /** Kicks the cash drawer open; a no-op where there is no drawer. */
   openDrawer(): Promise<void> | void;
+  /** The connected scale's settled weight (POS-02, POS-29); absent without a scale. */
+  readScale?: () => Promise<ScaleReading | null>;
+  /** Codes from a scanner that does not type into the scan box (HID POS); returns unsubscribe. */
+  onScan?: (listener: (code: string) => void) => () => void;
 }
 
 let context: AudioContext | null = null;

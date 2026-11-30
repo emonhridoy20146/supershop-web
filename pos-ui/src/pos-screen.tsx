@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   Tag,
   Trash2,
+  Usb,
   UserRound,
   Volume2,
   VolumeX,
@@ -606,11 +607,13 @@ function Counter({
   devices,
   onExit,
   onOpenDisplay,
+  onOpenDevices,
 }: {
   pos: PosController;
   devices: PosDevices;
   onExit?: () => void;
   onOpenDisplay?: (channel: string) => void;
+  onOpenDevices?: () => void;
 }) {
   const shift = pos.shift;
   const [dialog, setDialog] = useState<DialogName | null>(null);
@@ -649,6 +652,18 @@ function Counter({
   useEffect(() => {
     channelRef.current?.publish(JSON.parse(displayJson) as DisplayState);
   }, [channelName, displayJson]);
+
+  // A HID POS scanner (POS-29) sends codes here instead of typing into the scan box.
+  useEffect(() => {
+    if (!devices.onScan) return;
+    return devices.onScan((code) => {
+      if (pos.scan(code)) beep("ok", muted);
+      else {
+        beep("error", muted);
+        pos.notify("destructive", `Nothing matches “${code}”`);
+      }
+    });
+  }, [devices, muted, pos]);
 
   // The newest line flashes once (05 §9).
   const newestId = useMemo(
@@ -807,6 +822,12 @@ function Counter({
           >
             {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
           </PosButton>
+          {onOpenDevices ? (
+            <PosButton variant="ghost" size="sm" onClick={onOpenDevices}>
+              <Usb aria-hidden />
+              Devices
+            </PosButton>
+          ) : null}
           {onOpenDisplay && channelName ? (
             <PosButton variant="ghost" size="sm" onClick={() => onOpenDisplay(channelName)}>
               <Monitor aria-hidden />
@@ -1037,6 +1058,7 @@ function Counter({
         item={selectedItem}
         open={dialog === "qty"}
         onOpenChange={closeDialog}
+        readScale={devices.readScale}
       />
       <DiscountDialog
         pos={pos}
@@ -1113,12 +1135,15 @@ export function PosScreen({
   scale,
   onExit,
   onOpenDisplay,
+  onOpenDevices,
 }: {
   source: PosDataSource;
   devices: PosDevices;
   scale?: ScaleSetup;
   onExit?: () => void;
   onOpenDisplay?: (channel: string) => void;
+  /** The host's printer, scale and scanner set-up (POS-29). */
+  onOpenDevices?: () => void;
 }): ReactNode {
   const pos = usePos(source, scale ? { scale } : {});
   if (pos.shift === undefined) {
@@ -1150,5 +1175,13 @@ export function PosScreen({
       </div>
     );
   }
-  return <Counter pos={pos} devices={devices} onExit={onExit} onOpenDisplay={onOpenDisplay} />;
+  return (
+    <Counter
+      pos={pos}
+      devices={devices}
+      onExit={onExit}
+      onOpenDisplay={onOpenDisplay}
+      onOpenDevices={onOpenDevices}
+    />
+  );
 }
