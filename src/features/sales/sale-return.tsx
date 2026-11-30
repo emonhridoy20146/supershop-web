@@ -12,12 +12,15 @@ import {
   type SaleReturnDto,
 } from "@supershop/shared";
 import { returnLinesOf, returnValue, type ReturnLineState } from "@supershop/pos-ui";
+import type { ColumnDef } from "@tanstack/react-table";
 import { PackageX, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
+import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
@@ -39,9 +42,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
+import { useListScreen } from "@/features/settings/list-screen";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { useMoneyMutation, useSale, useSaleReturn } from "./api";
+import { saleKeys, useMoneyMutation, useSale, useSaleReturn } from "./api";
 import { ApprovalDialog } from "./approval";
 
 /** Payment methods refunded as cash or store credit at the counter's choice (D-079). */
@@ -501,5 +505,148 @@ export function SaleReturnPage({ id }: { id: string }) {
       ]}
       timeline={{ entityType: "sale_return", entityId: data.id }}
     />
+  );
+}
+
+const returnColumns: ColumnDef<SaleReturnDto>[] = [
+  {
+    id: "number",
+    header: "Return",
+    cell: ({ row }) => (
+      <Link
+        href={`/sales/returns/${row.original.id}`}
+        className="whitespace-nowrap font-mono font-medium hover:underline"
+      >
+        {row.original.number}
+      </Link>
+    ),
+    meta: { label: "Return", csv: (entry) => entry.number },
+  },
+  {
+    id: "returnedAt",
+    header: "Returned",
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap">{formatDateTime(row.original.returnedAt)}</span>
+    ),
+    meta: { label: "Returned", sortField: "returnedAt", csv: (entry) => entry.returnedAt },
+  },
+  {
+    id: "sale",
+    header: "Sale",
+    cell: ({ row }) => (
+      <Link href={`/sales/${row.original.sale.id}`} className="font-mono hover:underline">
+        {row.original.sale.invoiceNo}
+      </Link>
+    ),
+    meta: { label: "Sale", csv: (entry) => entry.sale.invoiceNo },
+  },
+  {
+    id: "customer",
+    header: "Customer",
+    cell: ({ row }) =>
+      row.original.customer?.name ?? <span className="text-muted-foreground">Walk-in</span>,
+    meta: { label: "Customer", lowPriority: true, csv: (entry) => entry.customer?.name ?? "" },
+  },
+  {
+    id: "reason",
+    header: "Reason",
+    cell: ({ row }) => <span className="line-clamp-2 min-w-40">{row.original.reason}</span>,
+    meta: { label: "Reason", lowPriority: true, csv: (entry) => entry.reason },
+  },
+  {
+    id: "amount",
+    header: "Value",
+    cell: ({ row }) => <Money value={paisa(row.original.amountPaisa)} />,
+    meta: {
+      label: "Value",
+      align: "right",
+      sortField: "amountPaisa",
+      csv: (entry) => entry.amountPaisa,
+    },
+  },
+  {
+    id: "refund",
+    header: "Paid back",
+    cell: ({ row }) => <Money value={paisa(row.original.refundPaisa)} className="font-medium" />,
+    meta: { label: "Paid back", align: "right", csv: (entry) => entry.refundPaisa },
+  },
+];
+
+/** POS-09: goods taken back, newest first, with what was paid back. */
+export function SaleReturnsList() {
+  const router = useRouter();
+  const { activeBranch } = useSession();
+  const screen = useListScreen<SaleReturnDto>({
+    screen: "sales.returns",
+    path: "/sale-returns",
+    queryKey: (query) => saleKeys.returns({ ...query, branch: activeBranch?.id ?? null }),
+    sort: "-returnedAt",
+    filters: { from: "", to: "" },
+  });
+  const { state, update } = screen;
+  return (
+    <>
+      <PageHeader
+        title="Returns"
+        description="Goods customers brought back: what came back, why, and how the money was returned."
+      />
+      <DataTable
+        {...screen.tableProps}
+        columns={returnColumns}
+        getRowId={(entry) => entry.id}
+        onOpen={(entry) => router.push(`/sales/returns/${entry.id}`)}
+        caption="Returns"
+        exportName="returns"
+        toolbar={
+          <FilterBar
+            search={{
+              value: state.q,
+              onChange: (q) => update({ q }),
+              placeholder: "Search return or invoice number",
+            }}
+            dateRange={{
+              from: state.filters.from ?? "",
+              to: state.filters.to ?? "",
+              onChange: ({ from, to }) => update({ from, to }),
+            }}
+            activeCount={screen.activeCount}
+            onClear={screen.clearFilters}
+            extra={screen.savedViews}
+          />
+        }
+        renderCard={(entry) => (
+          <div className="flex flex-col gap-1">
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-mono font-medium">{entry.number}</span>
+              <Money value={paisa(entry.refundPaisa)} className="font-medium" />
+            </div>
+            <span className="text-sm">
+              {entry.sale.invoiceNo} · {entry.customer?.name ?? "Walk-in"}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              {formatDateTime(entry.returnedAt)} · {entry.reason}
+            </span>
+          </div>
+        )}
+        empty={
+          <EmptyState
+            icon={PackageX}
+            title={screen.filtered ? "No returns match" : "No returns yet"}
+            description={
+              screen.filtered
+                ? "Try other dates or clear the filters."
+                : "Returns are taken at the counter (F9) or from a sale's page."
+            }
+            action={
+              screen.filtered ? (
+                <Button variant="outline" onClick={screen.clearFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
+        }
+      />
+    </>
   );
 }

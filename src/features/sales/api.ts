@@ -11,6 +11,7 @@ export const saleKeys = {
   detail: (id: string) => ["sales", "detail", id] as const,
   receipt: (id: string) => ["sales", "receipt", id] as const,
   saleReturn: (id: string) => ["sales", "return", id] as const,
+  returns: (query: object) => ["sales", "returns", query] as const,
 };
 
 export const collectionKeys = {

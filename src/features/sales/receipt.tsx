@@ -65,6 +65,9 @@ export function ReceiptPaper({
   className?: string;
 }) {
   const { totals } = receipt;
+  const layout = receipt.layout;
+  const showSavings = layout?.showSavings ?? true;
+  const showPoints = layout?.showPoints ?? true;
   return (
     <div
       className={cn(
@@ -117,7 +120,7 @@ export function ReceiptPaper({
       ) : null}
       <Line
         label="Counter"
-        value={`${receipt.terminalCode}${receipt.cashierName ? ` · ${receipt.cashierName}` : ""}`}
+        value={`${receipt.terminalCode}${receipt.cashierName && (layout?.showCashier ?? true) ? ` · ${receipt.cashierName}` : ""}`}
       />
       {receipt.customer ? (
         <Line
@@ -195,21 +198,32 @@ export function ReceiptPaper({
       {totals.creditPaisa > 0 ? (
         <Line label="On credit (baki)" value={money(totals.creditPaisa)} />
       ) : null}
-      {receipt.savingsPaisa > 0 || receipt.points ? <Rule /> : null}
-      {receipt.savingsPaisa > 0 ? (
+      {(showSavings && receipt.savingsPaisa > 0) || (showPoints && receipt.points) ? (
+        <Rule />
+      ) : null}
+      {showSavings && receipt.savingsPaisa > 0 ? (
         <p className="text-center font-bold">You saved ৳{money(receipt.savingsPaisa)}</p>
       ) : null}
-      {receipt.points ? (
+      {showPoints && receipt.points ? (
         <p className="text-center">
           Points earned {receipt.points.earned}
           {receipt.points.redeemed > 0 ? ` · used ${receipt.points.redeemed}` : ""}
         </p>
       ) : null}
       <Rule />
-      <BarcodeSvg code={receipt.barcode} className="mx-auto h-[12mm] w-[90%]" />
-      <p className="mt-1 text-center">Thank you. Please keep this receipt for returns.</p>
+      {(layout?.showBarcode ?? true) ? (
+        <BarcodeSvg code={receipt.barcode} className="mx-auto h-[14mm] w-[90%]" />
+      ) : null}
+      <p className="mt-1 text-center whitespace-pre-line">
+        {layout ? layout.footerText : "Thank you. Please keep this receipt for returns."}
+      </p>
     </div>
   );
+}
+
+/** The roll width the sale's branch prints on (ORG-06). */
+export function receiptWidthOf(receipt: Pick<ReceiptDto, "layout">): ReceiptWidth {
+  return receipt.layout?.paperWidthMm === 58 ? "58" : "80";
 }
 
 /** Sends the receipt to the printer at the chosen roll width. */

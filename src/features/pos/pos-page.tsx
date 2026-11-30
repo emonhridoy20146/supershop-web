@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
-import { usePrinter } from "@/features/sales/receipt";
+import { receiptWidthOf, usePrinter } from "@/features/sales/receipt";
 import { createApiDataSource } from "./api-data-source";
 
 /** 3.15: the web POS — the shared POS screens on the API data source, receipts via the browser. */
@@ -31,7 +31,7 @@ export function PosPage() {
   );
   const devices: PosDevices = useMemo(
     () => ({
-      printReceipt: (receipt) => print(receipt, "80"),
+      printReceipt: (receipt) => print(receipt, receiptWidthOf(receipt)),
       // A browser cannot kick a drawer; the desktop POS does (POS-20, POS-29).
       openDrawer: () => undefined,
     }),

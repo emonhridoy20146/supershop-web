@@ -52,7 +52,13 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { saleKeys, useMoneyMutation, useSale } from "./api";
 import { ApprovalDialog } from "./approval";
-import { RECEIPT_WIDTHS, ReceiptPaper, usePrinter, type ReceiptWidth } from "./receipt";
+import {
+  RECEIPT_WIDTHS,
+  ReceiptPaper,
+  receiptWidthOf,
+  usePrinter,
+  type ReceiptWidth,
+} from "./receipt";
 import { paidWith, SaleStatus } from "./sales-list";
 
 const PRICE_SOURCE_LABELS: Readonly<Record<SalePriceSource, string>> = {
@@ -327,7 +333,7 @@ function ReceiptTab({
   reprinting,
 }: {
   sale: SaleDto;
-  width: ReceiptWidth;
+  width: ReceiptWidth | null;
   onWidth: (width: ReceiptWidth) => void;
   onReprint: (() => void) | null;
   reprinting: boolean;
@@ -339,6 +345,7 @@ function ReceiptTab({
   if (receipt.isPending) return <PageSkeleton />;
   if (receipt.isError)
     return <ErrorState error={receipt.error} onRetry={() => void receipt.refetch()} />;
+  const shown = width ?? receiptWidthOf(receipt.data);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -348,7 +355,7 @@ function ReceiptTab({
           </label>
           <SelectControl
             id="receipt-width"
-            value={width}
+            value={shown}
             onChange={(value) => onWidth(value as ReceiptWidth)}
             placeholder="Paper"
             options={(Object.keys(RECEIPT_WIDTHS) as ReceiptWidth[]).map((value) => ({
@@ -376,7 +383,7 @@ function ReceiptTab({
           : "."}
       </p>
       <div className="overflow-x-auto rounded-lg border bg-muted/40 p-4">
-        <ReceiptPaper receipt={receipt.data} width={width} className="mx-auto shadow-sm" />
+        <ReceiptPaper receipt={receipt.data} width={shown} className="mx-auto shadow-sm" />
       </div>
     </div>
   );
@@ -464,7 +471,7 @@ export function SalePage({ id }: { id: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const sale = useSale(id);
-  const [width, setWidth] = useState<ReceiptWidth>("80");
+  const [chosenWidth, setWidth] = useState<ReceiptWidth | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkKey, setLinkKey] = useState(0);
   const [voidOpen, setVoidOpen] = useState(false);
@@ -474,7 +481,7 @@ export function SalePage({ id }: { id: string }) {
     mutationFn: () => api.post<ReceiptDto>(`/sales/${id}/reprint`),
     onSuccess: (receipt) => {
       void queryClient.invalidateQueries({ queryKey: saleKeys.receipt(id) });
-      printer.print(receipt, width);
+      printer.print(receipt, chosenWidth ?? receiptWidthOf(receipt));
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -591,8 +598,24 @@ export function SalePage({ id }: { id: string }) {
                 ) : null}
                 {returnedAny ? (
                   <Alert tone="info" title="Goods were returned">
-                    The marked lines were taken back; their value was refunded or taken off the
-                    customer&apos;s credit.
+                    {data.returns && data.returns.length > 0 ? (
+                      <ul className="flex flex-col gap-1">
+                        {data.returns.map((entry) => (
+                          <li key={entry.id}>
+                            <Link
+                              href={`/sales/returns/${entry.id}`}
+                              className="font-mono underline-offset-4 hover:underline"
+                            >
+                              {entry.number}
+                            </Link>{" "}
+                            · {formatDateTime(entry.returnedAt)} · paid back{" "}
+                            <Money value={paisa(entry.refundPaisa)} className="text-inherit" />
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      "The marked lines were taken back."
+                    )}
                   </Alert>
                 ) : null}
                 <Items
@@ -615,7 +638,7 @@ export function SalePage({ id }: { id: string }) {
             content: (
               <ReceiptTab
                 sale={data}
-                width={width}
+                width={chosenWidth}
                 onWidth={setWidth}
                 onReprint={can("sale.reprint") ? () => reprint.mutate() : null}
                 reprinting={reprint.isPending}
