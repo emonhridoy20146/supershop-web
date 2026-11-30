@@ -1,0 +1,424 @@
+import {
+  priceCart,
+  uuidv7,
+  type CartPayment,
+  type HeldCartDto,
+  type ManualDiscount,
+  type OverrideDto,
+  type OverrideType,
+  type PosCatalogDto,
+  type PosCatalogItemDto,
+  type PricingCoupon,
+  type PricingIssue,
+  type PricingResult,
+  type SaleDto,
+  type ShiftDto,
+} from "@supershop/shared";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  cartReducer,
+  emptyCart,
+  toHoldBody,
+  toPricingCart,
+  toSaleBody,
+  type CartState,
+} from "./cart/cart";
+import { indexCatalog, resolveScan, type CatalogIndex, type ScaleSetup } from "./cart/catalog";
+import { PosDataError, type PosCustomer, type PosDataSource } from "./data-source";
+
+/** A short message on the counter's status line (never a blocking dialog, 05 §9). */
+export interface PosNotice {
+  readonly tone: "info" | "success" | "warning" | "destructive";
+  readonly text: string;
+  readonly at: number;
+}
+
+/** What needs a manager's PIN before the bill can be paid. */
+export interface PendingApproval {
+  readonly type: OverrideType;
+  readonly issue: PricingIssue;
+}
+
+const APPROVAL_OF: Partial<Record<PricingIssue["code"], OverrideType>> = {
+  DISCOUNT_LIMIT: "discount",
+  PRICE_OVERRIDE: "price",
+  CREDIT_LIMIT: "credit_limit",
+};
+
+export function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong. Try again.";
+}
+
+/** The minute, so scheduled promotions start and end while the screen is open. */
+function useMinuteClock(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return Math.floor(now / 60_000) * 60_000;
+}
+
+/**
+ * The counter's state and actions: catalog, shift, the bill priced live with the shared engine,
+ * and checkout through the data source.
+ */
+export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = {}) {
+  const [catalog, setCatalog] = useState<{ dto: PosCatalogDto; index: CatalogIndex } | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [shift, setShift] = useState<ShiftDto | null | undefined>(undefined);
+  const [shiftError, setShiftError] = useState<string | null>(null);
+  const [cart, dispatch] = useReducer(cartReducer, undefined, () => emptyCart(uuidv7()));
+  const [coupons, setCoupons] = useState<ReadonlyMap<string, PricingCoupon>>(new Map());
+  const [notice, setNotice] = useState<PosNotice | null>(null);
+  const [lastSale, setLastSale] = useState<SaleDto | null>(null);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [paying, setPaying] = useState(false);
+  const minute = useMinuteClock();
+  const versionRef = useRef<string | null>(null);
+
+  const notify = useCallback(
+    (tone: PosNotice["tone"], text: string) => setNotice({ tone, text, at: Date.now() }),
+    [],
+  );
+
+  const applyCatalog = useCallback((next: PosCatalogDto | null) => {
+    setCatalogError(null);
+    if (next) {
+      versionRef.current = next.version;
+      setCatalog({ dto: next, index: indexCatalog(next) });
+    }
+  }, []);
+
+  const refreshCatalog = useCallback(
+    () =>
+      source
+        .loadCatalog(versionRef.current)
+        .then(applyCatalog)
+        .catch((error: unknown) => setCatalogError(errorText(error))),
+    [applyCatalog, source],
+  );
+
+  const refreshShift = useCallback(
+    () =>
+      source
+        .currentShift()
+        .then((current) => {
+          setShift(current);
+          setShiftError(null);
+        })
+        .catch((error: unknown) => setShiftError(errorText(error))),
+    [source],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    source
+      .loadCatalog(null)
+      .then((next) => alive && applyCatalog(next))
+      .catch((error: unknown) => alive && setCatalogError(errorText(error)));
+    source
+      .currentShift()
+      .then((current) => alive && setShift(current))
+      .catch((error: unknown) => alive && setShiftError(errorText(error)));
+    // Prices and promotions change during the day: check for a new snapshot every 5 minutes.
+    const timer = window.setInterval(() => void refreshCatalog(), 5 * 60_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [applyCatalog, refreshCatalog, source]);
+
+  const result: PricingResult | null = useMemo(() => {
+    if (!catalog) return null;
+    return priceCart(
+      toPricingCart(cart, { branchId: catalog.dto.branchId, at: new Date(minute).toISOString() }),
+      {
+        items: catalog.dto.items,
+        promotions: catalog.dto.promotions,
+        coupons: cart.couponCodes.flatMap((code) => {
+          const coupon = coupons.get(code);
+          return coupon ? [coupon] : [];
+        }),
+        customer: cart.customer?.pricing ?? null,
+      },
+      catalog.dto.rules,
+    );
+  }, [cart, catalog, coupons, minute]);
+
+  const approvals: PendingApproval[] = useMemo(
+    () =>
+      (result?.issues ?? []).flatMap((issue) => {
+        const type = APPROVAL_OF[issue.code];
+        return issue.severity === "approval" && !issue.approved && type ? [{ type, issue }] : [];
+      }),
+    [result],
+  );
+  const errors = useMemo(
+    () => (result?.issues ?? []).filter((issue) => issue.severity === "error"),
+    [result],
+  );
+
+  const addItem = useCallback(
+    (item: PosCatalogItemDto, qtyMilli: number, labelPricePaisa: number | null = null) => {
+      if (item.status !== "active" || item.saleBlockedReason) {
+        notify("destructive", item.saleBlockedReason ?? `${item.name} cannot be sold`);
+        return false;
+      }
+      dispatch({
+        type: "add",
+        lineId: uuidv7(),
+        variantId: item.variantId,
+        qtyMilli,
+        labelPricePaisa,
+        at: Date.now(),
+      });
+      setLastSale(null);
+      return true;
+    },
+    [notify],
+  );
+
+  /** A scan or a typed code; returns false when nothing matched (the box then searches). */
+  const scan = useCallback(
+    (raw: string): boolean => {
+      if (!catalog) {
+        notify("warning", "The price list is still loading");
+        return false;
+      }
+      const found = resolveScan(catalog.index, raw, options.scale);
+      if (found.kind === "unknown") return false;
+      return addItem(found.item, found.qtyMilli, found.labelPricePaisa);
+    },
+    [addItem, catalog, notify, options.scale],
+  );
+
+  const removeLine = useCallback(
+    (lineId: string, reason: string) => {
+      const line = cart.lines.find((entry) => entry.id === lineId);
+      if (!line) return;
+      const name = catalog?.index.byVariant.get(line.variantId)?.name ?? line.variantId;
+      setRemoved((current) => [...current, `${name}: ${reason}`]);
+      dispatch({ type: "remove", lineId });
+    },
+    [cart.lines, catalog],
+  );
+
+  const addCoupon = useCallback(
+    async (raw: string) => {
+      const code = raw.trim().toUpperCase();
+      if (!code) return;
+      try {
+        const coupon = await source.findCoupon(code, cart.customer?.id ?? null);
+        if (!coupon) {
+          notify("destructive", `Coupon ${code} was not found`);
+          return;
+        }
+        setCoupons((current) => new Map(current).set(code, coupon));
+        dispatch({ type: "addCoupon", code });
+        notify("success", `Coupon ${code} added`);
+      } catch (error) {
+        notify("destructive", errorText(error));
+      }
+    },
+    [cart.customer, notify, source],
+  );
+
+  const setCustomer = useCallback(
+    async (
+      customer: {
+        id: string;
+        code: string;
+        name: string;
+        phone: string | null;
+        groupName: string | null;
+      } | null,
+    ) => {
+      if (!customer) {
+        dispatch({ type: "customer", customer: null });
+        return;
+      }
+      const pricing = await source.pricingCustomer(customer.id);
+      const { storeCreditPaisa, ...pricingCustomer } = pricing;
+      const attached: PosCustomer = { ...customer, pricing: pricingCustomer, storeCreditPaisa };
+      dispatch({ type: "customer", customer: attached });
+    },
+    [source],
+  );
+
+  /** Puts the approval on what it approves; the engine then counts the issue as approved. */
+  const applyApproval = useCallback(
+    (pending: PendingApproval, approval: OverrideDto) => {
+      const { issue } = pending;
+      if (pending.type === "price" && issue.lineId) {
+        const line = cart.lines.find((entry) => entry.id === issue.lineId);
+        if (line?.priceOverride)
+          dispatch({
+            type: "priceOverride",
+            lineId: line.id,
+            override: { ...line.priceOverride, approvalId: approval.id },
+          });
+      } else if (pending.type === "discount") {
+        const line = issue.lineId ? cart.lines.find((entry) => entry.id === issue.lineId) : null;
+        if (line?.manualDiscount)
+          dispatch({
+            type: "lineDiscount",
+            lineId: line.id,
+            discount: { ...line.manualDiscount, approvalId: approval.id } as ManualDiscount,
+          });
+        else if (cart.billDiscount)
+          dispatch({
+            type: "billDiscount",
+            discount: { ...cart.billDiscount, approvalId: approval.id } as ManualDiscount,
+          });
+      }
+    },
+    [cart.billDiscount, cart.lines],
+  );
+
+  const newBill = useCallback(() => {
+    dispatch({ type: "reset", id: uuidv7() });
+    setRemoved([]);
+    setCoupons(new Map());
+  }, []);
+
+  /** The bill priced with these payments: rounding, change and what is still due. */
+  const quote = useCallback(
+    (payments: readonly CartPayment[]): PricingResult | null => {
+      if (!catalog) return null;
+      return priceCart(
+        toPricingCart(
+          { ...cart, payments },
+          { branchId: catalog.dto.branchId, at: new Date().toISOString() },
+        ),
+        {
+          items: catalog.dto.items,
+          promotions: catalog.dto.promotions,
+          coupons: cart.couponCodes.flatMap((code) => {
+            const coupon = coupons.get(code);
+            return coupon ? [coupon] : [];
+          }),
+          customer: cart.customer?.pricing ?? null,
+        },
+        catalog.dto.rules,
+      );
+    },
+    [cart, catalog, coupons],
+  );
+
+  /** Completes the sale with these payments (POS-05); returns the sale or throws. */
+  const pay = useCallback(
+    async (payments: readonly CartPayment[]): Promise<SaleDto> => {
+      const priced = quote(payments);
+      if (!priced) throw new PosDataError("The price list is still loading");
+      const withPayments: CartState = { ...cart, payments };
+      const blocking = priced.issues.find(
+        (issue) => issue.severity === "error" || (issue.severity === "approval" && !issue.approved),
+      );
+      if (blocking) throw new PosDataError(blocking.message, blocking.rule, blocking);
+      if (!priced.status.fullyPaid) throw new PosDataError("The payments do not cover the bill");
+      setPaying(true);
+      try {
+        const notes = [
+          cart.notes,
+          removed.length > 0 ? `Removed lines: ${removed.join("; ")}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 500);
+        const sale = await source.createSale(
+          toSaleBody({ ...withPayments, notes: notes || null }, priced.totals.totalPaisa),
+        );
+        setLastSale(sale);
+        newBill();
+        return sale;
+      } catch (error) {
+        if (error instanceof PosDataError && error.rule === "PRICING_MISMATCH") {
+          await refreshCatalog();
+        }
+        throw error;
+      } finally {
+        setPaying(false);
+      }
+    },
+    [cart, newBill, quote, refreshCatalog, removed, source],
+  );
+
+  const hold = useCallback(
+    async (label: string) => {
+      await source.hold(toHoldBody(cart, uuidv7(), label));
+      newBill();
+      notify("success", `Bill held as “${label}”`);
+    },
+    [cart, newBill, notify, source],
+  );
+
+  const recall = useCallback(
+    async (held: HeldCartDto) => {
+      const taken = await source.recall(held.id);
+      let customer: PosCustomer | null = null;
+      if (taken.cart.customerId) {
+        try {
+          const [found, pricing] = await Promise.all([
+            source.getCustomer(taken.cart.customerId),
+            source.pricingCustomer(taken.cart.customerId),
+          ]);
+          const { storeCreditPaisa, ...pricingCustomer } = pricing;
+          customer = {
+            id: found.id,
+            code: found.code,
+            name: found.name,
+            phone: found.phone,
+            groupName: found.group?.name ?? null,
+            pricing: pricingCustomer,
+            storeCreditPaisa,
+          };
+        } catch {
+          notify("warning", "The bill's customer could not be loaded; attach them again");
+        }
+      }
+      for (const code of taken.cart.couponCodes) {
+        const coupon = await source.findCoupon(code, taken.cart.customerId).catch(() => null);
+        if (coupon) setCoupons((current) => new Map(current).set(code, coupon));
+      }
+      dispatch({ type: "recall", held: taken, customer, at: Date.now() });
+      setRemoved([]);
+      notify("info", `Bill “${taken.label}” recalled`);
+    },
+    [notify, source],
+  );
+
+  return {
+    source,
+    catalog: catalog?.index ?? null,
+    catalogDto: catalog?.dto ?? null,
+    catalogError,
+    refreshCatalog,
+    shift,
+    shiftError,
+    setShift,
+    refreshShift,
+    cart,
+    dispatch,
+    result,
+    approvals,
+    errors,
+    notice,
+    notify,
+    lastSale,
+    paying,
+    scan,
+    addItem,
+    removeLine,
+    addCoupon,
+    setCustomer,
+    applyApproval,
+    quote,
+    pay,
+    hold,
+    recall,
+    newBill,
+  };
+}
+
+export type PosController = ReturnType<typeof usePos>;

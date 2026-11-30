@@ -1,6 +1,6 @@
 import { milliQty, type SaleLineDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
-import { returnLinesOf, returnValue } from "./sale-return";
+import { returnLinesOf, returnValue } from "./returns-model";
 
 function line(id: string, qtyMilli: number, netPaisa: number, vatPaisa: number, returnedMilli = 0) {
   return { id, qtyMilli, netPaisa, vatPaisa, returnedMilli } as SaleLineDto;

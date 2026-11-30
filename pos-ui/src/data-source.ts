@@ -67,6 +67,8 @@ export interface PosDataSource {
 
   /** By exact phone (`01XXXXXXXXX`) or customer code; null when nobody matches. */
   lookupCustomer(query: { phone?: string; code?: string }): Promise<CustomerDto | null>;
+  /** A customer by id (masked for a cashier without `customer.view_details`, D-083). */
+  getCustomer(customerId: string): Promise<CustomerDto>;
   /** Points, credit and prices of a customer, for pricing the bill. */
   pricingCustomer(customerId: string): Promise<PricingCustomer & { storeCreditPaisa: number }>;
   createCustomer(body: CreateCustomerBody): Promise<CustomerDto>;
