@@ -44,3 +44,43 @@ describe("parseSettingInput", () => {
     expect(parseSettingInput("loyalty.earnUnitPaisa", "money", "", null).error).toBeTruthy();
   });
 });
+
+describe("receipt and payment settings", () => {
+  it("edits them with the matching editor", () => {
+    expect(kindOf("receipt.paperWidthMm", 80)).toBe("choice");
+    expect(kindOf("receipt.footerText", "")).toBe("longtext");
+    expect(kindOf("payments.enabledMethods", ["cash"])).toBe("methods");
+    expect(kindOf("payments.accounts", [])).toBe("accounts");
+  });
+
+  it("stores the paper width as a number", () => {
+    expect(parseSettingInput("receipt.paperWidthMm", "choice", "58", null)).toEqual({ value: 58 });
+  });
+
+  it("keeps cash among the methods", () => {
+    expect(parseSettingInput("payments.enabledMethods", "methods", "", null, ["bkash"]).error).toBe(
+      "Cash is always taken",
+    );
+    expect(
+      parseSettingInput("payments.enabledMethods", "methods", "", null, ["cash", "bkash"]),
+    ).toEqual({ value: ["cash", "bkash"] });
+  });
+
+  it("names the account line that is wrong", () => {
+    const result = parseSettingInput("payments.accounts", "accounts", "", null, [
+      { method: "bkash", label: "Merchant", number: "01711000000" },
+      { method: "nagad", label: "Nagad", number: "#" },
+    ]);
+    expect(result.error).toBe("Line 2: Use 3–40 letters, digits, spaces or dashes");
+  });
+});
+
+describe("account lines", () => {
+  it("asks for a missing label in plain words", () => {
+    expect(
+      parseSettingInput("payments.accounts", "accounts", "", null, [
+        { method: "bkash", label: "", number: "01711000000" },
+      ]).error,
+    ).toBe("Line 1: give it a label");
+  });
+});

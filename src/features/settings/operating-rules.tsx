@@ -3,6 +3,9 @@
 import {
   formatPercentBp,
   paisa,
+  PAYMENT_METHOD_LABELS,
+  type PaymentAccount,
+  type PaymentMethod,
   parsePercentBp,
   SETTING_DEFINITIONS,
   type Paisa,
@@ -22,9 +25,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { errorMessage, isStale, useAllBranches } from "./common";
 import { SelectControl } from "./form-controls";
+import { AccountsEditor, MethodsEditor } from "./structured-settings";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
@@ -46,6 +51,14 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
       title: "Inventory",
       description: "When stock adjustments need a manager's approval.",
     },
+    receipt: {
+      title: "Receipts",
+      description: "What the printed receipt shows and the paper it is printed on.",
+    },
+    payments: {
+      title: "Payment methods",
+      description: "Methods the counters take, and the merchant numbers shown to customers.",
+    },
   };
 
 const GROUP_ORDER: readonly SettingGroup[] = [
@@ -55,21 +68,41 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "credit",
   "purchasing",
   "inventory",
+  "receipt",
+  "payments",
 ];
 
-type Kind = "money" | "percent" | "boolean" | "choice" | "number" | "text";
+type Kind =
+  | "money"
+  | "percent"
+  | "boolean"
+  | "choice"
+  | "number"
+  | "text"
+  | "longtext"
+  | "methods"
+  | "accounts";
 
 /** How a setting is edited, from its key and default value. */
 export function kindOf(key: string, value: unknown): Kind {
   if (typeof value === "boolean") return "boolean";
-  if (key === "sales.cashRoundingStepPaisa" || key === "pos.scaleBarcodeValue") return "choice";
+  if (key === "payments.enabledMethods") return "methods";
+  if (key === "payments.accounts") return "accounts";
+  if (key === "receipt.headerText" || key === "receipt.footerText") return "longtext";
+  if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
   if (key.endsWith("Paisa")) return "money";
   if (key.endsWith("Bp")) return "percent";
   if (typeof value === "number") return "number";
   return "text";
 }
 
+const NUMERIC_CHOICES = new Set(["sales.cashRoundingStepPaisa", "receipt.paperWidthMm"]);
+
 const CHOICES: Readonly<Record<string, readonly { value: string; label: string }[]>> = {
+  "receipt.paperWidthMm": [
+    { value: "80", label: "80 mm roll" },
+    { value: "58", label: "58 mm roll" },
+  ],
   "sales.cashRoundingStepPaisa": [
     { value: "1", label: "No rounding (to the paisa)" },
     { value: "50", label: "To 50 paisa" },
@@ -89,9 +122,11 @@ export function parseSettingInput(
   kind: Kind,
   text: string,
   money: Paisa | null,
+  structured?: unknown,
 ): { value?: unknown; error?: string } {
   let value: unknown;
-  if (kind === "money") value = money;
+  if (kind === "methods" || kind === "accounts") value = structured;
+  else if (kind === "money") value = money;
   else if (kind === "percent") {
     try {
       value = parsePercentBp(text);
@@ -101,12 +136,22 @@ export function parseSettingInput(
   } else if (kind === "number") {
     if (!/^\d+$/.test(text.trim())) return { error: "Enter a whole number" };
     value = Number(text);
-  } else if (kind === "choice") value = key === "sales.cashRoundingStepPaisa" ? Number(text) : text;
+  } else if (kind === "choice") value = NUMERIC_CHOICES.has(key) ? Number(text) : text;
   else value = text.trim();
   const definition = SETTING_DEFINITIONS[key as keyof typeof SETTING_DEFINITIONS];
   const parsed = definition.schema.safeParse(value);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
+    if (kind === "accounts" && issue && issue.path.length > 1) {
+      const field = issue.path[1];
+      const message =
+        field === "label" && issue.code === "too_small"
+          ? "give it a label"
+          : field === "number" && issue.code === "too_small"
+            ? "enter the number"
+            : issue.message;
+      return { error: `Line ${Number(issue.path[0]) + 1}: ${message}` };
+    }
     if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
     if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
     return { error: issue?.message ?? "Check the value" };
@@ -117,6 +162,13 @@ export function parseSettingInput(
 function show(setting: SettingDto, value: unknown) {
   const kind = kindOf(setting.key, setting.defaultValue);
   if (kind === "boolean") return value ? "On" : "Off";
+  if (kind === "methods")
+    return (value as PaymentMethod[]).map((method) => PAYMENT_METHOD_LABELS[method]).join(", ");
+  if (kind === "accounts") {
+    const count = (value as unknown[]).length;
+    return count === 0 ? "None" : `${count} number${count === 1 ? "" : "s"}`;
+  }
+  if (kind === "longtext") return String(value) || "(empty)";
   if (kind === "money") return <Money value={paisa(Number(value))} />;
   if (kind === "percent") return `${formatPercentBp(Number(value))}%`;
   if (kind === "choice")
@@ -147,8 +199,12 @@ function SettingRow({
   const [money, setMoney] = useState<Paisa | null>(
     kind === "money" ? paisa(Number(setting.value)) : null,
   );
+  const [structured, setStructured] = useState<unknown>(() =>
+    kind === "methods" || kind === "accounts" ? setting.value : null,
+  );
   const [error, setError] = useState<string | null>(null);
   const atBranch = branchId !== "";
+  const wide = kind === "methods" || kind === "accounts" || kind === "longtext";
   const editable = canEdit && (!atBranch || setting.branchOverride);
   const save = useMutation({
     mutationFn: (value: unknown) =>
@@ -175,14 +231,21 @@ function SettingRow({
     });
   const id = `setting-${setting.key.replace(/\./g, "-")}`;
   const dirty =
-    kind === "money"
-      ? money !== setting.value
-      : kind === "percent"
-        ? text !== formatPercentBp(Number(setting.value))
-        : text !== String(setting.value);
+    kind === "methods" || kind === "accounts"
+      ? JSON.stringify(structured) !== JSON.stringify(setting.value)
+      : kind === "money"
+        ? money !== setting.value
+        : kind === "percent"
+          ? text !== formatPercentBp(Number(setting.value))
+          : text !== String(setting.value);
 
   return (
-    <li className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between md:gap-6">
+    <li
+      className={cn(
+        "flex flex-col gap-2 py-4 first:pt-0 last:pb-0",
+        !wide && "md:flex-row md:items-start md:justify-between md:gap-6",
+      )}
+    >
       <div className="flex min-w-0 flex-col gap-1">
         <label htmlFor={id} className="text-sm font-medium">
           {setting.label}
@@ -204,7 +267,7 @@ function SettingRow({
           {atBranch && !setting.branchOverride ? <span>Set for all branches only.</span> : null}
         </p>
       </div>
-      <div className="flex shrink-0 flex-col gap-1 md:w-72 md:items-end">
+      <div className={cn("flex shrink-0 flex-col gap-1", !wide && "md:w-72 md:items-end")}>
         {kind === "boolean" ? (
           <Switch
             id={id}
@@ -214,16 +277,50 @@ function SettingRow({
           />
         ) : (
           <form
-            className="flex w-full gap-2 md:justify-end"
+            className={cn("flex w-full gap-2", wide ? "flex-col items-start" : "md:justify-end")}
             onSubmit={(event) => {
               event.preventDefault();
-              const parsed = parseSettingInput(setting.key, kind, text, money);
+              const parsed = parseSettingInput(setting.key, kind, text, money, structured);
               if (parsed.error) return setError(parsed.error);
               setError(null);
               commit(parsed.value);
             }}
           >
-            {kind === "money" ? (
+            {kind === "methods" ? (
+              <MethodsEditor
+                id={id}
+                value={structured as PaymentMethod[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "accounts" ? (
+              <div className="w-full">
+                <AccountsEditor
+                  id={id}
+                  value={structured as PaymentAccount[]}
+                  onChange={(value) => {
+                    setError(null);
+                    setStructured(value);
+                  }}
+                  disabled={!editable}
+                />
+              </div>
+            ) : kind === "longtext" ? (
+              <Textarea
+                id={id}
+                value={text}
+                maxLength={500}
+                onChange={(event) => {
+                  setError(null);
+                  setText(event.target.value);
+                }}
+                disabled={!editable}
+                className="w-full"
+              />
+            ) : kind === "money" ? (
               <MoneyInput
                 id={id}
                 value={money}
