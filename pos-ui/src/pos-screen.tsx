@@ -1,5 +1,6 @@
 import {
   addPaisa,
+  formatBDT,
   formatQty,
   maskName,
   milliQty,
@@ -108,8 +109,15 @@ function Totals({ pos }: { pos: PosController }) {
     ["VAT (included)", totals.vatPaisa],
   ];
   const rounding = totals.cashTotalPaisa !== totals.netPaisa;
+  const count = pos.cart.lines.length;
   return (
-    <div className="flex flex-col gap-1 border-b p-4">
+    <div className="flex flex-col gap-1 border-b p-4" role="group" aria-label="Bill totals">
+      {/* Screen readers hear the bill as it changes; the large figures below are for the eye. */}
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {count === 0
+          ? "No items on the bill"
+          : `${count} line${count === 1 ? "" : "s"}, total ${formatBDT(paisa(totals.cashTotalPaisa))}`}
+      </p>
       {rows.map(([label, value, tone]) => (
         <div key={label} className="flex justify-between text-sm">
           <span className="text-muted-foreground">{label}</span>
@@ -188,12 +196,20 @@ function ConnectionPill({
     "flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
     tone,
   );
-  return onOpen ? (
+  const pill = onOpen ? (
     <button type="button" className={cn(className, "hover:opacity-80")} onClick={onOpen}>
       {content}
     </button>
   ) : (
     <span className={className}>{content}</span>
+  );
+  return (
+    <>
+      {pill}
+      <span className="sr-only" aria-live="assertive">
+        {offline ? "The server cannot be reached. Bills are kept on this counter." : ""}
+      </span>
+    </>
   );
 }
 
@@ -411,11 +427,18 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
   return (
     <div
       ref={listRef}
-      className="min-h-0 flex-1 overflow-y-auto"
+      className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:outline-ring"
       role="listbox"
       aria-label="Bill lines"
+      tabIndex={0}
+      aria-activedescendant={
+        pos.cart.selectedLineId ? `pos-line-${pos.cart.selectedLineId}` : undefined
+      }
     >
-      <div className="sticky top-0 z-10 grid grid-cols-[1.5rem_minmax(0,1fr)_4.5rem_5.5rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] gap-2 border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
+      <div
+        aria-hidden="true"
+        className="sticky top-0 z-10 grid grid-cols-[1.5rem_minmax(0,1fr)_4.5rem_5.5rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] gap-2 border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground"
+      >
         <span>#</span>
         <span>Item</span>
         <span className="text-right">Qty</span>
@@ -434,6 +457,7 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
         return (
           <div
             key={line.id}
+            id={`pos-line-${line.id}`}
             role="option"
             aria-selected={selected}
             onClick={() => pos.dispatch({ type: "select", lineId: line.id })}
@@ -494,6 +518,9 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
       {rewards.map((line) => (
         <div
           key={line.lineId}
+          role="option"
+          aria-selected={false}
+          aria-disabled="true"
           className="grid grid-cols-[1.5rem_minmax(0,1fr)_4.5rem_5.5rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] items-center gap-2 border-b bg-success-soft/40 px-3 py-2"
         >
           <span />
@@ -574,6 +601,7 @@ function Action({
     <button
       type="button"
       onClick={onClick}
+      aria-keyshortcuts={shortcut ? (shortcut === "Del" ? "Delete" : shortcut) : undefined}
       disabled={disabled}
       className={cn(
         "flex h-14 flex-col items-center justify-center gap-0.5 rounded-md border text-xs font-medium disabled:opacity-40",
@@ -854,6 +882,9 @@ function Counter({
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground lg:h-dvh">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+        <h1 className="sr-only">
+          Point of sale · {session.branch.name} · Counter {shift.terminal.code}
+        </h1>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="font-semibold">{session.branch.code}</span>
           <span className="truncate text-muted-foreground">{session.branch.name}</span>

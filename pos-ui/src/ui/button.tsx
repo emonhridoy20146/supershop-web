@@ -44,6 +44,7 @@ export function PosButton({
         SIZES[size],
         className,
       )}
+      aria-keyshortcuts={shortcut ? (shortcut === "Del" ? "Delete" : shortcut) : undefined}
       {...props}
     >
       {children}
@@ -51,7 +52,7 @@ export function PosButton({
         <Kbd
           className={
             variant === "primary"
-              ? "border-primary-foreground/40 text-primary-foreground/80"
+              ? "border-primary-foreground/50 text-primary-foreground"
               : undefined
           }
         >
