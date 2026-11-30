@@ -5,7 +5,7 @@ import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import { useMemo, type ReactNode } from "react";
 import { toCsv, downloadText } from "@/components/data-table/csv";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, type HeaderAction } from "@/components/page-header";
 import { PrintRoot } from "@/components/print-root";
 import { EmptyState, ErrorState } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
@@ -143,6 +143,7 @@ export function ReportLayout<T>({
   period,
   scope,
   notice,
+  actions = [],
 }: {
   title: string;
   description: string;
@@ -165,6 +166,8 @@ export function ReportLayout<T>({
   scope: string;
   /** A note above the table, e.g. that the list was cut at a limit. */
   notice?: { readonly title: string; readonly body?: ReactNode } | null;
+  /** More header actions (e.g. a link to a related report). */
+  actions?: readonly HeaderAction[];
 }) {
   const { can, me } = useSession();
   const [sortText, setSortText] = useQueryState("sort", parseAsString.withDefault(""));
@@ -277,8 +280,9 @@ export function ReportLayout<T>({
             </Button>
           ) : undefined
         }
-        actions={
-          mayExport && ready
+        actions={[
+          ...actions,
+          ...(mayExport && ready
             ? [
                 {
                   label: "Export CSV",
@@ -286,8 +290,8 @@ export function ReportLayout<T>({
                   onSelect: () => downloadText(`${exportName}.csv`, reportCsv(sorted, columns)),
                 },
               ]
-            : []
-        }
+            : []),
+        ]}
       />
       <div className="flex flex-col gap-4">
         {filters}

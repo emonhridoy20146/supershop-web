@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, PackageCheck, Undo2 } from "lucide-react";
+import { CalendarClock, ClipboardList, HandCoins, PackageCheck, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
@@ -20,6 +20,18 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Purchase returns",
     icon: Undo2,
     anyOf: ["purchase_return.view"],
+  },
+  {
+    href: "/purchasing/payments",
+    label: "Supplier payments",
+    icon: HandCoins,
+    anyOf: ["supplier_payment.view"],
+  },
+  {
+    href: "/purchasing/payables",
+    label: "Payables",
+    icon: CalendarClock,
+    anyOf: ["supplier_payment.view"],
   },
 ];
 
