@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  addPaisa,
   businessDateOf,
   CREDIT_ACCOUNT_STATUS_LABELS,
   formatBdPhone,
@@ -21,6 +22,7 @@ import {
   BookOpen,
   CreditCard,
   FilePlus2,
+  HandCoins,
   Gauge,
   PauseCircle,
   Pencil,
@@ -934,7 +936,13 @@ function OpenItems({ account }: { account: CreditAccountDto }) {
                 <TableRow key={item.id}>
                   <TableCell>
                     <span className="flex min-w-36 flex-col">
-                      <span className="font-mono">{item.reference}</span>
+                      {item.saleId ? (
+                        <Link href={`/sales/${item.saleId}`} className="font-mono hover:underline">
+                          {item.reference}
+                        </Link>
+                      ) : (
+                        <span className="font-mono">{item.reference}</span>
+                      )}
                       <span className="text-xs text-muted-foreground">
                         {item.source === "sale"
                           ? "Credit sale"
@@ -957,8 +965,8 @@ function OpenItems({ account }: { account: CreditAccountDto }) {
                     <Money value={paisa(item.amountPaisa)} />
                   </TableCell>
                   <TableCell className="text-right">
-                    {item.paidPaisa + item.creditedPaisa > 0 ? (
-                      <Money value={paisa(item.paidPaisa + item.creditedPaisa)} />
+                    {item.paidPaisa > 0 || item.creditedPaisa > 0 ? (
+                      <Money value={addPaisa(paisa(item.paidPaisa), paisa(item.creditedPaisa))} />
                     ) : (
                       "—"
                     )}
@@ -1101,8 +1109,18 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
             </Button>
           ) : undefined
         }
-        actions={
-          manage
+        actions={[
+          ...(can("credit.collect") && data.balancePaisa > 0
+            ? [
+                {
+                  label: "Receive payment",
+                  icon: HandCoins,
+                  onSelect: () =>
+                    router.push(`/credit/collections/new?customer=${data.customer.id}`),
+                },
+              ]
+            : []),
+          ...(manage
             ? [
                 { label: "Add old balance", icon: FilePlus2, onSelect: () => open("opening") },
                 { label: "Adjust balance", icon: Scale, onSelect: () => open("adjust") },
@@ -1113,8 +1131,8 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                   onSelect: () => open("status"),
                 },
               ]
-            : []
-        }
+            : []),
+        ]}
         tabs={[
           {
             value: "summary",
