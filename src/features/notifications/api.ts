@@ -76,6 +76,8 @@ export const NOTIFICATION_TYPE_LABELS: Readonly<Record<string, string>> = {
   "purchasing.reorder": "Reorder",
   "pricing.markdown": "Markdown",
   "pos.signal": "Counter signal",
+  "credit.auto_hold": "Credit held",
+  "credit.auto_release": "Credit hold lifted",
   "integrity.failed": "Integrity check",
   "audit.chain_broken": "Audit log",
 };

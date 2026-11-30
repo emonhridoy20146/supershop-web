@@ -19,6 +19,7 @@ describe("notification links", () => {
   it("groups the types and keeps the badge small", () => {
     expect(notificationGroup("stock.near_expiry")).toBe("stock");
     expect(notificationGroup("audit.chain_broken")).toBe("system");
+    expect(notificationGroup("credit.auto_hold")).toBe("credit");
     expect(badgeCount(3)).toBe("3");
     expect(badgeCount(12)).toBe("9+");
   });

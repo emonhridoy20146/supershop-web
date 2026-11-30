@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   Tag,
   Truck,
+  WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -44,6 +45,7 @@ const GROUP_ICONS: Readonly<Record<ReturnType<typeof notificationGroup>, LucideI
   purchasing: Truck,
   pricing: Tag,
   pos: ShieldAlert,
+  credit: WalletCards,
   system: AlertTriangle,
 };
 
