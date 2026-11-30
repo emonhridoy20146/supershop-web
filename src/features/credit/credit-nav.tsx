@@ -1,7 +1,10 @@
 "use client";
 
-import { AlarmClock, ChartNoAxesColumn, HandCoins, WalletCards } from "lucide-react";
+import { AlarmClock, ChartNoAxesColumn, HandCoins, ShieldHalf, WalletCards } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
+import { useSession } from "@/features/auth/session";
+
+const OTHER = ["/credit/collections", "/credit/ageing", "/credit/overdue", "/credit/provisions"];
 
 const TABS: readonly SectionTab[] = [
   {
@@ -10,10 +13,7 @@ const TABS: readonly SectionTab[] = [
     icon: WalletCards,
     match: (pathname) =>
       pathname === "/credit" ||
-      (pathname.startsWith("/credit/") &&
-        !["/credit/collections", "/credit/ageing", "/credit/overdue"].some((path) =>
-          pathname.startsWith(path),
-        )),
+      (pathname.startsWith("/credit/") && !OTHER.some((path) => pathname.startsWith(path))),
   },
   { href: "/credit/collections", label: "Collections", icon: HandCoins },
   { href: "/credit/overdue", label: "Overdue", icon: AlarmClock },
@@ -21,5 +21,9 @@ const TABS: readonly SectionTab[] = [
 ];
 
 export function CreditNav() {
-  return <SectionTabs label="Credit" tabs={TABS} />;
+  const { can } = useSession();
+  const tabs = can("credit.write_off")
+    ? [...TABS, { href: "/credit/provisions", label: "Doubtful-debt provision", icon: ShieldHalf }]
+    : TABS;
+  return <SectionTabs label="Credit" tabs={tabs} />;
 }

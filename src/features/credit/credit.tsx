@@ -94,8 +94,21 @@ const creditKeys = {
 
 const TONE = { active: "success", hold: "warning", blocked: "destructive" } as const;
 
-export function CreditStatusBadge({ status }: { status: CreditAccountStatus }) {
-  return <Badge tone={TONE[status]}>{CREDIT_ACCOUNT_STATUS_LABELS[status]}</Badge>;
+/** CRD-18: a hold the system put on (overdue or over the limit) says so; it lifts by itself. */
+export function creditStatusLabel(status: CreditAccountStatus, autoHold: boolean): string {
+  return status === "hold" && autoHold
+    ? `${CREDIT_ACCOUNT_STATUS_LABELS[status]} (automatic)`
+    : CREDIT_ACCOUNT_STATUS_LABELS[status];
+}
+
+export function CreditStatusBadge({
+  status,
+  autoHold = false,
+}: {
+  status: CreditAccountStatus;
+  autoHold?: boolean | undefined;
+}) {
+  return <Badge tone={TONE[status]}>{creditStatusLabel(status, autoHold)}</Badge>;
 }
 
 const LEDGER_LABELS: Readonly<Record<CustomerLedgerType, string>> = {
@@ -203,8 +216,13 @@ const columns: ColumnDef<CreditAccountDto>[] = [
   {
     id: "status",
     header: "Status",
-    cell: ({ row }) => <CreditStatusBadge status={row.original.status} />,
-    meta: { label: "Status", csv: (account) => CREDIT_ACCOUNT_STATUS_LABELS[account.status] },
+    cell: ({ row }) => (
+      <CreditStatusBadge status={row.original.status} autoHold={row.original.autoHold} />
+    ),
+    meta: {
+      label: "Status",
+      csv: (account) => creditStatusLabel(account.status, account.autoHold ?? false),
+    },
   },
 ];
 
@@ -458,7 +476,7 @@ export function CreditAccountsList() {
           <div className="flex flex-col gap-1">
             <div className="flex items-start justify-between gap-2">
               <span className="min-w-0 truncate font-medium">{account.customer.name}</span>
-              <CreditStatusBadge status={account.status} />
+              <CreditStatusBadge status={account.status} autoHold={account.autoHold} />
             </div>
             <span className="flex flex-wrap justify-between gap-x-2 text-sm text-muted-foreground">
               <span>
@@ -1151,7 +1169,7 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
       <DocumentPage
         title={data.customer.name}
         breadcrumbs={[...crumbs, { label: data.customer.code }]}
-        status={<CreditStatusBadge status={data.status} />}
+        status={<CreditStatusBadge status={data.status} autoHold={data.autoHold} />}
         facts={[
           { label: "Owes", value: <Money value={paisa(data.balancePaisa)} /> },
           { label: "Limit", value: <Money value={paisa(data.limitPaisa)} /> },
@@ -1227,8 +1245,11 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                   </Alert>
                 ) : null}
                 {data.status !== "active" && data.statusReason ? (
-                  <Alert tone="info" title={CREDIT_ACCOUNT_STATUS_LABELS[data.status]}>
+                  <Alert tone="info" title={creditStatusLabel(data.status, data.autoHold ?? false)}>
                     {data.statusReason}
+                    {data.autoHold
+                      ? " The hold comes off by itself once nothing is overdue and the balance is within the limit."
+                      : ""}
                   </Alert>
                 ) : null}
                 <div
