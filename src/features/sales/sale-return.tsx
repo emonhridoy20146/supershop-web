@@ -1,0 +1,554 @@
+"use client";
+
+import {
+  addPaisa,
+  formatQty,
+  milliQty,
+  PAYMENT_METHOD_LABELS,
+  paisa,
+  refundForReturn,
+  returnableMilli,
+  uuidv7,
+  type MilliQty,
+  type PaymentMethod,
+  type SaleDto,
+  type SaleLineDto,
+  type SaleReturnDto,
+} from "@supershop/shared";
+import { PackageX, Undo2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { DocumentPage } from "@/components/document-page";
+import { Field, FormError } from "@/components/form/field";
+import { Money } from "@/components/money";
+import { PageHeader } from "@/components/page-header";
+import { QtyInput } from "@/components/qty-input";
+import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { useSession } from "@/features/auth/session";
+import { errorMessage } from "@/features/settings/common";
+import { SelectControl } from "@/features/settings/form-controls";
+import { ApiError } from "@/lib/api";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { useMoneyMutation, useSale, useSaleReturn } from "./api";
+import { ApprovalDialog } from "./approval";
+
+/** Payment methods refunded as cash or store credit at the counter's choice (D-079). */
+const CHOOSABLE: readonly PaymentMethod[] = [
+  "bkash",
+  "nagad",
+  "rocket",
+  "card",
+  "bangla_qr",
+  "bank",
+];
+
+export interface ReturnLineState {
+  readonly qty: MilliQty | null;
+  readonly restock: boolean;
+}
+
+/** The value of what is being returned: each line's exact share of its net and VAT. */
+export function returnValue(
+  lines: readonly SaleLineDto[],
+  state: Readonly<Record<string, ReturnLineState>>,
+): { amountPaisa: number; vatPaisa: number; count: number } {
+  const parts = lines.flatMap((line) => {
+    const qty = state[line.id]?.qty ?? null;
+    if (qty === null || qty <= 0 || qty > returnableMilli(line, line.returnedMilli)) return [];
+    return [
+      refundForReturn({ line, returnedBeforeMilli: line.returnedMilli, returnQtyMilli: qty }),
+    ];
+  });
+  return {
+    amountPaisa: addPaisa(...parts.map((part) => paisa(part.amountPaisa))),
+    vatPaisa: addPaisa(...parts.map((part) => paisa(part.vatPaisa))),
+    count: parts.length,
+  };
+}
+
+/** The request body for the chosen lines; an error per line that asks for too much. */
+export function returnLinesOf(
+  lines: readonly SaleLineDto[],
+  state: Readonly<Record<string, ReturnLineState>>,
+): {
+  lines: { saleItemId: string; qtyMilli: number; restock: boolean }[];
+  errors: Record<string, string>;
+} {
+  const body: { saleItemId: string; qtyMilli: number; restock: boolean }[] = [];
+  const errors: Record<string, string> = {};
+  for (const line of lines) {
+    const entry = state[line.id];
+    if (!entry || entry.qty === null || entry.qty === 0) continue;
+    const left = returnableMilli(line, line.returnedMilli);
+    if (entry.qty < 0) errors[line.id] = "Enter a quantity above zero";
+    else if (entry.qty > left)
+      errors[line.id] = `Only ${formatQty(milliQty(left))} is left to return`;
+    else body.push({ saleItemId: line.id, qtyMilli: entry.qty, restock: entry.restock });
+  }
+  return { lines: body, errors };
+}
+
+function ReturnForm({ sale }: { sale: SaleDto }) {
+  const router = useRouter();
+  const [id] = useState(() => uuidv7());
+  const [state, setState] = useState<Record<string, ReturnLineState>>({});
+  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState<string | undefined>();
+  const [refundTo, setRefundTo] = useState<"cash" | "store_credit">("cash");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [lateDays, setLateDays] = useState<number | null>(null);
+  const create = useMoneyMutation<SaleReturnDto>();
+
+  const open = sale.lines.filter((line) => returnableMilli(line, line.returnedMilli) > 0);
+  const value = returnValue(sale.lines, state);
+  const nonCash = sale.payments.some((payment) => CHOOSABLE.includes(payment.method));
+  const set = (lineId: string, patch: Partial<ReturnLineState>) => {
+    setLineErrors((current) =>
+      Object.fromEntries(Object.entries(current).filter(([key]) => key !== lineId)),
+    );
+    setState((current) => ({
+      ...current,
+      [lineId]: {
+        qty: patch.qty !== undefined ? patch.qty : (current[lineId]?.qty ?? null),
+        restock: patch.restock ?? current[lineId]?.restock ?? true,
+      },
+    }));
+  };
+
+  const submit = async (approvalId: string | null) => {
+    const { lines, errors } = returnLinesOf(sale.lines, state);
+    setLineErrors(errors);
+    const reasonMissing = reason.trim().length === 0;
+    setReasonError(reasonMissing ? "Say why the goods came back" : undefined);
+    const nothing = lines.length === 0 && Object.keys(errors).length === 0;
+    setFormError(nothing ? "Enter how much of at least one item comes back." : null);
+    if (Object.keys(errors).length > 0 || reasonMissing || nothing) return;
+    try {
+      const saved = await create.mutateAsync({
+        path: `/sales/${sale.id}/returns`,
+        body: {
+          id,
+          lines,
+          reason: reason.trim(),
+          nonCashRefundTo: refundTo,
+          approvalId,
+        },
+      });
+      toast.success(`Return ${saved.number} recorded`);
+      router.push(`/sales/returns/${saved.id}`);
+    } catch (error) {
+      if (error instanceof ApiError && error.rule === "RETURN_WINDOW") {
+        const details = error.details as { daysSinceSale?: number };
+        setLateDays(details.daysSinceSale ?? null);
+        setApprovalOpen(true);
+        return;
+      }
+      if (approvalId) throw error;
+      setFormError(errorMessage(error));
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title={`Return from ${sale.invoiceNo}`}
+        breadcrumbs={[
+          { label: "Sales", href: "/sales" },
+          { label: sale.invoiceNo, href: `/sales/${sale.id}` },
+          { label: "Return" },
+        ]}
+        description={`Sold ${formatDateTime(sale.soldAt)} at ${sale.branch.code}${sale.customer ? ` to ${sale.customer.name}` : ""}.`}
+      />
+      <form
+        noValidate
+        className="flex flex-col gap-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit(null);
+        }}
+      >
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">What comes back</CardTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLineErrors({});
+                setState(
+                  Object.fromEntries(
+                    open.map((line) => [
+                      line.id,
+                      {
+                        qty: milliQty(returnableMilli(line, line.returnedMilli)),
+                        restock: state[line.id]?.restock ?? true,
+                      },
+                    ]),
+                  ),
+                );
+              }}
+            >
+              Everything left
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex flex-col divide-y">
+              {open.map((line) => {
+                const left = returnableMilli(line, line.returnedMilli);
+                const entry = state[line.id];
+                const error = lineErrors[line.id];
+                return (
+                  <li
+                    key={line.id}
+                    className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between"
+                  >
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <span className="font-medium">{line.variant.name}</span>
+                      <span className="text-sm text-muted-foreground">
+                        <span className="font-mono">{line.variant.sku}</span> · sold{" "}
+                        {formatQty(milliQty(line.qtyMilli))} at{" "}
+                        <Money value={paisa(line.unitPricePaisa)} className="text-inherit" />
+                        {line.returnedMilli > 0
+                          ? ` · ${formatQty(milliQty(line.returnedMilli))} returned before`
+                          : ""}
+                      </span>
+                      {line.isReward ? (
+                        <span>
+                          <Badge tone="success">Free reward</Badge>
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-start gap-4">
+                      <div className="flex w-36 flex-col gap-1">
+                        <label htmlFor={`return-qty-${line.id}`} className="text-xs font-medium">
+                          Return (of {formatQty(milliQty(left))})
+                        </label>
+                        <QtyInput
+                          id={`return-qty-${line.id}`}
+                          value={entry?.qty ?? null}
+                          onChange={(qty) => set(line.id, { qty })}
+                          unit="units"
+                          allowsFraction
+                          aria-invalid={error ? true : undefined}
+                          aria-describedby={error ? `return-qty-${line.id}-error` : undefined}
+                        />
+                        {error ? (
+                          <p
+                            id={`return-qty-${line.id}-error`}
+                            className="text-xs font-medium text-destructive-strong"
+                          >
+                            {error}
+                          </p>
+                        ) : null}
+                      </div>
+                      <label className="flex min-h-11 items-center gap-2 pt-5 text-sm">
+                        <Checkbox
+                          checked={!(entry?.restock ?? true)}
+                          onCheckedChange={(checked) => set(line.id, { restock: checked !== true })}
+                        />
+                        Damaged
+                      </label>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <Field id="return-reason" label="Reason" required error={reasonError}>
+              <Textarea
+                id="return-reason"
+                value={reason}
+                maxLength={300}
+                onChange={(event) => {
+                  setReasonError(undefined);
+                  setReason(event.target.value);
+                }}
+                placeholder="e.g. wrong size, damaged in the pack, changed mind"
+                aria-invalid={reasonError ? true : undefined}
+              />
+            </Field>
+            {nonCash ? (
+              <Field
+                id="return-refund-to"
+                label="Money paid by mobile wallet, card or bank goes back as"
+                hint="Wallet and card payments cannot be reversed from the till."
+              >
+                <SelectControl
+                  id="return-refund-to"
+                  value={refundTo}
+                  onChange={(value) => setRefundTo(value as "cash" | "store_credit")}
+                  placeholder="Refund as"
+                  options={[
+                    { value: "cash", label: "Cash from the drawer" },
+                    ...(sale.customer
+                      ? [{ value: "store_credit", label: "Store credit for the customer" }]
+                      : []),
+                  ]}
+                />
+              </Field>
+            ) : null}
+          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Refund</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2 text-sm">
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">
+                  Value of {value.count} item{value.count === 1 ? "" : "s"}
+                </span>
+                <Money value={paisa(value.amountPaisa)} className="font-semibold" />
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">of which VAT</span>
+                <Money value={paisa(value.vatPaisa)} />
+              </div>
+              <p className="text-muted-foreground">
+                Paid as:{" "}
+                {sale.payments.map((payment) => PAYMENT_METHOD_LABELS[payment.method]).join(", ")}.
+                Points used come back first, then the customer&apos;s credit is reduced, then the
+                rest is paid back (cash rounded). Points earned on these items are taken back.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+        <FormError message={formError} />
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" asChild>
+            <Link href={`/sales/${sale.id}`}>Cancel</Link>
+          </Button>
+          <Button type="submit" disabled={create.isPending} aria-busy={create.isPending}>
+            <Undo2 aria-hidden />
+            Take back and refund
+          </Button>
+        </div>
+      </form>
+      <ApprovalDialog
+        open={approvalOpen}
+        onOpenChange={setApprovalOpen}
+        type="return_window"
+        title="Late return"
+        approveLabel="Approve the return"
+        details={{ saleId: sale.id, amountPaisa: value.amountPaisa }}
+        description={
+          lateDays === null
+            ? "This sale is past the return window. A manager must approve taking it back."
+            : `This sale was ${lateDays} days ago, past the return window. A manager must approve taking it back.`
+        }
+        onApproved={async (approval) => {
+          await submit(approval.id);
+        }}
+      />
+    </>
+  );
+}
+
+/** POS-09: take goods of a sale back and refund them. */
+export function SaleReturnNew({ saleId }: { saleId: string }) {
+  const sale = useSale(saleId);
+  if (sale.isPending) return <PageSkeleton />;
+  if (sale.isError) return <ErrorState error={sale.error} onRetry={() => void sale.refetch()} />;
+  if (
+    sale.data.status === "voided" ||
+    !sale.data.lines.some((line) => line.returnedMilli < line.qtyMilli)
+  )
+    return (
+      <EmptyState
+        icon={PackageX}
+        title="Nothing to return"
+        description={
+          sale.data.status === "voided"
+            ? "This sale was voided; everything was put back already."
+            : "Every item of this sale has been returned."
+        }
+        action={
+          <Button variant="outline" asChild>
+            <Link href={`/sales/${saleId}`}>Back to the sale</Link>
+          </Button>
+        }
+      />
+    );
+  return <ReturnForm sale={sale.data} />;
+}
+
+const REFUND_TO_LABELS = { cash: "Cash", store_credit: "Store credit" } as const;
+
+/** A recorded return: what came back and where the money went. */
+export function SaleReturnPage({ id }: { id: string }) {
+  const { can } = useSession();
+  const saleReturn = useSaleReturn(id);
+  if (saleReturn.isPending) return <PageSkeleton />;
+  if (saleReturn.isError)
+    return <ErrorState error={saleReturn.error} onRetry={() => void saleReturn.refetch()} />;
+  const data = saleReturn.data;
+  return (
+    <DocumentPage
+      title={<span className="font-mono">{data.number}</span>}
+      breadcrumbs={[
+        { label: "Sales", href: "/sales" },
+        ...(can("sale.view")
+          ? [{ label: data.sale.invoiceNo, href: `/sales/${data.sale.id}` }]
+          : [{ label: data.sale.invoiceNo }]),
+        { label: data.number },
+      ]}
+      status={<Badge tone="warning">Return</Badge>}
+      facts={[
+        { label: "Returned", value: formatDateTime(data.returnedAt) },
+        { label: "Branch", value: data.branch.code },
+        {
+          label: "Customer",
+          value: data.customer ? (
+            <Link href={`/customers/${data.customer.id}`} className="hover:underline">
+              {data.customer.name}
+            </Link>
+          ) : (
+            "Walk-in"
+          ),
+        },
+        { label: "Refunded", value: <Money value={paisa(data.refundPaisa)} /> },
+      ]}
+      tabs={[
+        {
+          value: "items",
+          label: "Items",
+          content: (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm">
+                <span className="text-muted-foreground">Reason: </span>
+                {data.reason}
+                {data.createdBy ? (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · taken back by {data.createdBy.name}
+                  </span>
+                ) : null}
+              </p>
+              <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <caption className="sr-only">Returned items</caption>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Item</TableHead>
+                      <TableHead className="text-right">Qty</TableHead>
+                      <TableHead className="text-right">Value</TableHead>
+                      <TableHead className="text-right">VAT</TableHead>
+                      <TableHead>Goes to</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.lines.map((line) => (
+                      <TableRow key={line.saleItemId}>
+                        <TableCell>
+                          <span className="flex min-w-44 flex-col">
+                            <span className="font-medium">{line.variant.name}</span>
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {line.variant.sku}
+                            </span>
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatQty(milliQty(line.qtyMilli))}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Money value={paisa(line.amountPaisa)} />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Money value={paisa(line.vatPaisa)} />
+                        </TableCell>
+                        <TableCell>
+                          {line.restock ? (
+                            <Badge tone="success">Back on the shelf</Badge>
+                          ) : (
+                            <Badge tone="destructive">Damaged stock</Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          ),
+        },
+        {
+          value: "refund",
+          label: "Refund",
+          content: (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Where the money went</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-1 text-sm">
+                {[
+                  ["Value of the items", data.amountPaisa],
+                  ["of which VAT", data.vatPaisa],
+                  ["Taken off credit (baki)", data.creditReducedPaisa],
+                ].map(([label, amount]) => (
+                  <div key={String(label)} className="flex justify-between gap-4 py-1">
+                    <span className="text-muted-foreground">{label}</span>
+                    <Money value={paisa(Number(amount))} />
+                  </div>
+                ))}
+                {data.refunds.map((refund, index) => (
+                  <div
+                    key={`${refund.againstMethod}-${index}`}
+                    className="flex justify-between gap-4 py-1"
+                  >
+                    <span className="text-muted-foreground">
+                      {REFUND_TO_LABELS[refund.to]} for{" "}
+                      {PAYMENT_METHOD_LABELS[refund.againstMethod]}
+                    </span>
+                    <Money value={paisa(refund.amountPaisa)} />
+                  </div>
+                ))}
+                {data.cashRoundingPaisa !== 0 ? (
+                  <div className="flex justify-between gap-4 py-1">
+                    <span className="text-muted-foreground">Cash rounding</span>
+                    <Money value={paisa(data.cashRoundingPaisa)} />
+                  </div>
+                ) : null}
+                <div className="flex justify-between gap-4 border-t pt-2 font-semibold">
+                  <span>Money given back</span>
+                  <Money value={paisa(data.refundPaisa)} />
+                </div>
+                {data.pointsRestored > 0 || data.pointsReversed > 0 ? (
+                  <p className="pt-2 text-muted-foreground">
+                    {data.pointsRestored > 0 ? `${data.pointsRestored} points given back. ` : ""}
+                    {data.pointsReversed > 0
+                      ? `${data.pointsReversed} points earned were taken back.`
+                      : ""}
+                  </p>
+                ) : null}
+                <p className="pt-2 text-muted-foreground">
+                  Business day {formatDate(data.businessDate)}.
+                </p>
+              </CardContent>
+            </Card>
+          ),
+        },
+      ]}
+      timeline={{ entityType: "sale_return", entityId: data.id }}
+    />
+  );
+}

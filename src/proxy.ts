@@ -7,6 +7,8 @@ import { NextResponse, type NextRequest } from "next/server";
  *    API checks the session on every call and the app returns to sign-in on any 401.
  */
 const PUBLIC_PATHS = new Set(["/login"]);
+/** Public pages whose unguessable token is the credential (06 §3): customer receipt links. */
+const PUBLIC_PREFIXES = ["/r/"];
 const isDevelopment = process.env.NODE_ENV === "development";
 
 function contentSecurityPolicy(nonce: string): string {
@@ -33,7 +35,9 @@ export function proxy(request: NextRequest) {
   if (pathname === "/") {
     return NextResponse.redirect(new URL(hasSession ? "/dashboard" : "/login", request.url));
   }
-  if (!hasSession && !PUBLIC_PATHS.has(pathname)) {
+  const isPublic =
+    PUBLIC_PATHS.has(pathname) || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  if (!hasSession && !isPublic) {
     const login = new URL("/login", request.url);
     login.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(login);

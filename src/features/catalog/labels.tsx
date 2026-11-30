@@ -13,11 +13,11 @@ import {
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Printer, Tags, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { BarcodeSvg } from "@/components/barcode-svg";
 import { EntityPicker } from "@/components/entity-picker";
 import { PageHeader } from "@/components/page-header";
+import { PrintRoot } from "@/components/print-root";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -246,17 +246,6 @@ function Sheets({
         </div>
       ))}
     </>
-  );
-}
-
-function PrintRoot({ template, children }: { template: Template; children: ReactNode }) {
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div data-print-root="">
-      <style>{`@page { size: ${template.page}; margin: ${template.margin}; }`}</style>
-      {children}
-    </div>,
-    document.body,
   );
 }
 
@@ -518,7 +507,7 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
         )}
       </div>
       {!loading && data.length > 0 ? (
-        <PrintRoot template={template}>
+        <PrintRoot page={template.page} margin={template.margin}>
           <Sheets template={template} pages={pages} render={render} />
         </PrintRoot>
       ) : null}
@@ -644,7 +633,7 @@ function RepackLabels({ repackId }: { repackId: string }) {
       <div className="min-w-0">
         <Preview template={template} pages={pages} render={render} />
       </div>
-      <PrintRoot template={template}>
+      <PrintRoot page={template.page} margin={template.margin}>
         <Sheets template={template} pages={pages} render={render} />
       </PrintRoot>
     </div>

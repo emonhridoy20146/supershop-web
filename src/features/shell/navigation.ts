@@ -8,6 +8,7 @@ import {
   Map,
   MonitorSmartphone,
   Package,
+  ReceiptText,
   ScrollText,
   Settings,
   SlidersHorizontal,
@@ -171,6 +172,14 @@ export const NAVIGATION: readonly NavSection[] = [
     label: "Sales",
     items: [
       {
+        href: "/sales",
+        label: "Sales",
+        icon: ReceiptText,
+        anyOf: ["sale.view"],
+        primary: true,
+        keywords: ["bills", "invoices", "receipts", "returns", "void", "reprint", "refund"],
+      },
+      {
         href: "/customers",
         label: "Customers",
         icon: UserRound,
@@ -192,7 +201,7 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: CreditCard,
         anyOf: ["credit.view"],
         primary: true,
-        keywords: ["baki", "khata", "due", "owes", "limit", "overdue"],
+        keywords: ["baki", "khata", "due", "owes", "limit", "overdue", "collections", "payment"],
       },
       {
         href: "/shifts",

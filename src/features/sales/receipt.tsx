@@ -1,0 +1,222 @@
+"use client";
+
+import {
+  formatBDT,
+  formatQty,
+  milliQty,
+  PAYMENT_METHOD_LABELS,
+  paisa,
+  type ReceiptDto,
+} from "@supershop/shared";
+import type { ReactNode } from "react";
+import { BarcodeSvg } from "@/components/barcode-svg";
+import { PrintRoot } from "@/components/print-root";
+import { cn } from "@/lib/cn";
+import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
+
+export const RECEIPT_WIDTHS = {
+  "80": { label: "80 mm roll", page: "80mm auto", paper: "w-[72mm]" },
+  "58": { label: "58 mm roll", page: "58mm auto", paper: "w-[48mm]" },
+} as const;
+export type ReceiptWidth = keyof typeof RECEIPT_WIDTHS;
+
+const money = (value: number) => formatBDT(paisa(value), { symbol: false });
+
+function Line({
+  label,
+  value,
+  strong,
+  indent,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  strong?: boolean;
+  indent?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex justify-between gap-2",
+        strong && "text-[11pt] font-bold",
+        indent && "pl-[3mm]",
+      )}
+    >
+      <span className="min-w-0">{label}</span>
+      <span className="shrink-0 tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+function Rule() {
+  return <div className="my-1 border-t border-dashed border-ink" />;
+}
+
+/**
+ * A sale's receipt as the thermal printer prints it (POS-08): the Mushak-6.3 tax invoice layout
+ * for a VAT-registered business (VAT-02), else a plain receipt. Black on white in every theme.
+ */
+export function ReceiptPaper({
+  receipt,
+  width = "80",
+  className,
+}: {
+  receipt: ReceiptDto;
+  width?: ReceiptWidth;
+  className?: string;
+}) {
+  const { totals } = receipt;
+  return (
+    <div
+      className={cn(
+        "relative bg-paper p-[3mm] font-mono text-[8.5pt] leading-snug text-ink",
+        RECEIPT_WIDTHS[width].paper,
+        className,
+      )}
+    >
+      {receipt.status === "voided" || receipt.duplicate ? (
+        <p className="mb-1 border border-ink py-0.5 text-center font-bold tracking-widest">
+          {receipt.status === "voided"
+            ? "VOID — NOT A SALE"
+            : `DUPLICATE (copy ${receipt.printCount})`}
+        </p>
+      ) : null}
+      <div className="flex flex-col items-center text-center">
+        <p className="text-[11pt] font-bold">
+          {receipt.mushak?.registeredName ?? receipt.business.name}
+        </p>
+        <p>{receipt.branch.name}</p>
+        {(receipt.mushak?.registeredAddress ??
+        receipt.branch.address ??
+        receipt.business.address) ? (
+          <p>
+            {receipt.mushak?.registeredAddress ??
+              receipt.branch.address ??
+              receipt.business.address}
+          </p>
+        ) : null}
+        {(receipt.branch.phone ?? receipt.business.phone) ? (
+          <p>Phone {receipt.branch.phone ?? receipt.business.phone}</p>
+        ) : null}
+        {receipt.business.tradeLicenceNo ? (
+          <p>Trade licence {receipt.business.tradeLicenceNo}</p>
+        ) : null}
+        {receipt.mushak ? (
+          <>
+            <p className="mt-1">BIN {receipt.mushak.bin ?? "—"}</p>
+            <p className="font-bold">TAX INVOICE · {receipt.mushak.form}</p>
+          </>
+        ) : (
+          <p className="mt-1 font-bold">CASH MEMO</p>
+        )}
+      </div>
+      <Rule />
+      <Line label="Invoice" value={receipt.invoiceNo} />
+      <Line label="Date" value={formatDateTime(receipt.soldAt)} />
+      {receipt.businessDate !== receipt.soldAt.slice(0, 10) ? (
+        <Line label="Business day" value={formatDate(receipt.businessDate)} />
+      ) : null}
+      <Line
+        label="Counter"
+        value={`${receipt.terminalCode}${receipt.cashierName ? ` · ${receipt.cashierName}` : ""}`}
+      />
+      {receipt.customer ? (
+        <Line
+          label="Customer"
+          value={`${receipt.customer.name}${receipt.customer.phone ? ` · ${receipt.customer.phone}` : ""}`}
+        />
+      ) : null}
+      <Rule />
+      <ol className="flex flex-col gap-1">
+        {receipt.lines.map((line) => (
+          <li key={line.lineNo}>
+            <p className="break-words">
+              {line.lineNo}. {line.name}
+              {line.isReward ? " (free)" : ""}
+            </p>
+            <Line
+              indent
+              label={`${formatQty(milliQty(line.qtyMilli))} × ${money(line.unitPricePaisa)}`}
+              value={money(line.netPaisa)}
+            />
+            {line.discountPaisa > 0 ? (
+              <Line indent label="Discount" value={`-${money(line.discountPaisa)}`} />
+            ) : null}
+            {line.mrpPaisa !== null && line.mrpPaisa > line.unitPricePaisa ? (
+              <p className="pl-[3mm]">MRP {money(line.mrpPaisa)}</p>
+            ) : null}
+            {receipt.mushak && line.vatRateBp > 0 ? (
+              <p className="pl-[3mm]">
+                VAT {formatPercent(line.vatRateBp)} incl. {money(line.vatPaisa)}
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+      {receipt.charges.length > 0 ? (
+        <>
+          <Rule />
+          {receipt.charges.map((charge) => (
+            <Line key={charge.name} label={charge.name} value={money(charge.amountPaisa)} />
+          ))}
+        </>
+      ) : null}
+      <Rule />
+      <Line label="Subtotal" value={money(totals.subtotalPaisa)} />
+      {totals.discountPaisa > 0 ? (
+        <Line label="Discount" value={`-${money(totals.discountPaisa)}`} />
+      ) : null}
+      {totals.chargesPaisa > 0 ? <Line label="Charges" value={money(totals.chargesPaisa)} /> : null}
+      {totals.roundingPaisa !== 0 ? (
+        <Line label="Rounding" value={money(totals.roundingPaisa)} />
+      ) : null}
+      <Line label="TOTAL ৳" value={money(totals.totalPaisa)} strong />
+      {receipt.mushak ? (
+        <>
+          <Rule />
+          {receipt.vatBreakdown.map((rate) => (
+            <Line
+              key={rate.vatRateBp}
+              label={`VAT ${formatPercent(rate.vatRateBp)} on ${money(rate.netPaisa)}`}
+              value={money(rate.vatPaisa)}
+            />
+          ))}
+          <Line label="Total VAT included" value={money(totals.vatPaisa)} />
+        </>
+      ) : null}
+      <Rule />
+      {receipt.payments.map((payment, index) => (
+        <Line
+          key={`${payment.method}-${index}`}
+          label={`${PAYMENT_METHOD_LABELS[payment.method]}${payment.reference ? ` ··${payment.reference}` : ""}`}
+          value={money(payment.amountPaisa)}
+        />
+      ))}
+      {totals.changePaisa > 0 ? <Line label="Change" value={money(totals.changePaisa)} /> : null}
+      {totals.creditPaisa > 0 ? (
+        <Line label="On credit (baki)" value={money(totals.creditPaisa)} />
+      ) : null}
+      {receipt.savingsPaisa > 0 || receipt.points ? <Rule /> : null}
+      {receipt.savingsPaisa > 0 ? (
+        <p className="text-center font-bold">You saved ৳{money(receipt.savingsPaisa)}</p>
+      ) : null}
+      {receipt.points ? (
+        <p className="text-center">
+          Points earned {receipt.points.earned}
+          {receipt.points.redeemed > 0 ? ` · used ${receipt.points.redeemed}` : ""}
+        </p>
+      ) : null}
+      <Rule />
+      <BarcodeSvg code={receipt.barcode} className="mx-auto h-[12mm] w-[90%]" />
+      <p className="mt-1 text-center">Thank you. Please keep this receipt for returns.</p>
+    </div>
+  );
+}
+
+/** Sends the receipt to the printer at the chosen roll width. */
+export function PrintReceipt({ receipt, width }: { receipt: ReceiptDto; width: ReceiptWidth }) {
+  return (
+    <PrintRoot page={RECEIPT_WIDTHS[width].page} margin="0">
+      <ReceiptPaper receipt={receipt} width={width} />
+    </PrintRoot>
+  );
+}

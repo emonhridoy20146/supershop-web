@@ -626,7 +626,9 @@ function Purchases({ customer }: { customer: CustomerDto }) {
               <TableRow key={sale.id}>
                 <TableCell>
                   <span className="flex flex-col">
-                    <span className="font-mono">{sale.invoiceNo}</span>
+                    <Link href={`/sales/${sale.id}`} className="font-mono hover:underline">
+                      {sale.invoiceNo}
+                    </Link>
                     {sale.status === "voided" ? <Badge tone="destructive">Voided</Badge> : null}
                   </span>
                 </TableCell>

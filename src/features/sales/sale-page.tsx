@@ -1,0 +1,719 @@
+"use client";
+
+import {
+  businessDateOf,
+  formatBDT,
+  formatQty,
+  milliQty,
+  PAYMENT_METHOD_LABELS,
+  paisa,
+  voidRule,
+  type ReceiptDto,
+  type ReceiptLinkDto,
+  type SaleDto,
+  type SalePriceSource,
+} from "@supershop/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, Copy, Link2, Printer, ReceiptText, Undo2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { DocumentPage } from "@/components/document-page";
+import { Field, FormError } from "@/components/form/field";
+import { Money } from "@/components/money";
+import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useSession } from "@/features/auth/session";
+import { errorMessage } from "@/features/settings/common";
+import { SelectControl } from "@/features/settings/form-controls";
+import { api, ApiError } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
+import { saleKeys, useMoneyMutation, useSale } from "./api";
+import { ApprovalDialog } from "./approval";
+import { PrintReceipt, RECEIPT_WIDTHS, ReceiptPaper, type ReceiptWidth } from "./receipt";
+import { paidWith, SaleStatus } from "./sales-list";
+
+const PRICE_SOURCE_LABELS: Readonly<Record<SalePriceSource, string>> = {
+  base: "Price",
+  zone: "Area price",
+  branch: "Branch price",
+  tier: "Quantity price",
+  group: "Price group",
+  price_list: "Member price list",
+  markdown: "Markdown",
+  override: "Price changed at the counter",
+  label: "Scale label price",
+  mrp_cap: "Capped at MRP",
+};
+
+function Row({
+  label,
+  children,
+  strong,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  strong?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-baseline justify-between gap-4 py-1 text-sm",
+        strong && "border-t pt-2 font-semibold",
+      )}
+    >
+      <span className={strong ? undefined : "text-muted-foreground"}>{label}</span>
+      <span className="text-right">{children}</span>
+    </div>
+  );
+}
+
+/** Whether anything of the sale can still be returned. */
+export function hasReturnable(sale: SaleDto): boolean {
+  return (
+    sale.status === "completed" && sale.lines.some((line) => line.returnedMilli < line.qtyMilli)
+  );
+}
+
+function Items({ sale, showCost }: { sale: SaleDto; showCost: boolean }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border">
+      <Table>
+        <caption className="sr-only">Items</caption>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Item</TableHead>
+            <TableHead className="text-right">Qty</TableHead>
+            <TableHead className="text-right">Unit price</TableHead>
+            <TableHead className="text-right">Discount</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
+            <TableHead className="text-right">VAT</TableHead>
+            {showCost ? <TableHead className="text-right">Unit cost</TableHead> : null}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sale.lines.map((line) => (
+            <TableRow key={line.id}>
+              <TableCell>
+                <span className="flex min-w-48 flex-col gap-0.5">
+                  <span className="font-medium">{line.variant.name}</span>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {line.variant.sku}
+                  </span>
+                  <span className="flex flex-wrap gap-1">
+                    {line.isReward ? <Badge tone="success">Free reward</Badge> : null}
+                    {line.returnedMilli > 0 ? (
+                      <Badge tone="warning">
+                        Returned {formatQty(milliQty(line.returnedMilli))}
+                      </Badge>
+                    ) : null}
+                    {line.wentNegative ? <Badge tone="warning">Sold below zero stock</Badge> : null}
+                  </span>
+                </span>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatQty(milliQty(line.qtyMilli))}
+              </TableCell>
+              <TableCell className="text-right">
+                <span className="flex flex-col items-end">
+                  <Money value={paisa(line.unitPricePaisa)} />
+                  {line.unitPricePaisa !== line.listUnitPricePaisa ? (
+                    <span className="text-xs text-muted-foreground line-through">
+                      <Money value={paisa(line.listUnitPricePaisa)} className="text-inherit" />
+                    </span>
+                  ) : null}
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">
+                    {PRICE_SOURCE_LABELS[line.priceSource]}
+                  </span>
+                </span>
+              </TableCell>
+              <TableCell className="text-right">
+                {line.discountPaisa > 0 || line.billDiscountPaisa > 0 ? (
+                  <span className="flex flex-col items-end">
+                    {line.discountPaisa > 0 ? <Money value={paisa(-line.discountPaisa)} /> : null}
+                    {line.billDiscountPaisa > 0 ? (
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">
+                        Bill share{" "}
+                        <Money value={paisa(-line.billDiscountPaisa)} className="text-inherit" />
+                      </span>
+                    ) : null}
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </TableCell>
+              <TableCell className="text-right font-medium">
+                <Money value={paisa(line.netPaisa)} />
+              </TableCell>
+              <TableCell className="text-right">
+                {line.vatRateBp > 0 ? (
+                  <span className="flex flex-col items-end">
+                    <Money value={paisa(line.vatPaisa)} />
+                    <span className="text-xs text-muted-foreground">
+                      {formatPercent(line.vatRateBp)}
+                    </span>
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </TableCell>
+              {showCost ? (
+                <TableCell className="text-right">
+                  {line.unitCostPaisa === undefined ? (
+                    "—"
+                  ) : (
+                    <Money value={paisa(line.unitCostPaisa)} />
+                  )}
+                </TableCell>
+              ) : null}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function Totals({ sale }: { sale: SaleDto }) {
+  const { totals } = sale;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Bill</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Row label="Subtotal">
+            <Money value={paisa(totals.subtotalPaisa)} />
+          </Row>
+          {totals.lineDiscountPaisa > 0 ? (
+            <Row label="Item discounts">
+              <Money value={paisa(-totals.lineDiscountPaisa)} />
+            </Row>
+          ) : null}
+          {totals.billDiscountPaisa > 0 ? (
+            <Row label="Bill discount">
+              <Money value={paisa(-totals.billDiscountPaisa)} />
+            </Row>
+          ) : null}
+          {sale.charges.map((charge) => (
+            <Row key={`${charge.type}-${charge.name}`} label={charge.name}>
+              <Money value={paisa(charge.amountPaisa)} />
+            </Row>
+          ))}
+          {totals.roundingPaisa !== 0 ? (
+            <Row label="Cash rounding">
+              <Money value={paisa(totals.roundingPaisa)} />
+            </Row>
+          ) : null}
+          <Row label="Total" strong>
+            <Money value={paisa(totals.totalPaisa)} />
+          </Row>
+          <Row label="of which VAT">
+            <Money value={paisa(totals.vatPaisa)} />
+          </Row>
+          {sale.vatBreakdown.map((rate) => (
+            <Row
+              key={rate.vatRateBp}
+              label={`VAT ${formatPercent(rate.vatRateBp)} on ${formatBDT(paisa(rate.netPaisa))}`}
+            >
+              <Money value={paisa(rate.vatPaisa)} />
+            </Row>
+          ))}
+        </CardContent>
+      </Card>
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Payments</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {sale.payments.map((payment, index) => (
+              <Row
+                key={`${payment.method}-${index}`}
+                label={
+                  <>
+                    {PAYMENT_METHOD_LABELS[payment.method]}
+                    {payment.reference ? (
+                      <span className="ml-1 font-mono text-xs">{payment.reference}</span>
+                    ) : null}
+                  </>
+                }
+              >
+                <Money value={paisa(payment.amountPaisa)} />
+              </Row>
+            ))}
+            <Row label="Paid" strong>
+              <Money value={paisa(totals.paidPaisa)} />
+            </Row>
+            {totals.changePaisa > 0 ? (
+              <Row label="Change given">
+                <Money value={paisa(totals.changePaisa)} />
+              </Row>
+            ) : null}
+            {totals.creditPaisa > 0 ? (
+              <Row label="On credit (baki)">
+                <Money value={paisa(totals.creditPaisa)} />
+              </Row>
+            ) : null}
+          </CardContent>
+        </Card>
+        {sale.promotions.length > 0 || sale.points.earned > 0 || sale.points.redeemed > 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Offers and points</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {sale.promotions.map((promotion) => (
+                <Row
+                  key={promotion.promotionId}
+                  label={
+                    <Link
+                      href={`/promotions/${promotion.promotionId}`}
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      {promotion.name}
+                      {promotion.couponId ? " (coupon)" : ""}
+                    </Link>
+                  }
+                >
+                  <Money value={paisa(-promotion.discountPaisa)} />
+                </Row>
+              ))}
+              {sale.points.earned > 0 ? (
+                <Row label="Points earned">{sale.points.earned.toLocaleString("en-US")}</Row>
+              ) : null}
+              {sale.points.redeemed > 0 ? (
+                <Row label="Points used">
+                  {sale.points.redeemed.toLocaleString("en-US")} (
+                  <Money value={paisa(sale.points.redeemedValuePaisa)} />)
+                </Row>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Prints a receipt as soon as it is rendered, then forgets it. */
+function usePrinter() {
+  const [job, setJob] = useState<{ receipt: ReceiptDto; width: ReceiptWidth } | null>(null);
+  useEffect(() => {
+    if (!job) return;
+    const done = () => setJob(null);
+    window.addEventListener("afterprint", done, { once: true });
+    const frame = window.requestAnimationFrame(() => window.print());
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [job]);
+  return {
+    print: (receipt: ReceiptDto, width: ReceiptWidth) => setJob({ receipt, width }),
+    node: job ? <PrintReceipt receipt={job.receipt} width={job.width} /> : null,
+  };
+}
+
+function ReceiptTab({
+  sale,
+  width,
+  onWidth,
+  onReprint,
+  reprinting,
+}: {
+  sale: SaleDto;
+  width: ReceiptWidth;
+  onWidth: (width: ReceiptWidth) => void;
+  onReprint: (() => void) | null;
+  reprinting: boolean;
+}) {
+  const receipt = useQuery({
+    queryKey: saleKeys.receipt(sale.id),
+    queryFn: () => api.get<ReceiptDto>(`/sales/${sale.id}/receipt`),
+  });
+  if (receipt.isPending) return <PageSkeleton />;
+  if (receipt.isError)
+    return <ErrorState error={receipt.error} onRetry={() => void receipt.refetch()} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1.5 sm:w-48">
+          <label htmlFor="receipt-width" className="text-sm font-medium">
+            Paper
+          </label>
+          <SelectControl
+            id="receipt-width"
+            value={width}
+            onChange={(value) => onWidth(value as ReceiptWidth)}
+            placeholder="Paper"
+            options={(Object.keys(RECEIPT_WIDTHS) as ReceiptWidth[]).map((value) => ({
+              value,
+              label: RECEIPT_WIDTHS[value].label,
+            }))}
+          />
+        </div>
+        {onReprint ? (
+          <Button
+            variant="outline"
+            onClick={onReprint}
+            disabled={reprinting}
+            aria-busy={reprinting}
+          >
+            <Printer aria-hidden />
+            Print a copy
+          </Button>
+        ) : null}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        As printed at the counter
+        {receipt.data.printCount > 0
+          ? `; ${receipt.data.printCount} cop${receipt.data.printCount === 1 ? "y" : "ies"} printed since, each marked DUPLICATE.`
+          : "."}
+      </p>
+      <div className="overflow-x-auto rounded-lg border bg-muted/40 p-4">
+        <ReceiptPaper receipt={receipt.data} width={width} className="mx-auto shadow-sm" />
+      </div>
+    </div>
+  );
+}
+
+function ReceiptLinkDialog({ sale, onClose }: { sale: SaleDto; onClose: () => void }) {
+  const [days, setDays] = useState("30");
+  const create = useMutation({
+    mutationFn: () =>
+      api.post<ReceiptLinkDto>(`/sales/${sale.id}/receipt-link`, { validDays: Number(days) }),
+  });
+  const url = create.data ? `${window.location.origin}${create.data.path}` : null;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Receipt link for the customer</DialogTitle>
+        <DialogDescription>
+          Anyone with the link can open this receipt (without the cashier&apos;s name) until it
+          lapses. It is shown only once.
+        </DialogDescription>
+      </DialogHeader>
+      {url && create.data ? (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="receipt-link" className="text-sm font-medium">
+            Link
+          </label>
+          <div className="flex gap-2">
+            <Input id="receipt-link" readOnly value={url} className="font-mono text-xs" />
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Copy the link"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(url)
+                  .then(() => toast.success("Link copied"))
+                  .catch(() => toast.error("Copy failed; select the link and copy it"))
+              }
+            >
+              <Copy aria-hidden />
+            </Button>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Opens until {formatDateTime(create.data.expiresAt)}.
+          </p>
+        </div>
+      ) : (
+        <Field id="receipt-link-days" label="Opens for">
+          <SelectControl
+            id="receipt-link-days"
+            value={days}
+            onChange={setDays}
+            placeholder="Days"
+            options={[
+              { value: "7", label: "7 days" },
+              { value: "30", label: "30 days" },
+              { value: "90", label: "90 days" },
+            ]}
+          />
+        </Field>
+      )}
+      <FormError message={create.error ? errorMessage(create.error) : null} />
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>
+          {url ? "Done" : "Cancel"}
+        </Button>
+        {url ? null : (
+          <Button
+            onClick={() => create.mutate()}
+            disabled={create.isPending}
+            aria-busy={create.isPending}
+          >
+            <Link2 aria-hidden />
+            Make link
+          </Button>
+        )}
+      </DialogFooter>
+    </>
+  );
+}
+
+/** POS-08, 09, 10, VAT-02: one sale — its items, payments, receipt, and what can be done with it. */
+export function SalePage({ id }: { id: string }) {
+  const { can, activeBranch } = useSession();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const sale = useSale(id);
+  const [width, setWidth] = useState<ReceiptWidth>("80");
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkKey, setLinkKey] = useState(0);
+  const [voidOpen, setVoidOpen] = useState(false);
+  const printer = usePrinter();
+  const voidSale = useMoneyMutation<SaleDto>();
+  const reprint = useMutation({
+    mutationFn: () => api.post<ReceiptDto>(`/sales/${id}/reprint`),
+    onSuccess: (receipt) => {
+      void queryClient.invalidateQueries({ queryKey: saleKeys.receipt(id) });
+      printer.print(receipt, width);
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  const crumbs = [{ label: "Sales", href: "/sales" }];
+  if (sale.isPending) return <PageSkeleton />;
+  if (sale.isError) {
+    if (sale.error instanceof ApiError && sale.error.status === 404)
+      return (
+        <EmptyState
+          icon={ReceiptText}
+          title="Sale not found"
+          description="It may be at a branch you cannot see, or the link is wrong."
+          action={
+            <Button variant="outline" onClick={() => router.push("/sales")}>
+              All sales
+            </Button>
+          }
+        />
+      );
+    return <ErrorState error={sale.error} onRetry={() => void sale.refetch()} />;
+  }
+  const data = sale.data;
+  const today = businessDateOf(new Date());
+  const returnedAny = data.lines.some((line) => line.returnedMilli > 0);
+  const voidable =
+    data.status === "completed" &&
+    !returnedAny &&
+    voidRule({ paid: true, saleBusinessDate: data.businessDate, today }) === "manager_pin";
+  const atSaleBranch = activeBranch?.id === data.branch.id;
+  const actions = [
+    ...(can("sale.reprint") || can("pos.access")
+      ? [
+          {
+            label: "Receipt link",
+            icon: Link2,
+            onSelect: () => {
+              setLinkKey((key) => key + 1);
+              setLinkOpen(true);
+            },
+          },
+        ]
+      : []),
+    ...(can("sale.void") && voidable
+      ? [{ label: "Void sale", icon: Ban, destructive: true, onSelect: () => setVoidOpen(true) }]
+      : []),
+  ];
+
+  return (
+    <>
+      <DocumentPage
+        title={<span className="font-mono">{data.invoiceNo}</span>}
+        breadcrumbs={[...crumbs, { label: data.invoiceNo }]}
+        status={<SaleStatus sale={data} />}
+        facts={[
+          { label: "Sold", value: formatDateTime(data.soldAt) },
+          {
+            label: "Counter",
+            value: `${data.branch.code} · ${data.terminal.code} · ${data.cashier.name}`,
+          },
+          {
+            label: "Customer",
+            value: data.customer ? (
+              <Link href={`/customers/${data.customer.id}`} className="hover:underline">
+                {data.customer.name}
+              </Link>
+            ) : (
+              "Walk-in"
+            ),
+          },
+          { label: "Total", value: <Money value={paisa(data.totals.totalPaisa)} /> },
+        ]}
+        primaryAction={
+          can("sale.return") && hasReturnable(data) ? (
+            <Button asChild>
+              <Link href={`/sales/${data.id}/return`}>
+                <Undo2 aria-hidden />
+                Return items
+              </Link>
+            </Button>
+          ) : undefined
+        }
+        actions={[
+          ...(can("sale.reprint")
+            ? [
+                {
+                  label: "Print a copy",
+                  icon: Printer,
+                  disabled: reprint.isPending,
+                  onSelect: () => reprint.mutate(),
+                },
+              ]
+            : []),
+          ...actions,
+        ]}
+        tabs={[
+          {
+            value: "items",
+            label: "Items",
+            content: (
+              <div className="flex flex-col gap-4">
+                {data.status === "voided" ? (
+                  <Alert tone="destructive" title="Voided">
+                    Voided {data.voidedAt ? formatDateTime(data.voidedAt) : ""}
+                    {data.voidReason ? `: ${data.voidReason}` : ""}. Stock, cash, credit and points
+                    were put back.
+                  </Alert>
+                ) : null}
+                {data.needsReview ? (
+                  <Alert tone="warning" title="Sold below zero stock">
+                    Some items were sold with no stock on record. Check the stock of the marked
+                    lines and fix the receiving or count that is missing.
+                  </Alert>
+                ) : null}
+                {returnedAny ? (
+                  <Alert tone="info" title="Goods were returned">
+                    The marked lines were taken back; their value was refunded or taken off the
+                    customer&apos;s credit.
+                  </Alert>
+                ) : null}
+                <Items
+                  sale={data}
+                  showCost={data.lines.some((line) => line.unitCostPaisa !== undefined)}
+                />
+                {data.notes ? (
+                  <p className="text-sm">
+                    <span className="text-muted-foreground">Note: </span>
+                    {data.notes}
+                  </p>
+                ) : null}
+              </div>
+            ),
+          },
+          { value: "payments", label: "Payments", content: <Totals sale={data} /> },
+          {
+            value: "receipt",
+            label: "Receipt",
+            content: (
+              <ReceiptTab
+                sale={data}
+                width={width}
+                onWidth={setWidth}
+                onReprint={can("sale.reprint") ? () => reprint.mutate() : null}
+                reprinting={reprint.isPending}
+              />
+            ),
+          },
+          {
+            value: "details",
+            label: "Details",
+            content: (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Record</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Row label="Business day">{formatDate(data.businessDate)}</Row>
+                  <Row label="Branch">
+                    {data.branch.code} · {data.branch.name}
+                  </Row>
+                  <Row label="Shift">
+                    {data.shift ? (
+                      <Link href={`/shifts/${data.shift.id}`} className="font-mono hover:underline">
+                        {data.shift.number}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </Row>
+                  <Row label="Paid by">{paidWith(data)}</Row>
+                  <Row label="Rung up">
+                    {data.origin === "offline" ? "Offline, uploaded later" : "Online"}
+                  </Row>
+                  <Row label="VAT registered">
+                    {data.vatRegistered ? `Yes · BIN ${data.bin ?? "—"}` : "No"}
+                  </Row>
+                  <Row label="Pricing check">
+                    <span className="font-mono text-xs">{data.pricingHash.slice(0, 16)}</span>
+                  </Row>
+                </CardContent>
+              </Card>
+            ),
+          },
+        ]}
+        timeline={{ entityType: "sale", entityId: data.id }}
+      />
+      <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
+        <DialogContent>
+          <ReceiptLinkDialog key={linkKey} sale={data} onClose={() => setLinkOpen(false)} />
+        </DialogContent>
+      </Dialog>
+      <ApprovalDialog
+        open={voidOpen}
+        onOpenChange={setVoidOpen}
+        type="void"
+        title={`Void ${data.invoiceNo}`}
+        approveLabel="Void the sale"
+        details={{ saleId: data.id, totalPaisa: data.totals.totalPaisa }}
+        description={
+          <>
+            The whole bill is cancelled: goods go back to stock, the cash comes out of the drawer,
+            credit and points are reversed. The number stays, marked void. Only today&apos;s bills
+            can be voided; older ones are returned.
+          </>
+        }
+        onApproved={async (approval, reason) => {
+          await voidSale.mutateAsync({
+            path: `/sales/${data.id}/void`,
+            body: { reason, approvalId: approval.id },
+          });
+          toast.success(`${data.invoiceNo} voided`);
+        }}
+      >
+        {atSaleBranch ? null : (
+          <Alert tone="warning" title={`Switch to ${data.branch.code} first`}>
+            A sale is voided at its own branch, from a counter there.
+          </Alert>
+        )}
+      </ApprovalDialog>
+      {printer.node}
+    </>
+  );
+}
