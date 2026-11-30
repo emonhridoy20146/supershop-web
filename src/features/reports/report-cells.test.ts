@@ -7,7 +7,13 @@ import {
   isNumericKind,
   linkHref,
 } from "./report-cells";
-import { missingFilter, reportFigures, reportQuery, type ReportParams } from "./report-view";
+import {
+  missingFilter,
+  reportFigures,
+  reportQuery,
+  reportScreen,
+  type ReportParams,
+} from "./report-view";
 import { REPORT_AREAS, visibleAreas } from "./reports-home";
 
 const empty: ReportParams = {
@@ -68,6 +74,10 @@ describe("report cells", () => {
 });
 
 describe("report query", () => {
+  it("saves views under a screen name the API accepts", () => {
+    expect(reportScreen("sales_summary")).toBe("report.sales-summary");
+    expect(reportScreen("sales_summary")).toMatch(/^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$/);
+  });
   it("sends only the filters a report takes, with a period always set", () => {
     expect(
       reportQuery(

@@ -103,6 +103,14 @@ export function reportQuery(
   return query;
 }
 
+/**
+ * RPT-09: the saved-views screen of a report. Screen names take lower-case letters, digits,
+ * dashes and dots, so `sales_summary` saves under `report.sales-summary`.
+ */
+export function reportScreen(key: string): string {
+  return `report.${key.replaceAll("_", "-")}`;
+}
+
 /** What a report needs before it can run (the general ledger needs an account). */
 export function missingFilter(
   definition: Pick<ReportDefinition, "key">,
@@ -479,7 +487,7 @@ export function ReportView({ reportKey }: { reportKey: string }) {
         }
         extra={
           <SavedViewsMenu
-            screen={`report:${reportKey}`}
+            screen={reportScreen(reportKey)}
             current={{ query: params, hiddenColumns: {} }}
             onApply={(view) =>
               void setParams(

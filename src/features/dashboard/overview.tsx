@@ -21,6 +21,7 @@ import { useSession } from "@/features/auth/session";
 import { api } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { queryKeys } from "@/lib/query";
+import { SalesDashboard } from "./sales-dashboard";
 
 interface Step {
   readonly title: string;
@@ -41,8 +42,8 @@ function greeting(now: Date): string {
 }
 
 /**
- * The phase-1 dashboard: first-run setup steps from live data, the user's access, and recent
- * activity (05 §6a onboarding). Sales KPIs join in phase 4 (RPT-01).
+ * The dashboard: the day's figures (RPT-01) for `dashboard.view`, then the first-run setup steps
+ * while any is left, the user's access, and recent activity (05 §6a onboarding).
  */
 export function DashboardOverview() {
   const { me, can, activeBranch } = useSession();
@@ -129,63 +130,70 @@ export function DashboardOverview() {
           activeBranch ? `Working in ${activeBranch.name} (${activeBranch.code})` : me.business.name
         }
       />
+      {can("dashboard.view") ? (
+        <div className="mb-6">
+          <SalesDashboard />
+        </div>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Getting started</CardTitle>
-            <CardDescription>
-              {loadingSteps
-                ? "Checking your setup…"
-                : steps.length === 0
-                  ? "Your role has no setup tasks."
-                  : remaining === 0
-                    ? "Everything is set up."
-                    : `${remaining} of ${steps.length} steps left`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loadingSteps ? (
-              <div className="flex flex-col gap-3">
-                {Array.from({ length: 4 }, (_, index) => (
-                  <Skeleton key={index} className="h-14 w-full" />
-                ))}
-              </div>
-            ) : steps.length === 0 ? (
-              <EmptyState
-                title="Nothing to set up"
-                description="Your access covers day-to-day work. Ask the owner if you need more."
-              />
-            ) : (
-              <ul className="flex flex-col divide-y">
-                {steps.map((step) => (
-                  <li key={step.title}>
-                    <Link
-                      href={step.href}
-                      className="flex min-h-14 items-center gap-3 py-3 hover:bg-muted/50 sm:px-2"
-                    >
-                      {step.done ? (
-                        <CheckCircle2
-                          className="size-5 shrink-0 text-success-strong"
-                          aria-label="Done"
-                        />
-                      ) : (
-                        <Circle
-                          className="size-5 shrink-0 text-muted-foreground"
-                          aria-label="To do"
-                        />
-                      )}
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="font-medium">{step.title}</span>
-                        <span className="text-sm text-muted-foreground">{step.detail}</span>
-                      </span>
-                      <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        {loadingSteps || remaining > 0 || steps.length === 0 ? (
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Getting started</CardTitle>
+              <CardDescription>
+                {loadingSteps
+                  ? "Checking your setup…"
+                  : steps.length === 0
+                    ? "Your role has no setup tasks."
+                    : remaining === 0
+                      ? "Everything is set up."
+                      : `${remaining} of ${steps.length} steps left`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingSteps ? (
+                <div className="flex flex-col gap-3">
+                  {Array.from({ length: 4 }, (_, index) => (
+                    <Skeleton key={index} className="h-14 w-full" />
+                  ))}
+                </div>
+              ) : steps.length === 0 ? (
+                <EmptyState
+                  title="Nothing to set up"
+                  description="Your access covers day-to-day work. Ask the owner if you need more."
+                />
+              ) : (
+                <ul className="flex flex-col divide-y">
+                  {steps.map((step) => (
+                    <li key={step.title}>
+                      <Link
+                        href={step.href}
+                        className="flex min-h-14 items-center gap-3 py-3 hover:bg-muted/50 sm:px-2"
+                      >
+                        {step.done ? (
+                          <CheckCircle2
+                            className="size-5 shrink-0 text-success-strong"
+                            aria-label="Done"
+                          />
+                        ) : (
+                          <Circle
+                            className="size-5 shrink-0 text-muted-foreground"
+                            aria-label="To do"
+                          />
+                        )}
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="font-medium">{step.title}</span>
+                          <span className="text-sm text-muted-foreground">{step.detail}</span>
+                        </span>
+                        <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
         <Card className="lg:self-start">
           <CardHeader>
             <CardTitle>Your access</CardTitle>

@@ -60,6 +60,12 @@
   --sidebar-border: oklch(0.92 0.005 160);
   --sidebar-accent: oklch(0.93 0.02 160);
 
+  /* Chart series (05 §12): today, then the day compared with. Checked for colour-blind
+     separation and 3:1 against the card; the second series is also a dashed line. */
+  --chart-1: oklch(0.49 0.13 160);
+  --chart-2: oklch(0.6 0.12 250);
+  --chart-grid: oklch(0.92 0.005 160);
+
   /* Printed labels and documents: white paper and black ink in every theme (scanners need it). */
   --paper: oklch(1 0 0);
   --ink: oklch(0 0 0);
@@ -114,6 +120,10 @@
   --sidebar-foreground: oklch(0.92 0.005 160);
   --sidebar-border: oklch(0.28 0.01 160);
   --sidebar-accent: oklch(0.27 0.02 160);
+
+  --chart-1: oklch(0.7 0.15 160);
+  --chart-2: oklch(0.66 0.12 255);
+  --chart-grid: oklch(0.3 0.01 160);
 }
 
 @theme inline {
@@ -155,6 +165,9 @@
   --color-info-foreground: var(--info-foreground);
   --color-info-soft: var(--info-soft);
   --color-info-strong: var(--info-strong);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-grid: var(--chart-grid);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
