@@ -1,144 +1,21 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import {
+  openCounter,
+  password,
+  productWithStock,
+  requirePassword,
+  signIn,
+  uuidv7,
+} from "./helpers";
 
 /**
  * 3.18 (docs/09 §1): login → create product → receive stock → sell at the POS → Z report, and
  * credit sale → collection. Products, stock and customers are set up through the API (fast and
  * repeatable); selling, closing the shift and taking the payment go through the screens.
  */
-const username = process.env.E2E_USERNAME ?? "owner";
-const password = process.env.E2E_PASSWORD ?? "";
-
-test.beforeAll(() => {
-  if (!password) throw new Error("Set E2E_PASSWORD to the seeded owner's password");
-});
+test.beforeAll(requirePassword);
 // The POS is built for counters and tablets in landscape (05 §9), not phones.
 test.skip(({ isMobile }) => isMobile, "POS flows run at counter size");
-
-function uuidv7(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  let time = BigInt(Date.now());
-  for (let index = 5; index >= 0; index -= 1) {
-    bytes[index] = Number(time & 0xffn);
-    time >>= 8n;
-  }
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x70;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-/** Calls the API with the signed-in browser's session. */
-function apiOf(page: Page, branchId: () => string | null) {
-  const origin = new URL(page.url()).origin;
-  const call = async <T>(method: "GET" | "POST", path: string, data?: unknown): Promise<T> => {
-    const headers: Record<string, string> = { Origin: origin, "X-Client": "web" };
-    const branch = branchId();
-    if (branch) headers["X-Branch-Id"] = branch;
-    const response = await page.request.fetch(`${origin}/api/v1${path}`, {
-      method,
-      headers,
-      ...(data === undefined ? {} : { data }),
-    });
-    const body = (await response.json()) as {
-      data: T;
-      error?: { message: string; details?: unknown };
-    };
-    if (!response.ok())
-      throw new Error(
-        `${method} ${path}: ${response.status()} ${body.error?.message ?? ""} ${JSON.stringify(body.error?.details ?? "")}`,
-      );
-    return body.data;
-  };
-  return {
-    get: <T>(path: string) => call<T>("GET", path),
-    post: <T>(path: string, data: unknown) => call<T>("POST", path, data),
-  };
-}
-
-async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Phone number or username").fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
-
-/** A sellable product with stock at the first branch; returns its barcode. */
-async function productWithStock(page: Page) {
-  let branch: string | null = null;
-  const api = apiOf(page, () => branch);
-  const me = await api.get<{ branches: { id: string }[] }>("/auth/me");
-  branch = me.branches[0]?.id ?? null;
-  const units = await api.get<{ id: string; code: string }[]>("/units?pageSize=100");
-  const unit = units.find((entry) => entry.code === "pc") ?? units[0];
-  const categories = await api.get<{ id: string }[]>("/categories?pageSize=1");
-  let suppliers = await api.get<{ id: string }[]>("/suppliers?pageSize=1&status=active");
-  if (suppliers.length === 0) {
-    suppliers = [
-      await api.post<{ id: string }>("/suppliers", {
-        id: uuidv7(),
-        name: `E2E supplier ${Date.now()}`,
-      }),
-    ];
-  }
-  const name = `E2E soap ${Date.now()}`;
-  const variantId = uuidv7();
-  const product = await api.post<{ variants: { id: string; barcodes: { code: string }[] }[] }>(
-    "/products",
-    {
-      id: uuidv7(),
-      name,
-      categoryId: categories[0]?.id,
-      baseUnitId: unit?.id,
-      saleType: "piece",
-      vatRateBp: 0,
-      variants: [
-        {
-          id: variantId,
-          name,
-          pricePaisa: 6000,
-          mrpPaisa: 6500,
-          isDefault: true,
-          barcodes: [{ generate: true, isPrimary: true }],
-        },
-      ],
-    },
-  );
-  const receipt = await api.post<{ id: string }>("/goods-receipts", {
-    id: uuidv7(),
-    supplierId: suppliers[0]?.id,
-    lines: [{ variantId, qtyMilli: 20_000, costPaisa: 4000 }],
-  });
-  await api.post(`/goods-receipts/${receipt.id}/post`, { acknowledgeWarnings: true });
-  const barcode = product.variants[0]?.barcodes[0]?.code;
-  if (!barcode) throw new Error("The product has no barcode");
-  return { api, name, barcode };
-}
-
-/** Opens the POS; opens a shift on the first counter when none is open. */
-async function openCounter(page: Page) {
-  // Scans wait for the price list (the counter says so rather than guess), so wait for it too.
-  const catalog = page.waitForResponse(
-    (response) => response.url().includes("/api/v1/pos/catalog") && response.ok(),
-    { timeout: 60_000 },
-  );
-  await page.goto("/pos");
-  const scan = page.locator("#pos-scan");
-  const openShift = page.getByRole("heading", { name: "Open your shift" });
-  await expect(scan.or(openShift)).toBeVisible({ timeout: 30_000 });
-  if (await openShift.isVisible()) {
-    const counter = page.getByLabel("Counter");
-    const first = await counter.locator("option").nth(1).getAttribute("value");
-    if (first) await counter.selectOption(first);
-    await page.getByLabel("Number of ৳500").fill("2");
-    await page.getByRole("button", { name: /Open shift/ }).click();
-  }
-  await expect(scan).toBeVisible();
-  await catalog;
-  // The scan box is busy until the counter has indexed the price list.
-  await expect(scan).not.toHaveAttribute("aria-busy", "true");
-  return scan;
-}
 
 test("create product → receive stock → sell at the POS → Z report", async ({ page }) => {
   await signIn(page);
@@ -251,4 +128,64 @@ test("offline bill at the POS → kept in the browser → uploaded when the serv
   await page.getByRole("button", { name: /Close with/ }).click();
   await expect(page.getByText(/Z report/)).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
+});
+
+test("sale → return at the counter (F9) → cash back", async ({ page }) => {
+  await signIn(page);
+  const { barcode, name } = await productWithStock(page);
+  const scan = await openCounter(page);
+  await scan.fill(`2*${barcode}`);
+  await scan.press("Enter");
+  await page.keyboard.press("F12");
+  await page.getByRole("button", { name: /^Exact/ }).click();
+  await page.getByRole("button", { name: /Complete sale/ }).click();
+  const done = page.getByText(/Sale B\w+-\d+-\d{4}-\d{6} complete/);
+  await expect(done).toBeVisible();
+  const invoiceNo = /B\w+-\d+-\d{4}-\d{6}/.exec(await done.innerText())?.[0] ?? "";
+
+  // POS-09: the receipt's barcode (here typed) finds the sale; one of the two comes back.
+  await page.keyboard.press("F9");
+  await page.getByLabel("Invoice number").fill(invoiceNo);
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.getByLabel(`Quantity of ${name} coming back`).fill("1");
+  await page.getByLabel("Reason").fill("Wrong size");
+  await expect(page.getByText("Value of the items")).toContainText("৳60.00");
+  await page.getByRole("button", { name: "Take back and refund" }).click();
+  await expect(page.getByText(/Cash back for Cash/)).toBeVisible();
+  await expect(page.getByText("Hand over the cash from the drawer.")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+});
+
+test("sale → void in the back office with a manager's PIN", async ({ page }) => {
+  await signIn(page);
+  const { api, barcode } = await productWithStock(page);
+  // The test owner approves with their own PIN (set here; never a real one).
+  const pin = "730541";
+  await api.post("/auth/pin", { currentPassword: password, pin });
+  const me = await api.get<{ user: { name: string } }>("/auth/me");
+
+  const scan = await openCounter(page);
+  await scan.fill(barcode);
+  await scan.press("Enter");
+  await page.keyboard.press("F12");
+  await page.getByRole("button", { name: /^Exact/ }).click();
+  await page.getByRole("button", { name: /Complete sale/ }).click();
+  await expect(page.getByText(/Sale B\w+-\d+-\d{4}-\d{6} complete/)).toBeVisible();
+  const [sale] = await api.get<{ id: string; invoiceNo: string }[]>(
+    "/sales?pageSize=1&sort=-soldAt",
+  );
+  if (!sale) throw new Error("The sale is not listed");
+
+  await page.goto(`/sales/${sale.id}`);
+  await expect(page.getByRole("heading", { name: sale.invoiceNo })).toBeVisible();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Void sale" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Approved by" }).click();
+  await page.getByRole("option", { name: me.user.name, exact: true }).click();
+  await dialog.getByLabel("Manager PIN").fill(pin);
+  await dialog.getByLabel("Reason").fill("Customer changed their mind at the counter");
+  await dialog.getByRole("button", { name: "Void the sale" }).click();
+  await expect(page.getByText(/Voided .*Customer changed their mind/)).toBeVisible();
+  await expect(page.getByText("Voided", { exact: true }).first()).toBeVisible();
 });
