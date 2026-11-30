@@ -249,6 +249,8 @@ export const NAVIGATION: readonly NavSection[] = [
           "report.accounting",
           "report.profit",
           "account.view",
+          "credit.view",
+          "vat.view",
         ],
         keywords: ["figures", "analysis", "over", "short", "variance", "export", "print"],
       },

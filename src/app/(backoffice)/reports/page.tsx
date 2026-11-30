@@ -15,6 +15,8 @@ export default function Page() {
         "report.accounting",
         "report.profit",
         "account.view",
+        "credit.view",
+        "vat.view",
       ]}
     >
       <ReportsHome />

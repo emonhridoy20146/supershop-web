@@ -1,7 +1,15 @@
 "use client";
 
 import type { Permission } from "@supershop/shared";
-import { ChevronRight, Scale, Wallet, type LucideIcon } from "lucide-react";
+import {
+  AlarmClock,
+  Calculator,
+  ChartNoAxesColumn,
+  ChevronRight,
+  Scale,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states";
@@ -26,6 +34,51 @@ const AREAS: readonly { readonly title: string; readonly reports: readonly Repor
         description: "Debits, credits and balance of every account for a period and branch.",
         icon: Scale,
         allOf: ["account.view"],
+      },
+    ],
+  },
+  {
+    title: "Customer credit",
+    reports: [
+      {
+        href: "/credit/ageing",
+        title: "Credit ageing",
+        description: "What each customer owes, by how many days old the bills are.",
+        icon: ChartNoAxesColumn,
+        allOf: ["credit.view"],
+      },
+      {
+        href: "/credit/overdue",
+        title: "Overdue bills",
+        description: "Credit bills past their due date, oldest first.",
+        icon: AlarmClock,
+        allOf: ["credit.view"],
+      },
+    ],
+  },
+  {
+    title: "VAT",
+    reports: [
+      {
+        href: "/vat",
+        title: "Monthly VAT summary",
+        description: "Output and input VAT by rate and the net payable for the 9.1 return.",
+        icon: Calculator,
+        allOf: ["vat.view"],
+      },
+      {
+        href: "/vat/sales",
+        title: "Sales register",
+        description: "Every sale and return by VAT rate (Mushak 6.2 style), to Excel or CSV.",
+        icon: Calculator,
+        allOf: ["vat.view"],
+      },
+      {
+        href: "/vat/purchases",
+        title: "Purchase register",
+        description: "Every goods receipt and purchase return (Mushak 6.1 style), to Excel or CSV.",
+        icon: Calculator,
+        allOf: ["vat.view"],
       },
     ],
   },

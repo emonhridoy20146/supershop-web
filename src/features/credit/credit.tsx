@@ -22,6 +22,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   BookOpen,
   CreditCard,
+  Eraser,
   FilePlus2,
   HandCoins,
   Gauge,
@@ -79,6 +80,7 @@ import {
   scopeProblems,
   type CreditScope,
 } from "./credit-scope";
+import { StatementPdfButton, WriteOffForm } from "./reports";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 const creditKeys = {
@@ -725,7 +727,7 @@ function AccountDialog({
             options={[
               { value: "debit", label: "Add to what they owe" },
               ...(can("credit.write_off")
-                ? [{ value: "credit", label: "Lower what they owe (write-off)" }]
+                ? [{ value: "credit", label: "Lower what they owe (correction)" }]
                 : []),
             ]}
           />
@@ -825,6 +827,7 @@ function Statement({ account }: { account: CreditAccountDto }) {
             }}
           />
         </Field>
+        <StatementPdfButton customerId={account.customer.id} from={from} to={to} />
       </div>
       {ledger.isPending ? (
         <PageSkeleton />
@@ -1078,6 +1081,7 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
   const [editing, setEditing] = useState<Editing>(null);
   const [shown, setShown] = useState<Exclude<Editing, null>>("limit");
   const [dialogKey, setDialogKey] = useState(0);
+  const [writingOff, setWritingOff] = useState(false);
   const account = useQuery({
     queryKey: creditKeys.account(customerId),
     queryFn: () => api.get<CreditAccountDto>(`/credit-accounts/${customerId}`),
@@ -1190,6 +1194,19 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                 },
               ]
             : []),
+          ...(can("credit.write_off") && data.balancePaisa > 0
+            ? [
+                {
+                  label: "Write off bad debt",
+                  icon: Eraser,
+                  destructive: true,
+                  onSelect: () => {
+                    setDialogKey((key) => key + 1);
+                    setWritingOff(true);
+                  },
+                },
+              ]
+            : []),
         ]}
         tabs={[
           {
@@ -1296,6 +1313,11 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
             kind={shown}
             onClose={() => setEditing(null)}
           />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={writingOff} onOpenChange={setWritingOff}>
+        <DialogContent className="md:max-w-xl">
+          <WriteOffForm key={dialogKey} account={data} onDone={() => setWritingOff(false)} />
         </DialogContent>
       </Dialog>
     </>
