@@ -5,11 +5,13 @@ import {
   uuidv7,
   type CartPayment,
   type PaymentMethod,
+  type SaleBuyer,
   type SaleDto,
 } from "@supershop/shared";
 import { Banknote, CreditCard, Smartphone, Trash2, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { PayTo } from "../display";
+import { buyerThresholdOf } from "../buyer-model";
 import { methodOptions, quickCashAmounts } from "../payment-model";
 import { PosDataError } from "../data-source";
 import { errorText, type PosController } from "../use-pos";
@@ -20,6 +22,7 @@ import { PosDialog } from "../ui/dialog";
 import { PosAlert, PosField, PosInput } from "../ui/field";
 import { PosMoney } from "../ui/money";
 import { ApprovalDialog } from "./approval-dialog";
+import { BuyerDialog } from "./buyer-dialog";
 
 const ICONS: Partial<Record<PaymentMethod, typeof Banknote>> = {
   cash: Banknote,
@@ -55,6 +58,8 @@ function PaymentDialogBody({
   const [cardBin, setCardBin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [creditApproval, setCreditApproval] = useState(false);
+  /** POS-32: the server asked for the buyer; holds the threshold it named. */
+  const [buyerNeeded, setBuyerNeeded] = useState<{ thresholdPaisa: number | null } | null>(null);
 
   const rules = pos.catalogDto?.rules;
   const options = useMemo(
@@ -107,12 +112,17 @@ function PaymentDialogBody({
     setCardBin("");
   };
 
-  const complete = async (list: CartPayment[]) => {
+  const complete = async (list: CartPayment[], buyer?: SaleBuyer) => {
     setError(null);
     try {
-      const sale = await pos.pay(list);
+      const sale = await pos.pay(list, buyer ? { buyer } : {});
       onPaid(sale);
     } catch (failure) {
+      if (failure instanceof PosDataError && failure.rule === "BUYER_DETAILS_REQUIRED") {
+        setError(failure.message);
+        setBuyerNeeded({ thresholdPaisa: buyerThresholdOf(failure.details) });
+        return;
+      }
       if (
         failure instanceof PosDataError &&
         (failure.rule === "CREDIT_LIMIT" || failure.rule === "CREDIT_OVERDUE")
@@ -412,6 +422,15 @@ function PaymentDialogBody({
           setPayments(approved);
           await complete(approved);
         }}
+      />
+      <BuyerDialog
+        pos={pos}
+        open={buyerNeeded !== null}
+        onOpenChange={(next) => {
+          if (!next) setBuyerNeeded(null);
+        }}
+        thresholdPaisa={buyerNeeded?.thresholdPaisa ?? null}
+        onSaved={(buyer) => void complete(payments, buyer)}
       />
     </>
   );

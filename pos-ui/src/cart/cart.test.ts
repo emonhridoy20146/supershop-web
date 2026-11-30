@@ -120,6 +120,7 @@ describe("cartReducer", () => {
           billDiscount: null,
           payments: [],
           declinedRewardPromotionIds: [],
+          buyer: { name: "Rahim Traders", address: "Station Road, Gaibandha", bin: null },
         },
       },
     });
@@ -127,6 +128,7 @@ describe("cartReducer", () => {
       id: "s2",
       selectedLineId: "l9",
       couponCodes: ["EID10"],
+      buyer: { name: "Rahim Traders", address: "Station Road, Gaibandha", bin: null },
       recalledFrom: { id: "h1", label: "Blue shirt" },
     });
   });
@@ -159,6 +161,15 @@ describe("request bodies", () => {
       lines: [{ priceOverride: { pricePaisa: 9000, reason: "Torn pack", approvalId: "a1" } }],
       payments: [{ method: "cash", amountPaisa: 20000, reference: null }],
     });
+  });
+
+  it("sends and holds the buyer of a large tax invoice (POS-32)", () => {
+    const buyer = { name: "Rahim Traders", address: "Station Road", bin: "000123456" };
+    const withBuyer = cartReducer(cart, { type: "buyer", buyer });
+    expect(toSaleBody(cart, 18000).buyer).toBeNull();
+    expect(toSaleBody(withBuyer, 18000).buyer).toEqual(buyer);
+    expect(toHoldBody(withBuyer, "h1", "Rahim").cart.buyer).toEqual(buyer);
+    expect(cartReducer(withBuyer, { type: "reset", id: "s9" }).buyer).toBeNull();
   });
 
   it("holds the bill without its payments", () => {

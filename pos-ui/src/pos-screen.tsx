@@ -12,6 +12,7 @@ import {
 import {
   Ban,
   BadgePercent,
+  Building2,
   Calculator,
   CircleDollarSign,
   LogOut,
@@ -44,6 +45,7 @@ import {
   RecallDialog,
   VoidBillDialog,
 } from "./dialogs/bill-dialogs";
+import { BuyerDialog } from "./dialogs/buyer-dialog";
 import { CustomerDialog } from "./dialogs/customer-dialog";
 import { DiscountDialog, QtyDialog, RemoveLineDialog } from "./dialogs/line-dialogs";
 import { PaymentDialog } from "./dialogs/payment-dialog";
@@ -69,6 +71,7 @@ type DialogName =
   | "hold"
   | "recall"
   | "coupon"
+  | "buyer"
   | "void"
   | "price"
   | "return"
@@ -347,11 +350,11 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
       role="listbox"
       aria-label="Bill lines"
     >
-      <div className="sticky top-0 z-10 grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] gap-2 border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
+      <div className="sticky top-0 z-10 grid grid-cols-[1.5rem_minmax(0,1fr)_4.5rem_5.5rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] gap-2 border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
         <span>#</span>
         <span>Item</span>
         <span className="text-right">Qty</span>
-        <span className="text-right">Price</span>
+        <span className="hidden text-right sm:block">Price</span>
         <span className="text-right">Total</span>
       </div>
       {pos.cart.lines.map((line, index) => {
@@ -370,7 +373,7 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
             aria-selected={selected}
             onClick={() => pos.dispatch({ type: "select", lineId: line.id })}
             className={cn(
-              "grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] items-center gap-2 border-b px-3 py-2",
+              "grid cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)_4.5rem_5.5rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] items-center gap-2 border-b px-3 py-2",
               selected ? "bg-primary/10" : "hover:bg-accent/50",
               flashId === line.id && "animate-pulse",
             )}
@@ -414,7 +417,7 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
                 <span className="text-xs text-muted-foreground"> {item.unitCode}</span>
               ) : null}
             </span>
-            <span className="text-right">
+            <span className="hidden text-right sm:block">
               {first ? <PosMoney value={first.unitPricePaisa} /> : "—"}
             </span>
             <span className="text-right font-semibold">
@@ -426,7 +429,7 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
       {rewards.map((line) => (
         <div
           key={line.lineId}
-          className="grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] items-center gap-2 border-b bg-success-soft/40 px-3 py-2"
+          className="grid grid-cols-[1.5rem_minmax(0,1fr)_4.5rem_5.5rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] items-center gap-2 border-b bg-success-soft/40 px-3 py-2"
         >
           <span />
           <span className="flex min-w-0 flex-col">
@@ -434,7 +437,7 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
             <span className="text-xs text-success-strong">Free with the offer</span>
           </span>
           <span className="text-right tabular-nums">{formatQty(milliQty(line.qtyMilli))}</span>
-          <span className="text-right">
+          <span className="hidden text-right sm:block">
             <PosMoney value={line.unitPricePaisa} />
           </span>
           <span className="text-right font-semibold">
@@ -777,9 +780,9 @@ function Counter({
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground lg:h-dvh">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-        <div className="flex min-w-0 items-center gap-3 text-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="font-semibold">{session.branch.code}</span>
           <span className="truncate text-muted-foreground">{session.branch.name}</span>
           <span>Counter {shift.terminal.code}</span>
@@ -805,7 +808,7 @@ function Counter({
                 : "Offline"}
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <PosButton
             variant="ghost"
             size="icon"
@@ -848,8 +851,8 @@ function Counter({
           ) : null}
         </div>
       </header>
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <main className="flex min-h-0 flex-col">
+      <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <main className="flex flex-col lg:min-h-0">
           <div className="flex flex-col gap-2 border-b p-3">
             <ScanBox pos={pos} inputRef={scanRef} muted={muted} />
             <div aria-live="polite" className="min-h-6">
@@ -903,8 +906,26 @@ function Counter({
           <CartLines pos={pos} flashId={flashId} />
           <QuickPick pos={pos} onPick={pickQuick} />
         </main>
-        <aside className="flex min-h-0 flex-col border-t lg:border-t-0 lg:border-l">
+        <aside className="flex flex-col border-t lg:min-h-0 lg:border-t-0 lg:border-l">
           <CustomerPanel pos={pos} onOpen={() => open("customer")} />
+          {pos.cart.buyer ? (
+            <button
+              type="button"
+              onClick={() => open("buyer")}
+              className="flex w-full items-start gap-2 border-b px-4 py-2 text-left text-sm hover:bg-accent"
+            >
+              <Building2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="flex min-w-0 flex-col">
+                <span className="text-xs text-muted-foreground">Buyer on the tax invoice</span>
+                <span className="truncate font-medium">{pos.cart.buyer.name}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {[pos.cart.buyer.address, pos.cart.buyer.bin ? `BIN ${pos.cart.buyer.bin}` : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </span>
+            </button>
+          ) : null}
           <Totals pos={pos} />
           {pos.cart.couponCodes.length > 0 || pos.result?.promotions.length ? (
             <div className="flex flex-col gap-1 border-b px-4 py-2 text-sm">
@@ -1010,6 +1031,14 @@ function Counter({
                 onClick={() => open("coupon")}
                 disabled={!hasLines}
               />
+              {pos.catalogDto?.rules.vatRegistered ? (
+                <Action
+                  label="Buyer"
+                  icon={Building2}
+                  onClick={() => open("buyer")}
+                  disabled={!hasLines}
+                />
+              ) : null}
               <Action
                 label="Remove"
                 shortcut="Del"
@@ -1079,6 +1108,7 @@ function Counter({
       <RecallDialog pos={pos} open={dialog === "recall"} onOpenChange={closeDialog} />
       <CouponDialog pos={pos} open={dialog === "coupon"} onOpenChange={closeDialog} />
       <VoidBillDialog pos={pos} open={dialog === "void"} onOpenChange={closeDialog} />
+      <BuyerDialog pos={pos} open={dialog === "buyer"} onOpenChange={closeDialog} />
       <PriceCheckDialog pos={pos} open={dialog === "price"} onOpenChange={closeDialog} />
       <ReturnDialog
         pos={pos}

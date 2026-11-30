@@ -7,6 +7,7 @@ import type {
   HoldCartBody,
   ManualDiscount,
   PricingCart,
+  SaleBuyer,
 } from "@supershop/shared";
 import type { PosCustomer } from "../data-source";
 
@@ -27,6 +28,8 @@ export interface CartState {
   readonly payments: readonly CartPayment[];
   readonly declinedRewardPromotionIds: readonly string[];
   readonly notes: string | null;
+  /** POS-32: the buyer printed on a large tax invoice (name, address, BIN of a registered buyer). */
+  readonly buyer: SaleBuyer | null;
   /** The line the keyboard acts on (qty, discount, remove). */
   readonly selectedLineId: string | null;
   /** The bill this cart was recalled from, if any. */
@@ -69,6 +72,7 @@ export type CartAction =
   | { readonly type: "clearPayments" }
   | { readonly type: "declineReward"; readonly promotionId: string }
   | { readonly type: "notes"; readonly notes: string | null }
+  | { readonly type: "buyer"; readonly buyer: SaleBuyer | null }
   | {
       readonly type: "recall";
       readonly held: HeldCartDto;
@@ -88,6 +92,7 @@ export function emptyCart(id: string): CartState {
     payments: [],
     declinedRewardPromotionIds: [],
     notes: null,
+    buyer: null,
     selectedLineId: null,
     recalledFrom: null,
   };
@@ -248,6 +253,8 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       };
     case "notes":
       return { ...state, notes: action.notes };
+    case "buyer":
+      return { ...state, buyer: action.buyer };
     case "recall": {
       const { cart } = action.held;
       const lines = cart.lines.map((line) => ({ ...line, touchedAt: action.at }));
@@ -260,6 +267,7 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
         charges: cart.charges,
         payments: [],
         declinedRewardPromotionIds: cart.declinedRewardPromotionIds,
+        buyer: cart.buyer ?? null,
         selectedLineId: lines[lines.length - 1]?.id ?? null,
         recalledFrom: { id: action.held.id, label: action.held.label },
       };
@@ -359,6 +367,7 @@ export function toSaleBody(state: CartState, expectedTotalPaisa: number): Create
     declinedRewardPromotionIds: [...state.declinedRewardPromotionIds],
     expectedTotalPaisa,
     notes: state.notes,
+    buyer: state.buyer ? { ...state.buyer } : null,
   };
 }
 
@@ -375,6 +384,7 @@ export function toHoldBody(state: CartState, id: string, label: string): HoldCar
       couponCodes: sale.couponCodes,
       billDiscount: sale.billDiscount,
       declinedRewardPromotionIds: sale.declinedRewardPromotionIds,
+      buyer: sale.buyer ?? null,
       payments: [],
     },
   };

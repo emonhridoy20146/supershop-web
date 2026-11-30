@@ -133,6 +133,14 @@ export function ReceiptPaper({
           value={`${receipt.customer.name}${receipt.customer.phone ? ` · ${receipt.customer.phone}` : ""}`}
         />
       ) : null}
+      {receipt.buyer ? (
+        <div className="mt-1">
+          <p className="font-bold">Buyer</p>
+          <p className="break-words">{receipt.buyer.name}</p>
+          <p className="break-words">{receipt.buyer.address}</p>
+          <p>BIN {receipt.buyer.bin ?? "—"}</p>
+        </div>
+      ) : null}
       <Rule />
       <ol className="flex flex-col gap-1">
         {receipt.lines.map((line) => (

@@ -560,6 +560,22 @@ export function SalePage({ id }: { id: string }) {
               "Walk-in"
             ),
           },
+          ...(data.buyer
+            ? [
+                {
+                  label: "Buyer",
+                  value: (
+                    <span className="flex flex-col">
+                      <span>{data.buyer.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {data.buyer.address}
+                        {data.buyer.bin ? ` · BIN ${data.buyer.bin}` : ""}
+                      </span>
+                    </span>
+                  ),
+                },
+              ]
+            : []),
           { label: "Total", value: <Money value={paisa(data.totals.totalPaisa)} /> },
         ]}
         primaryAction={

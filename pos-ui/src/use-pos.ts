@@ -12,6 +12,7 @@ import {
   type PricingCoupon,
   type PricingIssue,
   type PricingResult,
+  type SaleBuyer,
   type SaleDto,
   type ShiftDto,
 } from "@supershop/shared";
@@ -369,10 +370,15 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
 
   /** Completes the sale with these payments (POS-05); returns the sale or throws. */
   const pay = useCallback(
-    async (payments: readonly CartPayment[]): Promise<SaleDto> => {
+    async (
+      payments: readonly CartPayment[],
+      options: { readonly buyer?: SaleBuyer | null } = {},
+    ): Promise<SaleDto> => {
       const priced = quote(payments);
       if (!priced) throw new PosDataError("The price list is still loading");
-      const withPayments: CartState = { ...cart, payments };
+      // The buyer just entered (POS-32) goes with this attempt; the reducer keeps it too.
+      const buyer = options.buyer === undefined ? cart.buyer : options.buyer;
+      const withPayments: CartState = { ...cart, payments, buyer };
       const blocking = priced.issues.find(
         (issue) => issue.severity === "error" || (issue.severity === "approval" && !issue.approved),
       );

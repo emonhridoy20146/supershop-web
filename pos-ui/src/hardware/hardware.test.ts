@@ -125,6 +125,19 @@ describe("receiptToEscPos", () => {
     ).toBe(true);
   });
 
+  it("prints the buyer block of a large tax invoice (POS-32)", () => {
+    const text = String.fromCharCode(
+      ...receiptToEscPos({
+        ...receipt,
+        buyer: { name: "Rahim Traders", address: "Station Road, Gaibandha", bin: "000123456" },
+      } as ReceiptDto),
+    );
+    expect(text).toContain("Buyer");
+    expect(text).toContain("Rahim Traders");
+    expect(text).toContain("BIN 000123456");
+    expect(String.fromCharCode(...receiptToEscPos(receipt))).not.toContain("Buyer");
+  });
+
   it("kicks the drawer on its own", () => {
     expect([...drawerKickBytes()]).toEqual([...ESCPOS.init, ...ESCPOS.drawerKick]);
   });

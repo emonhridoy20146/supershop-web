@@ -171,6 +171,12 @@ export function receiptToEscPos(
     receipt.cashierName && (layout?.showCashier ?? true) ? ` - ${receipt.cashierName}` : "";
   w.lines(twoColumns("Counter", `${receipt.terminalCode}${cashier}`, columns));
   if (receipt.customer) w.lines(twoColumns("Customer", receipt.customer.name, columns));
+  if (receipt.buyer) {
+    // POS-32: the Mushak-6.3 buyer block of a large tax invoice.
+    w.raw(ESCPOS.boldOn).line("Buyer").raw(ESCPOS.boldOff);
+    w.lines(wrap(receipt.buyer.name, columns)).lines(wrap(receipt.buyer.address, columns));
+    w.line(`BIN ${receipt.buyer.bin ?? "-"}`);
+  }
   w.line(rule);
   for (const line of receipt.lines) {
     w.lines(wrap(`${line.lineNo}. ${line.name}`, columns));
