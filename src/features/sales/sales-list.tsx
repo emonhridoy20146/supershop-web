@@ -26,7 +26,11 @@ export function paidWith(sale: Pick<SaleDto, "payments">): string {
   return methods.map((method) => PAYMENT_METHOD_LABELS[method]).join(", ");
 }
 
-export function SaleStatus({ sale }: { sale: Pick<SaleDto, "status" | "needsReview" | "lines"> }) {
+export function SaleStatus({
+  sale,
+}: {
+  sale: Pick<SaleDto, "status" | "needsReview" | "lines" | "origin">;
+}) {
   const returned = sale.lines.some((line) => line.returnedMilli > 0);
   const allReturned = sale.lines.every((line) => line.returnedMilli >= line.qtyMilli);
   return (
@@ -38,7 +42,8 @@ export function SaleStatus({ sale }: { sale: Pick<SaleDto, "status" | "needsRevi
       ) : (
         <Badge tone="success">Completed</Badge>
       )}
-      {sale.needsReview ? <Badge tone="warning">Check stock</Badge> : null}
+      {sale.origin === "offline" ? <Badge tone="info">Offline</Badge> : null}
+      {sale.needsReview ? <Badge tone="warning">To review</Badge> : null}
     </span>
   );
 }
@@ -168,11 +173,11 @@ export function SalesList() {
               },
               {
                 key: "needsReview",
-                label: "Stock check",
+                label: "Review",
                 value: state.filters.needsReview || "any",
                 options: [
                   { value: "any", label: "Any" },
-                  { value: "true", label: "Sold below zero stock" },
+                  { value: "true", label: "To review (stock, offline bills)" },
                 ],
                 onChange: (value) => update({ needsReview: value === "any" ? "" : value }),
               },

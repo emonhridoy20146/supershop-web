@@ -60,6 +60,7 @@ import {
   type ReceiptWidth,
 } from "./receipt";
 import { paidWith, SaleStatus } from "./sales-list";
+import { SaleReview } from "./review";
 
 const PRICE_SOURCE_LABELS: Readonly<Record<SalePriceSource, string>> = {
   base: "Price",
@@ -614,12 +615,7 @@ export function SalePage({ id }: { id: string }) {
                     were put back.
                   </Alert>
                 ) : null}
-                {data.needsReview ? (
-                  <Alert tone="warning" title="Sold below zero stock">
-                    Some items were sold with no stock on record. Check the stock of the marked
-                    lines and fix the receiving or count that is missing.
-                  </Alert>
-                ) : null}
+                <SaleReview sale={data} />
                 {returnedAny ? (
                   <Alert tone="info" title="Goods were returned">
                     {data.returns && data.returns.length > 0 ? (
