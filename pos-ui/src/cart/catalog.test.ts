@@ -92,3 +92,24 @@ describe("searchCatalog", () => {
     expect(searchCatalog(index, "  ")).toEqual([]);
   });
 });
+
+describe("GS1 codes at the counter (CAT-24)", () => {
+  it("finds the SKU by its GTIN and keeps the expiry date", () => {
+    expect(resolveScan(index, "(01)08901234567893(17)270630(10)B42")).toMatchObject({
+      kind: "item",
+      item: { sku: "P000001" },
+      qtyMilli: 1000,
+      expiryDate: "2027-06-30",
+    });
+  });
+
+  it("reads a Digital Link and a count", () => {
+    expect(
+      resolveScan(index, "https://id.gs1.org/01/08901234567893/10/B42?17=270630"),
+    ).toMatchObject({
+      kind: "item",
+      item: { sku: "P000001" },
+    });
+    expect(resolveScan(index, "(01)08901234567893(30)3")).toMatchObject({ qtyMilli: 3000 });
+  });
+});

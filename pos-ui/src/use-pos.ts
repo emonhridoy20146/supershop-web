@@ -1,4 +1,5 @@
 import {
+  businessDateOf,
   priceCart,
   uuidv7,
   type CartPayment,
@@ -197,6 +198,13 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
       }
       const found = resolveScan(catalog.index, raw, options.scale ?? scaleSetup);
       if (found.kind === "unknown") return false;
+      if (found.expiryDate && found.expiryDate < businessDateOf(new Date())) {
+        notify(
+          "destructive",
+          `${found.item.name} expired on ${found.expiryDate}; it cannot be sold`,
+        );
+        return true;
+      }
       return addItem(found.item, found.qtyMilli, found.labelPricePaisa);
     },
     [addItem, catalog, notify, options.scale, scaleSetup],

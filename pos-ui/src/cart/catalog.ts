@@ -1,6 +1,7 @@
 import {
   barcodeLookupKeys,
   normalizeScannedCode,
+  parseGs1,
   parseScaleBarcode,
   qtyFromLabelPrice,
   type PosCatalogDto,
@@ -69,6 +70,8 @@ export type ScanResult =
       readonly qtyMilli: number;
       /** Set for a price-embedded scale label: the line costs exactly this. */
       readonly labelPricePaisa: number | null;
+      /** A GS1 code's expiry date (CAT-24), to stop an expired pack at the counter. */
+      readonly expiryDate?: string | null;
     }
   | { readonly kind: "unknown"; readonly code: string };
 
@@ -88,6 +91,33 @@ export function resolveScan(index: CatalogIndex, raw: string, scale?: ScaleSetup
     const hit = index.byBarcode.get(key);
     if (hit)
       return { kind: "item", item: hit.item, qtyMilli: hit.packQtyMilli, labelPricePaisa: null };
+  }
+  // CAT-24: a GS1 DataMatrix / QR / GS1-128 element string or a Digital Link URL.
+  // Plain barcodes were tried above; GS1 data starts with "(", with AI 01 followed by more data,
+  // is a Digital Link URL, or carries the GS separator.
+  const looksGs1 = /^\(|^01\d{14}\d|^https?:\/\//i.test(code) || code.includes("\u001d");
+  const gs1 = looksGs1 ? parseGs1(code) : null;
+  if (gs1?.gtin) {
+    for (const key of barcodeLookupKeys(gs1.gtin.replace(/^0(?=\d{13}$)/, ""))) {
+      const hit = index.byBarcode.get(key);
+      if (!hit) continue;
+      const expiryDate = gs1.expiryDate ?? gs1.bestBeforeDate ?? null;
+      if (gs1.pricePaisa !== null && gs1.pricePaisa > 0 && shelfPrice(hit.item) > 0)
+        return {
+          kind: "item",
+          item: hit.item,
+          qtyMilli: Math.max(1, qtyFromLabelPrice(gs1.pricePaisa, shelfPrice(hit.item))),
+          labelPricePaisa: gs1.pricePaisa,
+          expiryDate,
+        };
+      const qtyMilli =
+        gs1.netWeightMilli !== null && gs1.netWeightMilli > 0
+          ? gs1.netWeightMilli
+          : gs1.count !== null && gs1.count > 0
+            ? gs1.count * hit.packQtyMilli
+            : hit.packQtyMilli;
+      return { kind: "item", item: hit.item, qtyMilli, labelPricePaisa: null, expiryDate };
+    }
   }
   if (scale && scale.formats.length > 0) {
     const label = parseScaleBarcode(code, scale.formats);

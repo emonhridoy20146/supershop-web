@@ -198,6 +198,11 @@ function ScanBox({
   const submit = () => {
     const raw = text.trim();
     if (raw === "") return;
+    if (!pos.catalog) {
+      // Keep what was scanned: it is added once the price list has loaded.
+      pos.notify("warning", "The price list is still loading; press Enter again in a moment");
+      return;
+    }
     if (results.length > 0 && results[active]) return add(results[active]);
     // "3*code" sells three of the item scanned or typed.
     const times = /^(\d{1,3})\*(.+)$/.exec(raw);
@@ -299,6 +304,11 @@ function ScanBox({
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{item.name}</span>
                 <span className="font-mono text-xs text-muted-foreground">{item.sku}</span>
+                {item.saleBlockedReason || item.status !== "active" ? (
+                  <span className="text-xs font-medium text-destructive-strong">
+                    {item.saleBlockedReason ?? "Not for sale"}
+                  </span>
+                ) : null}
               </span>
               <PosMoney
                 value={item.branchPricePaisa ?? item.zonePricePaisa ?? item.basePricePaisa}
@@ -444,7 +454,10 @@ function QuickPick({
   const items = useMemo(
     () =>
       (pos.catalog?.items ?? [])
-        .filter((item) => item.barcodes.length === 0 && item.status === "active")
+        .filter(
+          (item) =>
+            item.barcodes.length === 0 && item.status === "active" && !item.saleBlockedReason,
+        )
         .slice(0, 24),
     [pos.catalog],
   );
