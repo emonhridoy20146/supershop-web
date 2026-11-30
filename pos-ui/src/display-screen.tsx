@@ -97,22 +97,38 @@ export function CustomerDisplay({ channel }: { channel: string }) {
       ) : null}
       <ol className="min-h-0 flex-1 overflow-hidden px-8 py-4 text-2xl">
         {state.lines.slice(-12).map((line, index) => (
-          <li
-            key={`${line.name}-${index}`}
-            className="flex justify-between gap-4 border-b border-border py-2"
-          >
-            <span className="min-w-0 truncate">
-              {line.name} <span className="text-muted-foreground">× {line.qty}</span>
-              {line.isReward ? <span className="ml-2 text-primary">FREE</span> : null}
+          <li key={`${line.name}-${index}`} className="flex flex-col border-b border-border py-2">
+            <span className="flex justify-between gap-4">
+              <span className="min-w-0 truncate">{line.name}</span>
+              <PosMoney value={line.gross} />
             </span>
-            <span className="flex flex-col items-end">
-              <PosMoney value={line.amount} />
-              {line.discount > 0 ? (
-                <span className="text-base text-primary">
-                  saves <PosMoney value={line.discount} />
+            <span className="flex justify-between gap-4 text-lg text-muted-foreground">
+              <span>
+                {line.qty}
+                {line.weighed ? ` ${line.unitCode}` : ""} × <PosMoney value={line.unitPrice} />
+                {line.weighed ? `/${line.unitCode}` : ""}
+                {line.mrp !== null ? (
+                  <span className="ml-3">
+                    MRP <PosMoney value={line.mrp} className="line-through" />
+                  </span>
+                ) : null}
+              </span>
+            </span>
+            {line.isReward ? (
+              <span className="flex justify-between gap-4 text-lg text-primary">
+                <span>Free with the offer · 100% off</span>
+                <span>
+                  −<PosMoney value={line.gross} />
                 </span>
-              ) : null}
-            </span>
+              </span>
+            ) : line.discount > 0 ? (
+              <span className="flex justify-between gap-4 text-lg text-primary">
+                <span>{DISCOUNT_LABELS[line.discountKind ?? "promotion"]}</span>
+                <span>
+                  −<PosMoney value={line.discount} />
+                </span>
+              </span>
+            ) : null}
           </li>
         ))}
       </ol>
@@ -140,12 +156,30 @@ export function CustomerDisplay({ channel }: { channel: string }) {
       ) : null}
       <footer className="flex items-end justify-between gap-6 border-t border-border px-8 py-6">
         <div className="text-xl text-muted-foreground">
-          {state.savings > 0 ? (
-            <p className="text-primary">
-              You save <PosMoney value={state.savings} />
-            </p>
+          {state.savings.total > 0 ? (
+            <div className="flex flex-col text-lg">
+              {(
+                [
+                  ["Offers", state.savings.promotion],
+                  ["Member price", state.savings.member],
+                  ["Coupons", state.savings.coupon],
+                  ["Discount", state.savings.manual],
+                ] as const
+              )
+                .filter(([, value]) => value > 0)
+                .map(([label, value]) => (
+                  <span key={label}>
+                    {label} <PosMoney value={value} />
+                  </span>
+                ))}
+              <span className="text-2xl font-semibold text-primary">
+                You saved <PosMoney value={state.savings.total} />
+              </span>
+            </div>
           ) : null}
-          <p>{state.lines.length} items</p>
+          <p>
+            {state.lines.length} item{state.lines.length === 1 ? "" : "s"}
+          </p>
         </div>
         <div className="flex items-end gap-10 text-right">
           {state.paid !== null && state.paid > 0 ? (
@@ -171,6 +205,13 @@ export function CustomerDisplay({ channel }: { channel: string }) {
     </div>
   );
 }
+
+const DISCOUNT_LABELS = {
+  promotion: "Offer",
+  member: "Member price",
+  coupon: "Coupon",
+  manual: "Discount",
+} as const;
 
 /** A picture from the shop's files. pos-ui cannot use Next's image component (D-077). */
 function Picture({ src, alt, className }: { src: string; alt: string; className?: string }) {

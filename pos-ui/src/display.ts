@@ -5,10 +5,28 @@
 export interface DisplayLine {
   readonly name: string;
   readonly qty: string;
+  /** "kg", "pc"… — weighed lines read "1.250 kg × ৳80.00/kg" (CFD-06). */
+  readonly unitCode: string;
+  readonly weighed: boolean;
   readonly unitPrice: number;
+  /** The printed MRP beside the selling price when it is higher (CFD-06). */
+  readonly mrp: number | null;
+  /** What the line costs before its discount. */
+  readonly gross: number;
   readonly amount: number;
   readonly discount: number;
+  readonly discountKind: "promotion" | "member" | "coupon" | "manual" | null;
+  /** A free promotional item: shown as a 100% discount line (CFD-10). */
   readonly isReward: boolean;
+}
+
+/** Savings by where they came from, and in all (CFD-07). */
+export interface DisplaySavings {
+  readonly promotion: number;
+  readonly member: number;
+  readonly coupon: number;
+  readonly manual: number;
+  readonly total: number;
 }
 
 export type DisplayState =
@@ -29,7 +47,8 @@ export type DisplayState =
       readonly subtotal: number;
       readonly discount: number;
       readonly total: number;
-      readonly savings: number;
+      readonly savings: DisplaySavings;
+      /** Masked: the display faces the queue (CFD-08). */
       readonly customerName: string | null;
       readonly points: number | null;
       /** While the cashier takes payment: paid so far and change due (CFD-01). */

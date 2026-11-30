@@ -3,6 +3,7 @@
 import {
   formatBDT,
   formatQty,
+  lineAmount,
   milliQty,
   PAYMENT_METHOD_LABELS,
   paisa,
@@ -138,14 +139,19 @@ export function ReceiptPaper({
           <li key={line.lineNo}>
             <p className="break-words">
               {line.lineNo}. {line.name}
-              {line.isReward ? " (free)" : ""}
             </p>
             <Line
               indent
               label={`${formatQty(milliQty(line.qtyMilli))} × ${money(line.unitPricePaisa)}`}
-              value={money(line.netPaisa)}
+              value={money(lineAmount(paisa(line.unitPricePaisa), milliQty(line.qtyMilli)))}
             />
-            {line.discountPaisa > 0 ? (
+            {line.isReward ? (
+              <Line
+                indent
+                label="Free with the offer (100% off)"
+                value={`-${money(line.discountPaisa)}`}
+              />
+            ) : line.discountPaisa > 0 ? (
               <Line indent label="Discount" value={`-${money(line.discountPaisa)}`} />
             ) : null}
             {line.mrpPaisa !== null && line.mrpPaisa > line.unitPricePaisa ? (

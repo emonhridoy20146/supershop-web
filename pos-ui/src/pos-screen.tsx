@@ -1,6 +1,7 @@
 import {
   addPaisa,
   formatQty,
+  maskName,
   milliQty,
   paisa,
   type OverrideType,
@@ -542,7 +543,7 @@ function displayStateOf(
       savings: 0,
       pointsEarned: lastSale.points.earned,
       invoiceNo: lastSale.invoiceNo,
-      customerName: lastSale.customer?.name ?? null,
+      customerName: lastSale.customer ? maskName(lastSale.customer.name) : null,
     };
   }
   if (pos.cart.lines.length === 0 || !pos.result) {
@@ -555,14 +556,22 @@ function displayStateOf(
       imageSeconds: display?.idleImageSeconds ?? 8,
     };
   }
-  const lines = pos.result.lines.map((line) => ({
-    name: line.name,
-    qty: formatQty(milliQty(line.qtyMilli)),
-    unitPrice: line.unitPricePaisa,
-    amount: line.lineTotalPaisa,
-    discount: line.lineDiscountPaisa,
-    isReward: line.isReward,
-  }));
+  const lines = pos.result.lines.map((line) => {
+    const item = pos.catalog?.byVariant.get(line.variantId);
+    return {
+      name: line.name,
+      qty: formatQty(milliQty(line.qtyMilli)),
+      unitCode: item?.unitCode ?? "",
+      weighed: item ? sellsInFractions(item) : false,
+      unitPrice: line.unitPricePaisa,
+      mrp: line.mrpPaisa !== null && line.mrpPaisa > line.unitPricePaisa ? line.mrpPaisa : null,
+      gross: line.grossPaisa,
+      amount: line.lineTotalPaisa,
+      discount: line.lineDiscountPaisa,
+      discountKind: line.lineDiscountKind,
+      isReward: line.isReward,
+    };
+  });
   const newest = [...pos.cart.lines].sort((a, b) => b.touchedAt - a.touchedAt)[0];
   const lastIndex = newest
     ? pos.result.lines.findIndex(
@@ -577,8 +586,14 @@ function displayStateOf(
     subtotal: pos.result.totals.subtotalPaisa,
     discount: pos.result.totals.discountPaisa,
     total: pos.result.totals.cashTotalPaisa,
-    savings: pos.result.savings.totalPaisa,
-    customerName: pos.cart.customer?.name ?? null,
+    savings: {
+      promotion: pos.result.savings.promotionPaisa,
+      member: pos.result.savings.memberPaisa,
+      coupon: pos.result.savings.couponPaisa,
+      manual: pos.result.savings.manualPaisa,
+      total: pos.result.savings.totalPaisa,
+    },
+    customerName: pos.cart.customer ? maskName(pos.cart.customer.name) : null,
     points: pos.cart.customer ? (pos.cart.customer.pricing.pointsBalance ?? 0) : null,
     paid: paying?.paid ?? null,
     change: paying?.change ?? null,
