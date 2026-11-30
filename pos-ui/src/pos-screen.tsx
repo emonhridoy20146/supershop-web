@@ -513,7 +513,11 @@ function displayStateOf(
   pos: PosController,
   lastSale: SaleDto | null,
   shopName: string,
-  paying: { paid: number; change: number } | null,
+  paying: {
+    paid: number;
+    change: number;
+    payTo: { method: string; label: string; number: string } | null;
+  } | null,
 ): DisplayState {
   if (lastSale && pos.cart.lines.length === 0) {
     return {
@@ -556,6 +560,7 @@ function displayStateOf(
     points: pos.cart.customer ? (pos.cart.customer.pricing.pointsBalance ?? 0) : null,
     paid: paying?.paid ?? null,
     change: paying?.change ?? null,
+    payTo: paying?.payTo ?? null,
   };
 }
 
@@ -576,7 +581,11 @@ function Counter({
   const [muted, setMuted] = useState(readMuted);
   const [flashId, setFlashId] = useState<string | null>(null);
   const [lastPaid, setLastPaid] = useState<SaleDto | null>(null);
-  const [paying, setPaying] = useState<{ paid: number; change: number } | null>(null);
+  const [paying, setPaying] = useState<{
+    paid: number;
+    change: number;
+    payTo: { method: string; label: string; number: string } | null;
+  } | null>(null);
   const scanRef = useRef<HTMLInputElement | null>(null);
   const session = pos.source.session;
   const selected = pos.cart.lines.find((line) => line.id === pos.cart.selectedLineId) ?? null;

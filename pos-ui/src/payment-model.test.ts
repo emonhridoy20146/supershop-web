@@ -66,3 +66,18 @@ describe("methodOptions", () => {
     ]);
   });
 });
+
+describe("methods the branch takes", () => {
+  it("turns off what the branch does not take (ORG-07)", () => {
+    const rules = {
+      vatRegistered: false,
+      cashRoundingStepPaisa: 100,
+      discountLimits: { lineBp: 0, billBp: 0 },
+    };
+    const options = methodOptions(null, rules, ["cash", "bkash"]);
+    expect(options.find((option) => option.method === "bkash")?.unavailable).toBeNull();
+    expect(options.find((option) => option.method === "nagad")?.unavailable).toBe(
+      "Not taken at this branch",
+    );
+  });
+});

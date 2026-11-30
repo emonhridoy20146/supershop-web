@@ -28,6 +28,12 @@ export type DisplayState =
       /** While the cashier takes payment: paid so far and change due (CFD-01). */
       readonly paid: number | null;
       readonly change: number | null;
+      /** The merchant number for the method being paid with (CFD-04). */
+      readonly payTo: {
+        readonly method: string;
+        readonly label: string;
+        readonly number: string;
+      } | null;
     }
   | {
       readonly phase: "paid";

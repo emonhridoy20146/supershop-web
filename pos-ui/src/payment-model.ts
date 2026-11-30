@@ -40,10 +40,16 @@ const COUNTER_METHODS: readonly PaymentMethod[] = [
 ];
 
 /** The methods the counter offers and whether this bill's customer can use each (POS-05). */
-export function methodOptions(customer: PosCustomer | null, rules: PricingRules): MethodOption[] {
+export function methodOptions(
+  customer: PosCustomer | null,
+  rules: PricingRules,
+  enabled: readonly PaymentMethod[] | null = null,
+): MethodOption[] {
   return COUNTER_METHODS.map((method) => {
     let unavailable: string | null = null;
-    if (method === "credit") {
+    if (enabled && !enabled.includes(method)) {
+      unavailable = "Not taken at this branch";
+    } else if (method === "credit") {
       if (!customer) unavailable = "Attach the customer first";
       else if (customer.pricing.creditAvailablePaisa == null) unavailable = "No credit account";
     } else if (method === "points") {

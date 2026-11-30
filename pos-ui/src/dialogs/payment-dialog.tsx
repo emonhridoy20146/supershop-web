@@ -44,8 +44,12 @@ function PaymentDialogBody({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPaid: (sale: SaleDto) => void;
-  /** Paid so far and change due, for the customer display (CFD-01). */
-  onQuote?: (paying: { paid: number; change: number }) => void;
+  /** Paid so far, change due and where to pay, for the customer display (CFD-01, CFD-04). */
+  onQuote?: (paying: {
+    paid: number;
+    change: number;
+    payTo: { method: string; label: string; number: string } | null;
+  }) => void;
 }) {
   const [payments, setPayments] = useState<CartPayment[]>([]);
   const [method, setMethod] = useState<PaymentMethod>("cash");
@@ -57,8 +61,11 @@ function PaymentDialogBody({
 
   const rules = pos.catalogDto?.rules;
   const options = useMemo(
-    () => (rules ? methodOptions(pos.cart.customer, rules) : []),
-    [pos.cart.customer, rules],
+    () =>
+      rules
+        ? methodOptions(pos.cart.customer, rules, pos.catalogDto?.payments?.enabledMethods ?? null)
+        : [],
+    [pos.cart.customer, pos.catalogDto?.payments?.enabledMethods, rules],
   );
   const quote = useMemo(() => pos.quote(payments), [payments, pos]);
   const totals = quote?.totals;
@@ -124,9 +131,24 @@ function PaymentDialogBody({
   const paidEnough = Boolean(quote?.status.fullyPaid) && payments.length > 0;
   const paidSoFar = totals?.paidPaisa ?? 0;
   const changeDue = totals?.changePaisa ?? 0;
+  const account =
+    (pos.catalogDto?.payments?.accounts ?? []).find((entry) => entry.method === method) ?? null;
+  const accountKey = account ? `${account.method}|${account.label}|${account.number}` : "";
   useEffect(() => {
-    onQuote?.({ paid: paidSoFar, change: changeDue });
-  }, [changeDue, onQuote, paidSoFar]);
+    const [accountMethod, label, number] = accountKey ? accountKey.split("|") : [];
+    onQuote?.({
+      paid: paidSoFar,
+      change: changeDue,
+      payTo:
+        accountMethod && number
+          ? {
+              method: PAYMENT_METHOD_LABELS[accountMethod as PaymentMethod],
+              label: label ?? "",
+              number,
+            }
+          : null,
+    });
+  }, [accountKey, changeDue, onQuote, paidSoFar]);
 
   return (
     <>
@@ -242,6 +264,12 @@ function PaymentDialogBody({
                   />
                 </PosField>
               </div>
+              {account ? (
+                <PosAlert tone="info">
+                  Customer pays to {account.label}:{" "}
+                  <span className="font-mono font-semibold">{account.number}</span>
+                </PosAlert>
+              ) : null}
               {option?.needsReference ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <PosField

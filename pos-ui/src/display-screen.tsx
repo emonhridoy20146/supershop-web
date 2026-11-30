@@ -106,6 +106,14 @@ export function CustomerDisplay({ channel }: { channel: string }) {
           </li>
         ))}
       </ol>
+      {state.payTo ? (
+        <div className="mx-8 mb-4 rounded-lg border border-primary/50 bg-primary/10 px-6 py-4 text-center">
+          <p className="text-xl text-muted-foreground">
+            Pay with {state.payTo.method} to {state.payTo.label}
+          </p>
+          <p className="font-mono text-5xl font-bold tracking-wider">{state.payTo.number}</p>
+        </div>
+      ) : null}
       <footer className="flex items-end justify-between gap-6 border-t border-border px-8 py-6">
         <div className="text-xl text-muted-foreground">
           {state.savings > 0 ? (
