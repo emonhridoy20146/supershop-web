@@ -317,7 +317,12 @@ function ScanBox({
             autoComplete="off"
             spellCheck={false}
             value={text}
-            placeholder="Scan a barcode, or type a name or SKU  (F2)"
+            placeholder={
+              pos.catalog
+                ? "Scan a barcode, or type a name or SKU  (F2)"
+                : "Loading the price list…  (scans wait for it)"
+            }
+            aria-busy={pos.catalog ? undefined : true}
             onChange={(event) => {
               setText(event.target.value);
               setResults([]);

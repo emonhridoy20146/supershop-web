@@ -117,6 +117,11 @@ async function productWithStock(page: Page) {
 
 /** Opens the POS; opens a shift on the first counter when none is open. */
 async function openCounter(page: Page) {
+  // Scans wait for the price list (the counter says so rather than guess), so wait for it too.
+  const catalog = page.waitForResponse(
+    (response) => response.url().includes("/api/v1/pos/catalog") && response.ok(),
+    { timeout: 60_000 },
+  );
   await page.goto("/pos");
   const scan = page.locator("#pos-scan");
   const openShift = page.getByRole("heading", { name: "Open your shift" });
@@ -129,6 +134,9 @@ async function openCounter(page: Page) {
     await page.getByRole("button", { name: /Open shift/ }).click();
   }
   await expect(scan).toBeVisible();
+  await catalog;
+  // The scan box is busy until the counter has indexed the price list.
+  await expect(scan).not.toHaveAttribute("aria-busy", "true");
   return scan;
 }
 
@@ -200,4 +208,47 @@ test("credit sale at the POS → collection in the back office", async ({ page }
 
   await page.goto(`/credit/${customer.id}`);
   await expect(page.getByText(/Owes: ৳0\.00/)).toBeVisible();
+});
+
+test("offline bill at the POS → kept in the browser → uploaded when the server is back", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { api, barcode } = await productWithStock(page);
+  const scan = await openCounter(page);
+
+  // POS-28: the server goes out of reach; the counter keeps selling from its price list.
+  await page.route("**/api/v1/**", (route) => route.abort("internetdisconnected"));
+  await scan.fill(barcode);
+  await scan.press("Enter");
+  await page.keyboard.press("F12");
+  await page.getByRole("button", { name: /^Exact/ }).click();
+  await page.getByRole("button", { name: /Complete sale/ }).click();
+  await expect(page.getByText(/Offline bill OFF-[0-9A-F]{8} kept/)).toBeVisible();
+  const pill = page.locator("header").getByRole("button", { name: /Offline · 1 bill waiting/ });
+  await expect(pill).toBeVisible();
+
+  // The shift cannot close while the bill waits.
+  await page.getByRole("button", { name: "Close shift" }).click();
+  await page.getByRole("button", { name: /Close with/ }).click();
+  await expect(page.getByText(/1 offline bill is still waiting to be sent/)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Back online: the bill is sent and gets its invoice number on the server.
+  await page.unroute("**/api/v1/**");
+  await pill.click();
+  await page.getByRole("button", { name: "Send now" }).click();
+  await expect(
+    page.getByText("No offline bills. Everything has reached the server."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  const [latest] = await api.get<{ origin: string; totals: { totalPaisa: number } }[]>(
+    "/sales?pageSize=1&sort=-soldAt",
+  );
+  expect(latest).toMatchObject({ origin: "offline", totals: { totalPaisa: 6000 } });
+
+  await page.getByRole("button", { name: "Close shift" }).click();
+  await page.getByRole("button", { name: /Close with/ }).click();
+  await expect(page.getByText(/Z report/)).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
 });
