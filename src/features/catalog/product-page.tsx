@@ -60,7 +60,7 @@ export function ProductPage({ id }: { id: string }) {
               data.category.path.length > 0 ? data.category.path.join(" › ") : data.category.name,
           },
           ...(main ? [{ label: "Price", value: <Money value={paisa(main.pricePaisa)} /> }] : []),
-          { label: "VAT", value: formatPercent(data.vatRateBp) },
+          { label: "VAT", value: data.vatExempt ? "Exempt" : formatPercent(data.vatRateBp) },
           { label: "Unit", value: data.baseUnit.code },
         ]}
         actions={

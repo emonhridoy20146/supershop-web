@@ -168,7 +168,9 @@ export function ReceiptPaper({
             {line.mrpPaisa !== null && line.mrpPaisa > line.unitPricePaisa ? (
               <p className="pl-[3mm]">MRP {money(line.mrpPaisa)}</p>
             ) : null}
-            {receipt.mushak && line.vatRateBp > 0 ? (
+            {line.vatExempt ? (
+              <p className="pl-[3mm]">VAT exempt</p>
+            ) : receipt.mushak && line.vatRateBp > 0 ? (
               <p className="pl-[3mm]">
                 VAT {formatPercent(line.vatRateBp)} incl. {money(line.vatPaisa)}
               </p>

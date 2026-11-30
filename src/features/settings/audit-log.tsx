@@ -11,7 +11,7 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ScrollText, ShieldCheck } from "lucide-react";
+import { Link2, ScrollText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -32,6 +32,7 @@ import { describeUserAgent } from "@/lib/user-agent";
 import { fetchAllPages, useVerifyAudit } from "./api";
 import { errorMessage, useAllBranches } from "./common";
 import { DetailList } from "./detail-list";
+import { InvoiceChainResult, useInvoiceChainCheck } from "./invoice-chains";
 import { useListScreen } from "./list-screen";
 
 const actionLabels = AUDIT_ACTIONS as Readonly<Record<string, string>>;
@@ -288,6 +289,7 @@ export function AuditLog() {
     staleTime: 60_000,
   });
   const verify = useVerifyAudit();
+  const chains = useInvoiceChainCheck();
   const [openId, setOpenId] = useState<string | null>(null);
   const screen = useListScreen<AuditEntryDto>({
     screen: "settings.audit",
@@ -320,9 +322,25 @@ export function AuditLog() {
             </Button>
           ) : undefined
         }
+        actions={
+          can("audit.verify")
+            ? [
+                {
+                  label: chains.isPending ? "Checking invoices…" : "Check invoice chains",
+                  icon: Link2,
+                  disabled: chains.isPending,
+                  onSelect: () =>
+                    chains.mutate(undefined, {
+                      onError: (error) => toast.error(errorMessage(error)),
+                    }),
+                },
+              ]
+            : []
+        }
       />
       <div className="flex flex-col gap-4">
         {verify.data ? <VerificationResult result={verify.data} /> : null}
+        {chains.data ? <InvoiceChainResult results={chains.data} /> : null}
         <DataTable
           {...screen.tableProps}
           hiddenColumns={{ ip: false, reason: false, ...screen.tableProps.hiddenColumns }}

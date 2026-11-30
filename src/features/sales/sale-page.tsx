@@ -175,7 +175,9 @@ function Items({ sale, showCost }: { sale: SaleDto; showCost: boolean }) {
                 <Money value={paisa(line.netPaisa)} />
               </TableCell>
               <TableCell className="text-right">
-                {line.vatRateBp > 0 ? (
+                {line.vatExempt ? (
+                  <span className="text-xs text-muted-foreground">Exempt</span>
+                ) : line.vatRateBp > 0 ? (
                   <span className="flex flex-col items-end">
                     <Money value={paisa(line.vatPaisa)} />
                     <span className="text-xs text-muted-foreground">

@@ -73,6 +73,7 @@ const productShape = {
   hsCode: blankToNull(hsCodeSchema),
   trackExpiry: z.boolean(),
   promotionExcluded: z.boolean(),
+  vatExempt: z.boolean(),
   shelfLifeDays: wholeNumber({ min: 1, max: 3650, label: "the shelf life" }),
   isOnline: z.boolean(),
   bstiLicenceNo: blankToNull(textSchema(60)),
@@ -154,6 +155,7 @@ const PRODUCT_FIELDS = [
   "hsCode",
   "trackExpiry",
   "promotionExcluded",
+  "vatExempt",
   "shelfLifeDays",
   "isOnline",
   "bstiLicenceNo",
@@ -192,6 +194,7 @@ function productDefaults(product: ProductDto | null, vatRateBp: number): CreateI
     hsCode: product?.hsCode ?? "",
     trackExpiry: product?.trackExpiry ?? false,
     promotionExcluded: product?.promotionExcluded ?? false,
+    vatExempt: product?.vatExempt ?? false,
     shelfLifeDays: product?.shelfLifeDays == null ? "" : String(product.shelfLifeDays),
     isOnline: product?.isOnline ?? false,
     bstiLicenceNo: product?.bstiLicenceNo ?? "",
@@ -225,6 +228,7 @@ function productBody(values: z.output<typeof editSchema>) {
     hsCode: values.hsCode,
     trackExpiry: values.trackExpiry,
     promotionExcluded: values.promotionExcluded,
+    vatExempt: values.vatExempt,
     shelfLifeDays: values.shelfLifeDays,
     isOnline: values.isOnline,
     bstiLicenceNo: values.bstiLicenceNo,
@@ -532,6 +536,20 @@ export function ProductForm({ product }: { product?: ProductDto }) {
         >
           <Input {...text("hsCode", { inputMode: "numeric", className: "font-mono" })} />
         </Field>
+        <Controller
+          control={form.control}
+          name="vatExempt"
+          render={({ field }) => (
+            <SwitchRow
+              id="product-vatExempt"
+              label="VAT exempt"
+              description="Exempt from VAT by law (VAT-17), not just 0 %: no VAT is charged and its sales are kept apart for the VAT return."
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={!canEdit}
+            />
+          )}
+        />
       </FormSection>
 
       <FormSection

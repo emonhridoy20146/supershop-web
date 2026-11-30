@@ -816,8 +816,10 @@ export function VariantsTab({ product, canEdit }: { product: ProductDto; canEdit
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {variants.length} variant{variants.length === 1 ? "" : "s"} · VAT{" "}
-          {formatPercent(product.vatRateBp)} included in every price.
+          {variants.length} variant{variants.length === 1 ? "" : "s"} ·{" "}
+          {product.vatExempt
+            ? "VAT exempt."
+            : `VAT ${formatPercent(product.vatRateBp)} included in every price.`}
         </p>
         {canEdit ? (
           <Button variant="outline" onClick={() => setAdding(true)}>

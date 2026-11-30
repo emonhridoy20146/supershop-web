@@ -196,7 +196,8 @@ export function receiptToEscPos(
       w.lines(twoColumns("   Discount", `-${money(line.discountPaisa)}`, columns));
     if (line.mrpPaisa !== null && line.mrpPaisa > line.unitPricePaisa)
       w.line(`   MRP ${money(line.mrpPaisa)}`);
-    if (receipt.mushak && line.vatRateBp > 0)
+    if (line.vatExempt) w.line("   VAT exempt");
+    else if (receipt.mushak && line.vatRateBp > 0)
       w.line(`   VAT ${formatPercentBp(line.vatRateBp)}% incl. ${money(line.vatPaisa)}`);
   }
   for (const charge of receipt.charges)
