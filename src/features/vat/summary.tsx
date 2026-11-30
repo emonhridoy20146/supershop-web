@@ -190,6 +190,23 @@ function InputTable({ data, print }: { data: VatSummaryDto; print: boolean }) {
           hint="No supplier BIN, no VAT invoice, or not recoverable; it stays in the cost"
           print={print}
         />
+        {data.adjustments &&
+        (data.adjustments.increasingPaisa !== 0 || data.adjustments.decreasingPaisa !== 0) ? (
+          <>
+            <Row
+              label="Increasing adjustments"
+              value={data.adjustments.increasingPaisa}
+              hint="Input VAT taken back: large purchases not paid through a bank in time"
+              print={print}
+            />
+            <Row
+              label="Decreasing adjustments"
+              value={minus(data.adjustments.decreasingPaisa)}
+              hint="Input VAT claimed late"
+              print={print}
+            />
+          </>
+        ) : null}
       </tbody>
     </table>
   );
@@ -244,7 +261,10 @@ export function VatSummary() {
           hint:
             position === "carried"
               ? "Input VAT is more than output VAT this month"
-              : "Output less input",
+              : data.adjustments &&
+                  (data.adjustments.increasingPaisa !== 0 || data.adjustments.decreasingPaisa !== 0)
+                ? "Output less input, with the month's adjustments"
+                : "Output less input",
         },
       ]
     : [];
