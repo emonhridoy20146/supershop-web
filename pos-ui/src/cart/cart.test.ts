@@ -113,6 +113,7 @@ describe("cartReducer", () => {
               labelPricePaisa: null,
               priceOverride: null,
               manualDiscount: null,
+              counterUnitPricePaisa: null,
             },
           ],
           charges: [],

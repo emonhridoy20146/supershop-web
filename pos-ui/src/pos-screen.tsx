@@ -7,7 +7,6 @@ import {
   type OverrideType,
   type PosCatalogItemDto,
   type PricedLine,
-  type SaleDto,
 } from "@supershop/shared";
 import {
   Ban,
@@ -36,6 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { sellsInFractions, searchCatalog, type ScaleSetup } from "./cart/catalog";
 import type { PosDataSource } from "./data-source";
 import { beep, type PosDevices } from "./devices";
+import type { PaidBill } from "./offline";
 import { displayChannelName, openDisplayChannel, type DisplayState, type PayTo } from "./display";
 import { ApprovalDialog } from "./dialogs/approval-dialog";
 import {
@@ -47,6 +47,7 @@ import {
 } from "./dialogs/bill-dialogs";
 import { BuyerDialog } from "./dialogs/buyer-dialog";
 import { CustomerDialog } from "./dialogs/customer-dialog";
+import { OfflineBillsDialog, offlineCounts, useOfflineQueue } from "./dialogs/offline-dialog";
 import { DiscountDialog, QtyDialog, RemoveLineDialog } from "./dialogs/line-dialogs";
 import { PaymentDialog } from "./dialogs/payment-dialog";
 import { ReturnDialog } from "./dialogs/return-dialog";
@@ -77,6 +78,7 @@ type DialogName =
   | "return"
   | "cash"
   | "x"
+  | "offline"
   | "close";
 
 const MUTE_KEY = "supershop.pos.muted";
@@ -134,6 +136,64 @@ function Totals({ pos }: { pos: PosController }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Online, offline with bills waiting, or bills refused (POS-28); opens the offline bills. */
+function ConnectionPill({
+  pos,
+  online,
+  waiting,
+  refused,
+  onOpen,
+}: {
+  pos: PosController;
+  online: boolean;
+  waiting: number;
+  refused: number;
+  onOpen?: () => void;
+}) {
+  const offline = !online || pos.source.mode === "offline";
+  const bills = (count: number) => `${count} bill${count === 1 ? "" : "s"}`;
+  const label = refused
+    ? `${bills(refused)} refused`
+    : !online
+      ? waiting
+        ? `Offline · ${bills(waiting)} waiting`
+        : "Offline"
+      : waiting
+        ? `Sending ${bills(waiting)}`
+        : pos.catalogError
+          ? "Price list not updated"
+          : pos.source.mode === "online"
+            ? "Online"
+            : "Offline";
+  const tone =
+    refused || !online || pos.catalogError
+      ? "bg-destructive-soft text-destructive-strong"
+      : waiting
+        ? "bg-warning-soft text-warning-strong"
+        : "bg-success-soft text-success-strong";
+  const content = (
+    <>
+      {offline || pos.catalogError ? (
+        <WifiOff className="size-3.5" aria-hidden />
+      ) : (
+        <Wifi className="size-3.5" aria-hidden />
+      )}
+      {label}
+    </>
+  );
+  const className = cn(
+    "flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+    tone,
+  );
+  return onOpen ? (
+    <button type="button" className={cn(className, "hover:opacity-80")} onClick={onOpen}>
+      {content}
+    </button>
+  ) : (
+    <span className={className}>{content}</span>
   );
 }
 
@@ -529,7 +589,7 @@ function Action({
 /** Builds what the customer display shows from the counter's state (CFD-01…05). */
 function displayStateOf(
   pos: PosController,
-  lastSale: SaleDto | null,
+  lastSale: PaidBill | null,
   shopName: string,
   paying: {
     paid: number;
@@ -541,13 +601,13 @@ function displayStateOf(
     return {
       phase: "paid",
       shopName,
-      total: lastSale.totals.totalPaisa,
-      paid: lastSale.totals.paidPaisa,
-      change: lastSale.totals.changePaisa,
+      total: lastSale.totalPaisa,
+      paid: lastSale.paidPaisa,
+      change: lastSale.changePaisa,
       savings: 0,
-      pointsEarned: lastSale.points.earned,
+      pointsEarned: lastSale.pointsEarned,
       invoiceNo: lastSale.invoiceNo,
-      customerName: lastSale.customer ? maskName(lastSale.customer.name) : null,
+      customerName: lastSale.customerName ? maskName(lastSale.customerName) : null,
     };
   }
   if (pos.cart.lines.length === 0 || !pos.result) {
@@ -623,7 +683,7 @@ function Counter({
   const [approval, setApproval] = useState<PendingApproval | null>(null);
   const [muted, setMuted] = useState(readMuted);
   const [flashId, setFlashId] = useState<string | null>(null);
-  const [lastPaid, setLastPaid] = useState<SaleDto | null>(null);
+  const [lastPaid, setLastPaid] = useState<PaidBill | null>(null);
   const [paying, setPaying] = useState<{
     paid: number;
     change: number;
@@ -631,6 +691,8 @@ function Counter({
   } | null>(null);
   const scanRef = useRef<HTMLInputElement | null>(null);
   const session = pos.source.session;
+  const queueState = useOfflineQueue(pos.source.offline);
+  const queued = offlineCounts(queueState, session.user.id);
   const selected = pos.cart.lines.find((line) => line.id === pos.cart.selectedLineId) ?? null;
   const selectedItem = selected ? (pos.catalog?.byVariant.get(selected.variantId) ?? null) : null;
   const channelName = shift ? displayChannelName(session.branch.id, shift.terminal.code) : null;
@@ -770,6 +832,11 @@ function Counter({
   const reprint = async () => {
     if (!lastPaid) return;
     try {
+      if (lastPaid.receipt) {
+        // An offline bill: the server has no copy yet; print the provisional one again.
+        await devices.printReceipt({ ...lastPaid.receipt, duplicate: true }, {});
+        return;
+      }
       const receipt = await pos.source.reprint(lastPaid.id);
       await devices.printReceipt(receipt, {
         receiptLinkPath: await linkFor(lastPaid.id, Boolean(receipt.layout?.showReceiptLinkQr)),
@@ -788,25 +855,13 @@ function Counter({
           <span>Counter {shift.terminal.code}</span>
           <span className="text-muted-foreground">{session.user.name}</span>
           <span className="font-mono text-xs text-muted-foreground">{shift.number}</span>
-          <span
-            className={cn(
-              "flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-              pos.catalogError
-                ? "bg-destructive-soft text-destructive-strong"
-                : "bg-success-soft text-success-strong",
-            )}
-          >
-            {pos.catalogError ? (
-              <WifiOff className="size-3.5" aria-hidden />
-            ) : (
-              <Wifi className="size-3.5" aria-hidden />
-            )}
-            {pos.catalogError
-              ? "Price list not updated"
-              : pos.source.mode === "online"
-                ? "Online"
-                : "Offline"}
-          </span>
+          <ConnectionPill
+            pos={pos}
+            online={queueState.online}
+            waiting={queued.waiting + queued.others}
+            refused={queued.refused}
+            onOpen={pos.source.offline ? () => open("offline") : undefined}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <PosButton
@@ -872,16 +927,18 @@ function Counter({
             </div>
             {lastPaid && !hasLines ? (
               <PosAlert
-                tone="success"
+                tone={lastPaid.offline ? "warning" : "success"}
                 className="flex flex-wrap items-center justify-between gap-2"
               >
                 <span>
-                  Sale <span className="font-mono">{lastPaid.invoiceNo}</span> complete
-                  {lastPaid.totals.changePaisa > 0 ? (
+                  {lastPaid.offline ? "Offline bill" : "Sale"}{" "}
+                  <span className="font-mono">{lastPaid.invoiceNo}</span>{" "}
+                  {lastPaid.offline ? "kept; it is sent when the connection is back" : "complete"}
+                  {lastPaid.changePaisa > 0 ? (
                     <>
                       {" "}
                       · change{" "}
-                      <PosMoney value={lastPaid.totals.changePaisa} className="text-lg font-bold" />
+                      <PosMoney value={lastPaid.changePaisa} className="text-lg font-bold" />
                     </>
                   ) : null}
                 </span>
@@ -1064,16 +1121,19 @@ function Counter({
         open={dialog === "pay"}
         onOpenChange={closeDialog}
         onQuote={setPaying}
-        onPaid={(sale) => {
-          setLastPaid(sale);
+        onPaid={(bill) => {
+          setLastPaid(bill);
           closeDialog(false);
           void (async () => {
             try {
-              if (sale.payments.some((payment) => payment.method === "cash"))
-                await devices.openDrawer();
-              const receipt = await pos.source.receipt(sale.id);
+              if (bill.cashPaid) await devices.openDrawer();
+              if (bill.receipt) {
+                await devices.printReceipt(bill.receipt, {});
+                return;
+              }
+              const receipt = await pos.source.receipt(bill.id);
               await devices.printReceipt(receipt, {
-                receiptLinkPath: await linkFor(sale.id, Boolean(receipt.layout?.showReceiptLinkQr)),
+                receiptLinkPath: await linkFor(bill.id, Boolean(receipt.layout?.showReceiptLinkQr)),
               });
             } catch (failure) {
               pos.notify("warning", `Sale saved; the receipt did not print: ${errorText(failure)}`);
@@ -1124,6 +1184,12 @@ function Counter({
         onOpenChange={closeDialog}
       />
       <XReportDialog pos={pos} shift={shift} open={dialog === "x"} onOpenChange={closeDialog} />
+      <OfflineBillsDialog
+        pos={pos}
+        devices={devices}
+        open={dialog === "offline"}
+        onOpenChange={closeDialog}
+      />
       <CloseShiftDialog
         pos={pos}
         shift={shift}

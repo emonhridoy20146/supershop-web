@@ -1,6 +1,8 @@
 import {
+  isUnreachable,
   PosDataError,
   type PosDataSource,
+  type QueuedBill,
   type PosSession,
   type PosTerminal,
 } from "@supershop/pos-ui";
@@ -21,6 +23,7 @@ import type {
   PosTerminalDto,
 } from "@supershop/shared";
 import { api, ApiError } from "@/lib/api";
+import type { OfflineOutbox } from "./offline-outbox";
 
 /** The API's refusals as the POS understands them: message, business rule, details. */
 function wrap<T>(call: Promise<T>): Promise<T> {
@@ -62,18 +65,35 @@ function rememberedTerminal(branchId: string): PosTerminal | null {
 }
 
 /** The web POS's data: every call goes to the API (D-019, D-084). */
-export function createApiDataSource(session: PosSession): PosDataSource {
+export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox): PosDataSource {
   const branchId = session.branch.id;
+  /** Every call also tells the outbox whether the server can be reached (POS-28). */
+  const call = <T>(request: Promise<T>): Promise<T> =>
+    wrap(request).then(
+      (value) => {
+        outbox?.setOnline(true);
+        return value;
+      },
+      (error: unknown) => {
+        if (isUnreachable(error)) outbox?.setOnline(false);
+        throw error;
+      },
+    );
+  const remember = (receipt: ReceiptDto) => {
+    outbox?.rememberReceipt(receipt);
+    return receipt;
+  };
   return {
     mode: "online",
     session,
+    ...(outbox ? { offline: outbox } : {}),
 
     async loadCatalog(version) {
-      const catalog = await wrap(api.get<PosCatalogDto>("/pos/catalog"));
+      const catalog = await call(api.get<PosCatalogDto>("/pos/catalog"));
       return catalog.version === version ? null : catalog;
     },
     findCoupon: (code, customerId) =>
-      wrap(
+      call(
         orNull(
           api.get<PricingCoupon>(`/pos/coupons/${encodeURIComponent(code)}`, {
             query: customerId ? { customerId } : {},
@@ -82,40 +102,40 @@ export function createApiDataSource(session: PosSession): PosDataSource {
       ),
 
     lookupCustomer: (query) =>
-      wrap(orNull(api.get<CustomerDto>("/customers/lookup", { query: { ...query } }))),
-    getCustomer: (id) => wrap(api.get<CustomerDto>(`/customers/${id}`)),
+      call(orNull(api.get<CustomerDto>("/customers/lookup", { query: { ...query } }))),
+    getCustomer: (id) => call(api.get<CustomerDto>(`/customers/${id}`)),
     pricingCustomer: (id) =>
-      wrap(api.get<PricingCustomer & { storeCreditPaisa: number }>(`/pos/customers/${id}`)),
-    createCustomer: (body) => wrap(api.post<CustomerDto>("/customers", body)),
+      call(api.get<PricingCustomer & { storeCreditPaisa: number }>(`/pos/customers/${id}`)),
+    createCustomer: (body) => call(api.post<CustomerDto>("/customers", body)),
 
-    createSale: (body) => wrap(api.post<SaleDto>("/sales", body)),
+    createSale: (body) => call(api.post<SaleDto>("/sales", body)),
     async findSale(invoiceNo) {
-      const found = await wrap(
+      const found = await call(
         api.list<SaleDto>("/sales", { query: { q: invoiceNo, pageSize: 5 }, branchId: null }),
       );
       return found.data.find((sale) => sale.invoiceNo === invoiceNo) ?? null;
     },
-    createReturn: (saleId, body) => wrap(api.post<SaleReturnDto>(`/sales/${saleId}/returns`, body)),
-    voidSale: (saleId, body) => wrap(api.post<SaleDto>(`/sales/${saleId}/void`, body)),
-    receipt: (saleId) => wrap(api.get<ReceiptDto>(`/sales/${saleId}/receipt`)),
-    reprint: (saleId) => wrap(api.post<ReceiptDto>(`/sales/${saleId}/reprint`)),
-    receiptLink: (saleId) => wrap(api.post<ReceiptLinkDto>(`/sales/${saleId}/receipt-link`, {})),
+    createReturn: (saleId, body) => call(api.post<SaleReturnDto>(`/sales/${saleId}/returns`, body)),
+    voidSale: (saleId, body) => call(api.post<SaleDto>(`/sales/${saleId}/void`, body)),
+    receipt: (saleId) => call(api.get<ReceiptDto>(`/sales/${saleId}/receipt`)).then(remember),
+    reprint: (saleId) => call(api.post<ReceiptDto>(`/sales/${saleId}/reprint`)).then(remember),
+    receiptLink: (saleId) => call(api.post<ReceiptLinkDto>(`/sales/${saleId}/receipt-link`, {})),
 
-    listHeld: () => wrap(api.get<HeldCartDto[]>("/held-carts")),
-    hold: (body) => wrap(api.post<HeldCartDto>("/held-carts", body)),
-    recall: (id) => wrap(api.post<HeldCartDto>(`/held-carts/${id}/recall`)),
-    discardHeld: (id) => wrap(api.delete<unknown>(`/held-carts/${id}`)).then(() => undefined),
+    listHeld: () => call(api.get<HeldCartDto[]>("/held-carts")),
+    hold: (body) => call(api.post<HeldCartDto>("/held-carts", body)),
+    recall: (id) => call(api.post<HeldCartDto>(`/held-carts/${id}/recall`)),
+    discardHeld: (id) => call(api.delete<unknown>(`/held-carts/${id}`)).then(() => undefined),
 
     async terminals() {
       // GET /pos/terminals needs only `pos.access` (D-086); a web POS opens on web counters.
-      const list = await wrap(api.get<PosTerminalDto[]>("/pos/terminals"));
+      const list = await call(api.get<PosTerminalDto[]>("/pos/terminals"));
       const web = list.filter((terminal) => terminal.type === "web");
       const remembered = rememberedTerminal(branchId);
       return web.sort((a, b) => (a.id === remembered?.id ? -1 : b.id === remembered?.id ? 1 : 0));
     },
-    currentShift: () => wrap(api.get<ShiftDto | null>("/shifts/current")),
+    currentShift: () => call(api.get<ShiftDto | null>("/shifts/current")),
     async openShift(body) {
-      const shift = await wrap(api.post<ShiftDto>("/shifts", body));
+      const shift = await call(api.post<ShiftDto>("/shifts", body));
       try {
         window.localStorage.setItem(
           rememberedTerminalKey(branchId),
@@ -131,13 +151,18 @@ export function createApiDataSource(session: PosSession): PosDataSource {
       return shift;
     },
     cashMovement: (shiftId, body) =>
-      wrap(api.post<CashMovementDto>(`/shifts/${shiftId}/cash-movements`, body)),
-    xReport: (shiftId) => wrap(api.get<ShiftReportDto>(`/shifts/${shiftId}/x-report`)),
-    closeShift: (shiftId, body) => wrap(api.post<ShiftReportDto>(`/shifts/${shiftId}/close`, body)),
+      call(api.post<CashMovementDto>(`/shifts/${shiftId}/cash-movements`, body)),
+    xReport: (shiftId) => call(api.get<ShiftReportDto>(`/shifts/${shiftId}/x-report`)),
+    closeShift: (shiftId, body) => call(api.post<ShiftReportDto>(`/shifts/${shiftId}/close`, body)),
 
-    recordEvents: (body) => wrap(api.post<unknown>("/pos/events", body)).then(() => undefined),
+    recordEvents: (body) => call(api.post<unknown>("/pos/events", body)).then(() => undefined),
     approvers: (type) =>
-      wrap(api.get<{ id: string; name: string }[]>("/overrides/approvers", { query: { type } })),
-    approve: (body) => wrap(api.post<OverrideDto>("/overrides", body)),
+      call(api.get<{ id: string; name: string }[]>("/overrides/approvers", { query: { type } })),
+    approve: (body) => call(api.post<OverrideDto>("/overrides", body)),
   };
+}
+
+/** Sends one offline bill (POS-28): the server prices it at its time and issues its number. */
+export function uploadOfflineBill(bill: QueuedBill): Promise<SaleDto> {
+  return wrap(api.post<SaleDto>("/sales", bill.body, { branchId: bill.branchId }));
 }

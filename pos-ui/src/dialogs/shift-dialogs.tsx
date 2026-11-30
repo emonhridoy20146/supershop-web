@@ -23,6 +23,7 @@ import { PosAlert, PosField, PosInput } from "../ui/field";
 import { PosMoney } from "../ui/money";
 import { PosSelect } from "../ui/select";
 import { ApprovalDialog } from "./approval-dialog";
+import { offlineCounts, useOfflineQueue } from "./offline-dialog";
 
 type Counts = Record<string, string>;
 
@@ -446,9 +447,15 @@ function CloseShiftDialogBody({
   const [pending, setPending] = useState(false);
   const [report, setReport] = useState<ShiftReportDto | null>(null);
   const counted = denominationTotal(countsOf(counts));
+  const offline = offlineCounts(useOfflineQueue(pos.source.offline), pos.source.session.user.id);
   const close = async () => {
     if (pos.cart.lines.length > 0)
       return setError("Finish, hold or void the bill on the counter first");
+    // POS-28: an offline bill is accepted only while its shift is open.
+    if (offline.waiting > 0)
+      return setError(
+        `${offline.waiting} offline bill${offline.waiting === 1 ? " is" : "s are"} still waiting to be sent. Send ${offline.waiting === 1 ? "it" : "them"} before closing the shift (header → Offline bills).`,
+      );
     setPending(true);
     setError(null);
     try {

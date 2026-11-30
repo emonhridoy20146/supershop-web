@@ -6,12 +6,12 @@ import {
   type CartPayment,
   type PaymentMethod,
   type SaleBuyer,
-  type SaleDto,
 } from "@supershop/shared";
 import { Banknote, CreditCard, Smartphone, Trash2, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { PayTo } from "../display";
 import { buyerThresholdOf } from "../buyer-model";
+import type { PaidBill } from "../offline";
 import { methodOptions, quickCashAmounts } from "../payment-model";
 import { PosDataError } from "../data-source";
 import { errorText, type PosController } from "../use-pos";
@@ -47,7 +47,7 @@ function PaymentDialogBody({
   pos: PosController;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onPaid: (sale: SaleDto) => void;
+  onPaid: (bill: PaidBill) => void;
   /** Paid so far, change due and where to pay, for the customer display (CFD-01, CFD-04). */
   onQuote?: (paying: { paid: number; change: number; payTo: PayTo | null }) => void;
 }) {

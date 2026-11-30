@@ -103,6 +103,59 @@ export interface PosDataSource {
   /** People who may approve this kind of action at the branch (they have a PIN). */
   approvers(type: OverrideType): Promise<{ id: string; name: string }[]>;
   approve(body: CreateOverrideBody): Promise<OverrideDto>;
+
+  /**
+   * POS-28: where a web counter keeps bills while the server cannot be reached, and uploads
+   * them when it can. The desktop POS has its own local store and leaves this out.
+   */
+  readonly offline?: PosOfflineQueue;
+}
+
+/** The parts of a receipt the counter cannot know offline: the shop's name and address. */
+export type ReceiptHeader = Pick<ReceiptDto, "business" | "branch" | "mushak">;
+
+/** POS-28: a bill kept at the counter because the server could not be reached. */
+export interface QueuedBill {
+  readonly id: string;
+  /** The cashier who made it; only their session uploads it (their shift must be open). */
+  readonly userId: string;
+  readonly userName: string;
+  readonly branchId: string;
+  /** The `origin: "offline"` request, with the bill's time and the prices charged. */
+  readonly body: CreateSaleBody;
+  /** The provisional receipt printed at the counter. */
+  readonly receipt: ReceiptDto;
+  readonly totalPaisa: number;
+  readonly queuedAt: string;
+  readonly attempts: number;
+  readonly lastError: string | null;
+  /** The server refused it (too old, outside the shift, …): a manager enters it by hand. */
+  readonly refused: {
+    readonly rule: string | null;
+    readonly message: string;
+    readonly at: string;
+  } | null;
+}
+
+export interface OfflineQueueState {
+  /** False after a call failed to reach the server, until one succeeds again. */
+  readonly online: boolean;
+  /** Every bill kept in this browser, oldest first. */
+  readonly bills: readonly QueuedBill[];
+  readonly uploading: boolean;
+}
+
+export interface PosOfflineQueue {
+  subscribe(listener: () => void): () => void;
+  snapshot(): OfflineQueueState;
+  /** Keeps the bill durably before the counter prints its receipt. */
+  add(bill: QueuedBill): Promise<void>;
+  /** Sends this cashier's waiting bills now. */
+  uploadNow(): Promise<void>;
+  /** Drops a refused bill once a manager has entered it by hand. */
+  discard(id: string): Promise<void>;
+  /** The header of the last receipt the server sent, for printing offline. */
+  receiptHeader(): ReceiptHeader | null;
 }
 
 /** An error from the data source; `rule` and `details` come from a refused business rule. */

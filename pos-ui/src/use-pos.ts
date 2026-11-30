@@ -13,7 +13,6 @@ import {
   type PricingIssue,
   type PricingResult,
   type SaleBuyer,
-  type SaleDto,
   type ShiftDto,
 } from "@supershop/shared";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -27,6 +26,15 @@ import {
 } from "./cart/cart";
 import { indexCatalog, resolveScan, type CatalogIndex, type ScaleSetup } from "./cart/catalog";
 import { PosDataError, type PosCustomer, type PosDataSource } from "./data-source";
+import {
+  isUnreachable,
+  offlinePaymentProblem,
+  offlineReceipt,
+  paidBillOfReceipt,
+  paidBillOfSale,
+  toOfflineSaleBody,
+  type PaidBill,
+} from "./offline";
 
 /** A short message on the counter's status line (never a blocking dialog, 05 §9). */
 export interface PosNotice {
@@ -73,7 +81,7 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
   const [cart, dispatch] = useReducer(cartReducer, undefined, () => emptyCart(uuidv7()));
   const [coupons, setCoupons] = useState<ReadonlyMap<string, PricingCoupon>>(new Map());
   const [notice, setNotice] = useState<PosNotice | null>(null);
-  const [lastSale, setLastSale] = useState<SaleDto | null>(null);
+  const [lastSale, setLastSale] = useState<PaidBill | null>(null);
   const [paying, setPaying] = useState(false);
   const minute = useMinuteClock();
   const versionRef = useRef<string | null>(null);
@@ -368,12 +376,16 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     [cart, catalog, coupons],
   );
 
-  /** Completes the sale with these payments (POS-05); returns the sale or throws. */
+  /**
+   * Completes the sale with these payments (POS-05) and returns it, or throws. When the server
+   * cannot be reached and the host keeps bills offline (POS-28), the bill is kept for upload and
+   * comes back with its provisional receipt.
+   */
   const pay = useCallback(
     async (
       payments: readonly CartPayment[],
       options: { readonly buyer?: SaleBuyer | null } = {},
-    ): Promise<SaleDto> => {
+    ): Promise<PaidBill> => {
       const priced = quote(payments);
       if (!priced) throw new PosDataError("The price list is still loading");
       // The buyer just entered (POS-32) goes with this attempt; the reducer keeps it too.
@@ -385,21 +397,54 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
       if (blocking) throw new PosDataError(blocking.message, blocking.rule, blocking);
       if (!priced.status.fullyPaid) throw new PosDataError("The payments do not cover the bill");
       setPaying(true);
+      const body = toSaleBody(withPayments, priced.totals.totalPaisa);
+      const soldAt = new Date().toISOString();
       try {
-        const sale = await source.createSale(toSaleBody(withPayments, priced.totals.totalPaisa));
-        setLastSale(sale);
+        const bill = paidBillOfSale(await source.createSale(body));
+        setLastSale(bill);
         newBill();
-        return sale;
+        return bill;
       } catch (error) {
         if (error instanceof PosDataError && error.rule === "PRICING_MISMATCH") {
           await refreshCatalog();
         }
-        throw error;
+        const queue = source.offline;
+        if (!queue || !isUnreachable(error) || !shift) throw error;
+        const problem = offlinePaymentProblem(payments);
+        if (problem) throw new PosDataError(problem, null, null, 0);
+        const receipt = offlineReceipt({
+          id: body.id,
+          soldAt,
+          result: priced,
+          session: source.session,
+          terminalCode: shift.terminal.code,
+          header: queue.receiptHeader(),
+          layout: catalog?.dto.receipt,
+          customer: cart.customer,
+          buyer,
+        });
+        await queue.add({
+          id: body.id,
+          userId: source.session.user.id,
+          userName: source.session.user.name,
+          branchId: source.session.branch.id,
+          body: toOfflineSaleBody(body, priced.lines, soldAt),
+          receipt,
+          totalPaisa: priced.totals.totalPaisa,
+          queuedAt: soldAt,
+          attempts: 0,
+          lastError: null,
+          refused: null,
+        });
+        const bill = paidBillOfReceipt(body.id, receipt);
+        setLastSale(bill);
+        newBill();
+        return bill;
       } finally {
         setPaying(false);
       }
     },
-    [cart, newBill, quote, refreshCatalog, source],
+    [cart, catalog, newBill, quote, refreshCatalog, shift, source],
   );
 
   const hold = useCallback(

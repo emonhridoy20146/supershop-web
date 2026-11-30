@@ -14,7 +14,8 @@ import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { receiptWidthOf, usePrinter } from "@/features/sales/receipt";
-import { createApiDataSource } from "./api-data-source";
+import { createApiDataSource, uploadOfflineBill } from "./api-data-source";
+import { indexedDbStore, memoryStore, OfflineOutbox } from "./offline-outbox";
 import { DevicesDialog } from "./devices-dialog";
 import { counterHardware } from "./hardware";
 
@@ -35,16 +36,34 @@ export function PosPage() {
   }, []);
   const branch = session.activeBranch;
   const permissions = session.permissions;
+  const userId = session.me.user.id;
+  // POS-28: bills kept while the server cannot be reached, per cashier and branch.
+  const outbox = useMemo(
+    () =>
+      branch
+        ? new OfflineOutbox({
+            store: typeof indexedDB === "undefined" ? memoryStore() : indexedDbStore(),
+            userId,
+            branchId: branch.id,
+            upload: uploadOfflineBill,
+          })
+        : null,
+    [branch, userId],
+  );
+  useEffect(() => outbox?.start(), [outbox]);
   const source = useMemo(
     () =>
       branch
-        ? createApiDataSource({
-            user: { id: session.me.user.id, name: session.me.user.name },
-            branch: { id: branch.id, code: branch.code, name: branch.name },
-            can: (permission) => permissions.has(permission),
-          })
+        ? createApiDataSource(
+            {
+              user: { id: userId, name: session.me.user.name },
+              branch: { id: branch.id, code: branch.code, name: branch.name },
+              can: (permission) => permissions.has(permission),
+            },
+            outbox ?? undefined,
+          )
         : null,
-    [branch, permissions, session.me.user.id, session.me.user.name],
+    [branch, outbox, permissions, userId, session.me.user.name],
   );
   const hasPrinter = hardware.printer !== null;
   const hasScale = hardware.scale !== null;

@@ -11,3 +11,4 @@ export { CustomerDisplay } from "./display-screen";
 export * from "./hardware/escpos";
 export * from "./hardware/scale";
 export * from "./buyer-model";
+export * from "./offline";

@@ -108,6 +108,9 @@ export function ReceiptPaper({
         {receipt.business.tradeLicenceNo ? (
           <p>Trade licence {receipt.business.tradeLicenceNo}</p>
         ) : null}
+        {layout?.headerText ? (
+          <p className="mt-1 break-words whitespace-pre-line">{layout.headerText}</p>
+        ) : null}
         {receipt.mushak ? (
           <>
             <p className="mt-1">BIN {receipt.mushak.bin ?? "—"}</p>
