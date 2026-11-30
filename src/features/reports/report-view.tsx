@@ -111,6 +111,20 @@ export function reportScreen(key: string): string {
   return `report.${key.replaceAll("_", "-")}`;
 }
 
+/** The label of a report's "days" filter. */
+export function daysLabel(key: string): string {
+  if (key === "stock_expiry") return "Expiring within";
+  if (key === "stock_cover") return "Sales rate over the last";
+  return "Not sold for";
+}
+
+/** The period line of a report that takes "days". */
+export function daysPeriod(key: string, days: number, today: string): string {
+  if (key === "stock_expiry") return `Expiring within ${days} days of ${today}`;
+  if (key === "stock_cover") return `Sales rate over the ${days} days to ${today}`;
+  return `Not sold in the ${days} days to ${today}`;
+}
+
 /** What a report needs before it can run (the general ledger needs an account). */
 export function missingFilter(
   definition: Pick<ReportDefinition, "key">,
@@ -220,9 +234,11 @@ export function ReportView({ reportKey }: { reportKey: string }) {
     : takes.has("asOf")
       ? `As of ${formatDate(shown("asOf", params.asOf || today))}`
       : takes.has("days")
-        ? reportKey === "stock_expiry"
-          ? `Expiring within ${shown("days", params.days || String(definition.defaultDays ?? 30))} days of ${formatDate(today)}`
-          : `Not sold in the ${shown("days", params.days || String(definition.defaultDays ?? 90))} days to ${formatDate(today)}`
+        ? daysPeriod(
+            reportKey,
+            Number(shown("days", params.days || String(definition.defaultDays ?? 30))),
+            formatDate(today),
+          )
         : `As of ${formatDate(today)}`;
   const branch = me.branches.find((entry) => entry.id === params.branch);
   const passOn = new URLSearchParams(
@@ -305,10 +321,7 @@ export function ReportView({ reportKey }: { reportKey: string }) {
           </FilterField>
         ) : null}
         {takes.has("days") ? (
-          <FilterField
-            id="report-days"
-            label={reportKey === "stock_expiry" ? "Expiring within" : "Not sold for"}
-          >
+          <FilterField id="report-days" label={daysLabel(reportKey)}>
             <SelectControl
               id="report-days"
               value={params.days || String(definition.defaultDays ?? 30)}

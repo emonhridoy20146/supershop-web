@@ -258,6 +258,7 @@ function BranchSettingsFields({
   const [min, setMin] = useState<MilliQty | null>(toQty(data.minQtyMilli));
   const [max, setMax] = useState<MilliQty | null>(toQty(data.maxQtyMilli));
   const [reorder, setReorder] = useState<MilliQty | null>(toQty(data.reorderQtyMilli));
+  const [legalMax, setLegalMax] = useState<MilliQty | null>(toQty(data.legalMaxQtyMilli ?? null));
   const [override, setOverride] = useState<Paisa | null>(
     data.overridePricePaisa === null ? null : paisa(data.overridePricePaisa),
   );
@@ -271,7 +272,8 @@ function BranchSettingsFields({
     listed !== data.isListed ||
     min !== data.minQtyMilli ||
     max !== data.maxQtyMilli ||
-    reorder !== data.reorderQtyMilli;
+    reorder !== data.reorderQtyMilli ||
+    legalMax !== (data.legalMaxQtyMilli ?? null);
   const priceChanged = override !== data.overridePricePaisa;
 
   const save = async () => {
@@ -279,6 +281,8 @@ function BranchSettingsFields({
     const problems: Record<string, string> = { ...errors };
     if (min !== null && max !== null && max < min)
       problems.max = "The maximum cannot be below the minimum";
+    if (legalMax !== null && max !== null && max > legalMax)
+      problems.max = "The maximum cannot be above the legal holding limit";
     if (override !== null && variant.mrpPaisa !== null && override > variant.mrpPaisa)
       problems.override = "The branch price cannot be above the MRP";
     if (Object.values(problems).some(Boolean)) {
@@ -296,6 +300,7 @@ function BranchSettingsFields({
             minQtyMilli: min,
             maxQtyMilli: max,
             reorderQtyMilli: reorder,
+            legalMaxQtyMilli: legalMax,
             ...(data.updatedAt ? { ifUnmodifiedSince: data.updatedAt } : {}),
           },
         });
@@ -349,7 +354,14 @@ function BranchSettingsFields({
         onCheckedChange={setListed}
         disabled={!canEdit}
       />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {legalMax !== null && data.onHandMilli > legalMax ? (
+        <Alert tone="warning" title="Above the legal holding limit">
+          This branch holds <Qty value={milliQty(data.onHandMilli)} unit={unit.code} />, more than
+          the <Qty value={legalMax} unit={unit.code} /> it may hold. Receipts are refused until it
+          is under the limit.
+        </Alert>
+      ) : null}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {(
           [
             ["min", "Minimum stock", "Below this it shows as low stock.", min, setMin],
@@ -360,6 +372,13 @@ function BranchSettingsFields({
               "A fixed amount to order instead.",
               reorder,
               setReorder,
+            ],
+            [
+              "legalMax",
+              "Legal maximum holding",
+              "The most this branch may hold by law; receipts above it are refused.",
+              legalMax,
+              setLegalMax,
             ],
           ] as const
         ).map(([key, label, hint, value, set]) => (

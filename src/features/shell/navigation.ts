@@ -17,6 +17,7 @@ import {
   MonitorSmartphone,
   Package,
   ReceiptText,
+  Scale,
   ScrollText,
   Settings,
   SlidersHorizontal,
@@ -70,6 +71,15 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     anyOf: ["settings.view"],
     keywords: ["loyalty", "points", "rounding", "returns", "credit", "scale", "vat", "approval"],
     description: "Cash rounding, returns, loyalty points, credit, purchasing and stock rules.",
+  },
+  {
+    href: "/settings/statutory",
+    label: "Statutory values",
+    icon: Scale,
+    anyOf: ["settings.view"],
+    keywords: ["vat rate", "vds", "tds", "threshold", "gazette", "sro", "labour", "bonus", "9.1"],
+    description:
+      "VAT, VDS and TDS rates, thresholds, the return calendar and labour-law values by date.",
   },
   {
     href: "/settings/branches",
