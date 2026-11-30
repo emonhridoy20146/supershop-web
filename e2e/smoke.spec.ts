@@ -47,11 +47,24 @@ test("sign in → dashboard shell → sign out", async ({ page, isMobile }) => {
   // The shell: navigation for this width, branch switcher, search.
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(navigation.filter({ visible: true }).first()).toBeVisible();
-  await navigation
-    .filter({ visible: true })
-    .first()
-    .getByRole("link", { name: "Settings" })
-    .click();
+  if (isMobile) {
+    // Phones show the first screens in the bottom bar and every other one under "More".
+    await navigation
+      .filter({ visible: true })
+      .first()
+      .getByRole("button", { name: "More" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "All screens" })
+      .getByRole("link", { name: "Settings" })
+      .click();
+  } else {
+    await navigation
+      .filter({ visible: true })
+      .first()
+      .getByRole("link", { name: "Settings" })
+      .click();
+  }
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("link", { name: /Roles and permissions/ }).first()).toBeVisible();
 
