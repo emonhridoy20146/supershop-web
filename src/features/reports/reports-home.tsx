@@ -118,6 +118,27 @@ export const REPORT_AREAS: readonly {
         allOf: ["vat.view"],
       },
       {
+        href: "/vat/return",
+        title: "VAT return (Mushak 9.1)",
+        description: "The month's return with its adjustments, for eVAT (JSON) or Excel.",
+        icon: Calculator,
+        allOf: ["vat.view"],
+      },
+      {
+        href: "/vat/register-6-2-1",
+        title: "Purchase–sales register (6.2.1)",
+        description: "Each product's purchases and sales with party, VAT and stock balance.",
+        icon: Calculator,
+        allOf: ["vat.view"],
+      },
+      {
+        href: "/vat/mushak-6-10",
+        title: "Invoices above the limit (6.10)",
+        description: "The month's purchase and sales invoices above the statutory value.",
+        icon: Calculator,
+        allOf: ["vat.view"],
+      },
+      {
         href: "/vat/sales",
         title: "Sales register",
         description: "Every sale and return by VAT rate (Mushak 6.2 style), to Excel or CSV.",
