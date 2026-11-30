@@ -8,7 +8,7 @@ import {
   type SaleDto,
 } from "@supershop/shared";
 import { Banknote, CreditCard, Smartphone, Trash2, Wallet } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { methodOptions, quickCashAmounts } from "../payment-model";
 import { PosDataError } from "../data-source";
 import { errorText, type PosController } from "../use-pos";
@@ -38,11 +38,14 @@ function PaymentDialogBody({
   open,
   onOpenChange,
   onPaid,
+  onQuote,
 }: {
   pos: PosController;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPaid: (sale: SaleDto) => void;
+  /** Paid so far and change due, for the customer display (CFD-01). */
+  onQuote?: (paying: { paid: number; change: number }) => void;
 }) {
   const [payments, setPayments] = useState<CartPayment[]>([]);
   const [method, setMethod] = useState<PaymentMethod>("cash");
@@ -119,6 +122,11 @@ function PaymentDialogBody({
   };
 
   const paidEnough = Boolean(quote?.status.fullyPaid) && payments.length > 0;
+  const paidSoFar = totals?.paidPaisa ?? 0;
+  const changeDue = totals?.changePaisa ?? 0;
+  useEffect(() => {
+    onQuote?.({ paid: paidSoFar, change: changeDue });
+  }, [changeDue, onQuote, paidSoFar]);
 
   return (
     <>

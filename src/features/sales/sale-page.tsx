@@ -17,7 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Copy, Link2, Printer, ReceiptText, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DocumentPage } from "@/components/document-page";
 import { Field, FormError } from "@/components/form/field";
@@ -52,7 +52,7 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { saleKeys, useMoneyMutation, useSale } from "./api";
 import { ApprovalDialog } from "./approval";
-import { PrintReceipt, RECEIPT_WIDTHS, ReceiptPaper, type ReceiptWidth } from "./receipt";
+import { RECEIPT_WIDTHS, ReceiptPaper, usePrinter, type ReceiptWidth } from "./receipt";
 import { paidWith, SaleStatus } from "./sales-list";
 
 const PRICE_SOURCE_LABELS: Readonly<Record<SalePriceSource, string>> = {
@@ -317,25 +317,6 @@ function Totals({ sale }: { sale: SaleDto }) {
       </div>
     </div>
   );
-}
-
-/** Prints a receipt as soon as it is rendered, then forgets it. */
-function usePrinter() {
-  const [job, setJob] = useState<{ receipt: ReceiptDto; width: ReceiptWidth } | null>(null);
-  useEffect(() => {
-    if (!job) return;
-    const done = () => setJob(null);
-    window.addEventListener("afterprint", done, { once: true });
-    const frame = window.requestAnimationFrame(() => window.print());
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("afterprint", done);
-    };
-  }, [job]);
-  return {
-    print: (receipt: ReceiptDto, width: ReceiptWidth) => setJob({ receipt, width }),
-    node: job ? <PrintReceipt receipt={job.receipt} width={job.width} /> : null,
-  };
 }
 
 function ReceiptTab({

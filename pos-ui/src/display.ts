@@ -25,6 +25,9 @@ export type DisplayState =
       readonly savings: number;
       readonly customerName: string | null;
       readonly points: number | null;
+      /** While the cashier takes payment: paid so far and change due (CFD-01). */
+      readonly paid: number | null;
+      readonly change: number | null;
     }
   | {
       readonly phase: "paid";
@@ -35,6 +38,7 @@ export type DisplayState =
       readonly savings: number;
       readonly pointsEarned: number;
       readonly invoiceNo: string;
+      readonly customerName: string | null;
     };
 
 export function displayChannelName(branchId: string, terminal: string): string {

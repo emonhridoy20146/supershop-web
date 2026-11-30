@@ -8,7 +8,7 @@ import {
   paisa,
   type ReceiptDto,
 } from "@supershop/shared";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BarcodeSvg } from "@/components/barcode-svg";
 import { PrintRoot } from "@/components/print-root";
 import { cn } from "@/lib/cn";
@@ -187,7 +187,7 @@ export function ReceiptPaper({
       {receipt.payments.map((payment, index) => (
         <Line
           key={`${payment.method}-${index}`}
-          label={`${PAYMENT_METHOD_LABELS[payment.method]}${payment.reference ? ` ··${payment.reference}` : ""}`}
+          label={`${PAYMENT_METHOD_LABELS[payment.method]}${payment.reference ? ` ${payment.reference}` : ""}`}
           value={money(payment.amountPaisa)}
         />
       ))}
@@ -219,4 +219,27 @@ export function PrintReceipt({ receipt, width }: { receipt: ReceiptDto; width: R
       <ReceiptPaper receipt={receipt} width={width} />
     </PrintRoot>
   );
+}
+
+/** Prints a receipt as soon as it is rendered, then forgets it. */
+export function usePrinter() {
+  const [job, setJob] = useState<{ receipt: ReceiptDto; width: ReceiptWidth } | null>(null);
+  useEffect(() => {
+    if (!job) return;
+    const done = () => setJob(null);
+    window.addEventListener("afterprint", done, { once: true });
+    const frame = window.requestAnimationFrame(() => window.print());
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [job]);
+  const print = useCallback(
+    (receipt: ReceiptDto, width: ReceiptWidth) => setJob({ receipt, width }),
+    [],
+  );
+  return {
+    print,
+    node: job ? <PrintReceipt receipt={job.receipt} width={job.width} /> : null,
+  };
 }

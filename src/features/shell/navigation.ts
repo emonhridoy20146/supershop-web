@@ -15,6 +15,7 @@ import {
   TicketPercent,
   Timer,
   ShieldCheck,
+  ShoppingCart,
   Store,
   Truck,
   UserRound,
@@ -171,6 +172,14 @@ export const NAVIGATION: readonly NavSection[] = [
   {
     label: "Sales",
     items: [
+      {
+        href: "/pos",
+        label: "POS",
+        icon: ShoppingCart,
+        anyOf: ["pos.access"],
+        primary: true,
+        keywords: ["counter", "till", "sell", "checkout", "cashier", "register"],
+      },
       {
         href: "/sales",
         label: "Sales",

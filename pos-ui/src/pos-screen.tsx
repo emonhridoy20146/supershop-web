@@ -1,0 +1,1098 @@
+import {
+  addPaisa,
+  formatQty,
+  milliQty,
+  paisa,
+  type OverrideType,
+  type PosCatalogItemDto,
+  type PricedLine,
+  type SaleDto,
+} from "@supershop/shared";
+import {
+  Ban,
+  BadgePercent,
+  Calculator,
+  CircleDollarSign,
+  LogOut,
+  Monitor,
+  PauseCircle,
+  PlayCircle,
+  ReceiptText,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+  Tag,
+  Trash2,
+  UserRound,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { sellsInFractions, searchCatalog, type ScaleSetup } from "./cart/catalog";
+import type { PosDataSource } from "./data-source";
+import { beep, type PosDevices } from "./devices";
+import { displayChannelName, openDisplayChannel, type DisplayState } from "./display";
+import { ApprovalDialog } from "./dialogs/approval-dialog";
+import {
+  CouponDialog,
+  HoldDialog,
+  PriceCheckDialog,
+  RecallDialog,
+  VoidBillDialog,
+} from "./dialogs/bill-dialogs";
+import { CustomerDialog } from "./dialogs/customer-dialog";
+import { DiscountDialog, QtyDialog, RemoveLineDialog } from "./dialogs/line-dialogs";
+import { PaymentDialog } from "./dialogs/payment-dialog";
+import { ReturnDialog } from "./dialogs/return-dialog";
+import {
+  CashDialog,
+  CloseShiftDialog,
+  OpenShiftScreen,
+  XReportDialog,
+} from "./dialogs/shift-dialogs";
+import { errorText, usePos, type PendingApproval, type PosController } from "./use-pos";
+import { PosButton, Kbd } from "./ui/button";
+import { cn } from "./ui/cn";
+import { PosAlert } from "./ui/field";
+import { PosMoney } from "./ui/money";
+
+type DialogName =
+  | "pay"
+  | "qty"
+  | "discount"
+  | "remove"
+  | "customer"
+  | "hold"
+  | "recall"
+  | "coupon"
+  | "void"
+  | "price"
+  | "return"
+  | "cash"
+  | "x"
+  | "close";
+
+const MUTE_KEY = "supershop.pos.muted";
+
+function readMuted(): boolean {
+  try {
+    return window.localStorage.getItem(MUTE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** The lines the engine priced for one cart line (a free part may be split off). */
+function pricedOf(lines: readonly PricedLine[], lineId: string): PricedLine[] {
+  return lines.filter((line) => line.sourceLineId === lineId || line.lineId === lineId);
+}
+
+function Totals({ pos }: { pos: PosController }) {
+  const totals = pos.result?.totals;
+  if (!totals) return null;
+  const rows: [string, number, string?][] = [
+    ["Subtotal", totals.subtotalPaisa],
+    ...(totals.discountPaisa > 0
+      ? [["Discount", -totals.discountPaisa, "text-success-strong"] as [string, number, string]]
+      : []),
+    ...(totals.chargesPaisa > 0 ? [["Charges", totals.chargesPaisa] as [string, number]] : []),
+    ["VAT (included)", totals.vatPaisa],
+  ];
+  const rounding = totals.cashTotalPaisa !== totals.netPaisa;
+  return (
+    <div className="flex flex-col gap-1 border-b p-4">
+      {rows.map(([label, value, tone]) => (
+        <div key={label} className="flex justify-between text-sm">
+          <span className="text-muted-foreground">{label}</span>
+          <PosMoney value={value} className={tone} />
+        </div>
+      ))}
+      <div className="mt-2 flex items-end justify-between gap-2">
+        <span className="text-lg font-semibold">TOTAL</span>
+        <PosMoney value={totals.cashTotalPaisa} className="text-5xl font-bold" />
+      </div>
+      {rounding ? (
+        <p className="text-right text-xs text-muted-foreground">
+          Cash, rounded · by card or wallet <PosMoney value={totals.netPaisa} />
+        </p>
+      ) : null}
+      {pos.result && pos.result.savings.totalPaisa > 0 ? (
+        <p className="text-right text-sm font-medium text-success-strong">
+          Customer saves <PosMoney value={pos.result.savings.totalPaisa} />
+        </p>
+      ) : null}
+      {pos.result && pos.result.points.earned > 0 ? (
+        <p className="text-right text-sm text-muted-foreground">
+          Earns {pos.result.points.earned} points
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function CustomerPanel({ pos, onOpen }: { pos: PosController; onOpen: () => void }) {
+  const customer = pos.cart.customer;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-start justify-between gap-2 border-b p-4 text-left hover:bg-accent"
+    >
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+          <UserRound className="size-4" aria-hidden />
+          Customer <Kbd>F3</Kbd>
+        </span>
+        {customer ? (
+          <>
+            <span className="truncate text-base font-semibold">{customer.name}</span>
+            <span className="text-xs text-muted-foreground">
+              {[customer.code, customer.phone, customer.groupName].filter(Boolean).join(" · ")}
+            </span>
+          </>
+        ) : (
+          <span className="text-base">Walk-in · add by phone</span>
+        )}
+      </span>
+      {customer ? (
+        <span className="flex shrink-0 flex-col items-end text-xs">
+          <span>{customer.pricing.pointsBalance ?? 0} pts</span>
+          {customer.pricing.creditAvailablePaisa != null ? (
+            <span>
+              Credit <PosMoney value={customer.pricing.creditAvailablePaisa} />
+            </span>
+          ) : null}
+          {customer.storeCreditPaisa > 0 ? (
+            <span>
+              Store credit <PosMoney value={customer.storeCreditPaisa} />
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+function ScanBox({
+  pos,
+  inputRef,
+  muted,
+}: {
+  pos: PosController;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  muted: boolean;
+}) {
+  const [text, setText] = useState("");
+  const [results, setResults] = useState<PosCatalogItemDto[]>([]);
+  const [active, setActive] = useState(0);
+
+  const add = (item: PosCatalogItemDto, qty = 1000) => {
+    if (pos.addItem(item, qty)) beep("ok", muted);
+    else beep("error", muted);
+    setText("");
+    setResults([]);
+  };
+
+  const submit = () => {
+    const raw = text.trim();
+    if (raw === "") return;
+    if (results.length > 0 && results[active]) return add(results[active]);
+    // "3*code" sells three of the item scanned or typed.
+    const times = /^(\d{1,3})\*(.+)$/.exec(raw);
+    const code = times ? (times[2] ?? "") : raw;
+    const count = times ? Number(times[1]) : 1;
+    let added = false;
+    for (let index = 0; index < count && count <= 999; index += 1) added = pos.scan(code) || added;
+    if (added) {
+      beep("ok", muted);
+      setText("");
+      return;
+    }
+    const found = pos.catalog ? searchCatalog(pos.catalog, code, 12) : [];
+    if (found.length === 0) {
+      beep("error", muted);
+      pos.notify("destructive", `Nothing matches “${code}”`);
+      setText("");
+    } else if (found.length === 1 && found[0]) add(found[0]);
+    else {
+      setResults(found);
+      setActive(0);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+        className="flex items-center gap-2"
+      >
+        <label htmlFor="pos-scan" className="sr-only">
+          Scan or search
+        </label>
+        <div className="relative flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <input
+            id="pos-scan"
+            ref={inputRef}
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            value={text}
+            placeholder="Scan a barcode, or type a name or SKU  (F2)"
+            onChange={(event) => {
+              setText(event.target.value);
+              setResults([]);
+            }}
+            onKeyDown={(event) => {
+              if (results.length === 0) return;
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setActive((current) => Math.min(results.length - 1, current + 1));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setActive((current) => Math.max(0, current - 1));
+              } else if (event.key === "Escape") {
+                setResults([]);
+              }
+            }}
+            role="combobox"
+            aria-expanded={results.length > 0}
+            aria-controls="pos-scan-results"
+            aria-activedescendant={
+              results[active] ? `pos-result-${results[active].variantId}` : undefined
+            }
+            className="h-14 w-full rounded-md border border-input bg-background pr-3 pl-11 text-lg outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+          />
+        </div>
+      </form>
+      {results.length > 0 ? (
+        <ul
+          id="pos-scan-results"
+          role="listbox"
+          aria-label="Matching items"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-96 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-lg"
+        >
+          {results.map((item, index) => (
+            <li
+              key={item.variantId}
+              id={`pos-result-${item.variantId}`}
+              role="option"
+              aria-selected={index === active}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                add(item);
+              }}
+              className={cn(
+                "flex cursor-pointer items-center justify-between gap-3 px-3 py-2",
+                index === active ? "bg-accent" : "hover:bg-accent/60",
+              )}
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{item.name}</span>
+                <span className="font-mono text-xs text-muted-foreground">{item.sku}</span>
+              </span>
+              <PosMoney
+                value={item.branchPricePaisa ?? item.zonePricePaisa ?? item.basePricePaisa}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function CartLines({ pos, flashId }: { pos: PosController; flashId: string | null }) {
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const rewards = (pos.result?.lines ?? []).filter(
+    (line) => line.sourceLineId === null && line.isReward,
+  );
+  useEffect(() => {
+    const selected = listRef.current?.querySelector('[aria-selected="true"]');
+    if (selected instanceof HTMLElement) selected.scrollIntoView({ block: "nearest" });
+  }, [pos.cart.selectedLineId]);
+  if (pos.cart.lines.length === 0)
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
+        <ReceiptText className="size-10" aria-hidden />
+        <p className="text-lg">Scan the first item</p>
+        <p className="text-sm">Or press F5 to recall a held bill, F9 for a return.</p>
+      </div>
+    );
+  return (
+    <div
+      ref={listRef}
+      className="min-h-0 flex-1 overflow-y-auto"
+      role="listbox"
+      aria-label="Bill lines"
+    >
+      <div className="sticky top-0 z-10 grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] gap-2 border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
+        <span>#</span>
+        <span>Item</span>
+        <span className="text-right">Qty</span>
+        <span className="text-right">Price</span>
+        <span className="text-right">Total</span>
+      </div>
+      {pos.cart.lines.map((line, index) => {
+        const item = pos.catalog?.byVariant.get(line.variantId);
+        const priced = pricedOf(pos.result?.lines ?? [], line.id);
+        const first = priced[0];
+        const total = addPaisa(...priced.map((entry) => paisa(entry.lineTotalPaisa)));
+        const selected = pos.cart.selectedLineId === line.id;
+        const issues = (pos.result?.issues ?? []).filter(
+          (issue) => issue.lineId === line.id && issue.severity !== "warning",
+        );
+        return (
+          <div
+            key={line.id}
+            role="option"
+            aria-selected={selected}
+            onClick={() => pos.dispatch({ type: "select", lineId: line.id })}
+            className={cn(
+              "grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] items-center gap-2 border-b px-3 py-2",
+              selected ? "bg-primary/10" : "hover:bg-accent/50",
+              flashId === line.id && "animate-pulse",
+            )}
+          >
+            <span className="text-sm text-muted-foreground tabular-nums">{index + 1}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-medium">
+                {item?.name ?? first?.name ?? "Unknown item"}
+              </span>
+              <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                <span className="font-mono">{item?.sku ?? first?.sku}</span>
+                {first && first.lineDiscountPaisa > 0 ? (
+                  <span className="text-success-strong">
+                    −<PosMoney value={first.lineDiscountPaisa} />{" "}
+                    {first.lineDiscountKind === "manual" ? "discount" : "offer"}
+                  </span>
+                ) : null}
+                {line.priceOverride ? (
+                  <span className="text-warning-strong">price changed</span>
+                ) : null}
+                {line.labelPricePaisa != null ? <span>scale label</span> : null}
+                {priced.some((entry) => entry.isReward) ? (
+                  <span className="text-success-strong">part free</span>
+                ) : null}
+              </span>
+              {issues.map((issue) => (
+                <span
+                  key={issue.code}
+                  className={cn(
+                    "text-xs font-medium",
+                    issue.severity === "error" ? "text-destructive-strong" : "text-warning-strong",
+                  )}
+                >
+                  {issue.message}
+                </span>
+              ))}
+            </span>
+            <span className="text-right tabular-nums">
+              {formatQty(milliQty(line.qtyMilli))}
+              {item && sellsInFractions(item) ? (
+                <span className="text-xs text-muted-foreground"> {item.unitCode}</span>
+              ) : null}
+            </span>
+            <span className="text-right">
+              {first ? <PosMoney value={first.unitPricePaisa} /> : "—"}
+            </span>
+            <span className="text-right font-semibold">
+              {priced.length > 0 ? <PosMoney value={total} /> : "—"}
+            </span>
+          </div>
+        );
+      })}
+      {rewards.map((line) => (
+        <div
+          key={line.lineId}
+          className="grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_6.5rem_7rem] items-center gap-2 border-b bg-success-soft/40 px-3 py-2"
+        >
+          <span />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-medium">{line.name}</span>
+            <span className="text-xs text-success-strong">Free with the offer</span>
+          </span>
+          <span className="text-right tabular-nums">{formatQty(milliQty(line.qtyMilli))}</span>
+          <span className="text-right">
+            <PosMoney value={line.unitPricePaisa} />
+          </span>
+          <span className="text-right font-semibold">
+            <PosMoney value={line.lineTotalPaisa} />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function QuickPick({
+  pos,
+  onPick,
+}: {
+  pos: PosController;
+  onPick: (item: PosCatalogItemDto) => void;
+}) {
+  const items = useMemo(
+    () =>
+      (pos.catalog?.items ?? [])
+        .filter((item) => item.barcodes.length === 0 && item.status === "active")
+        .slice(0, 24),
+    [pos.catalog],
+  );
+  if (items.length === 0) return null;
+  return (
+    <section aria-label="Items without barcodes" className="border-t p-3">
+      <h2 className="mb-2 text-xs font-medium text-muted-foreground">No barcode — tap to add</h2>
+      <div className="grid grid-cols-3 gap-2 lg:grid-cols-6">
+        {items.map((item) => (
+          <button
+            key={item.variantId}
+            type="button"
+            onClick={() => onPick(item)}
+            className="flex h-16 flex-col items-start justify-center rounded-md border px-2 text-left text-sm hover:bg-accent"
+          >
+            <span className="line-clamp-1 font-medium">{item.name}</span>
+            <PosMoney
+              value={item.branchPricePaisa ?? item.zonePricePaisa ?? item.basePricePaisa}
+              className="text-xs text-muted-foreground"
+            />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Action({
+  label,
+  shortcut,
+  icon: Icon,
+  onClick,
+  disabled,
+  tone,
+}: {
+  label: string;
+  shortcut?: string;
+  icon: typeof Ban;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: "destructive";
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "flex h-14 flex-col items-center justify-center gap-0.5 rounded-md border text-xs font-medium disabled:opacity-40",
+        tone === "destructive"
+          ? "text-destructive-strong hover:bg-destructive-soft"
+          : "hover:bg-accent",
+      )}
+    >
+      <span className="flex items-center gap-1">
+        <Icon className="size-4" aria-hidden />
+        {label}
+      </span>
+      {shortcut ? <Kbd>{shortcut}</Kbd> : null}
+    </button>
+  );
+}
+
+/** Builds what the customer display shows from the counter's state (CFD-01…05). */
+function displayStateOf(
+  pos: PosController,
+  lastSale: SaleDto | null,
+  shopName: string,
+  paying: { paid: number; change: number } | null,
+): DisplayState {
+  if (lastSale && pos.cart.lines.length === 0) {
+    return {
+      phase: "paid",
+      shopName,
+      total: lastSale.totals.totalPaisa,
+      paid: lastSale.totals.paidPaisa,
+      change: lastSale.totals.changePaisa,
+      savings: 0,
+      pointsEarned: lastSale.points.earned,
+      invoiceNo: lastSale.invoiceNo,
+      customerName: lastSale.customer?.name ?? null,
+    };
+  }
+  if (pos.cart.lines.length === 0 || !pos.result) return { phase: "idle", shopName };
+  const lines = pos.result.lines.map((line) => ({
+    name: line.name,
+    qty: formatQty(milliQty(line.qtyMilli)),
+    unitPrice: line.unitPricePaisa,
+    amount: line.lineTotalPaisa,
+    discount: line.lineDiscountPaisa,
+    isReward: line.isReward,
+  }));
+  const newest = [...pos.cart.lines].sort((a, b) => b.touchedAt - a.touchedAt)[0];
+  const lastIndex = newest
+    ? pos.result.lines.findIndex(
+        (line) => line.sourceLineId === newest.id || line.lineId === newest.id,
+      )
+    : -1;
+  return {
+    phase: "cart",
+    shopName,
+    lines,
+    lastIndex,
+    subtotal: pos.result.totals.subtotalPaisa,
+    discount: pos.result.totals.discountPaisa,
+    total: pos.result.totals.cashTotalPaisa,
+    savings: pos.result.savings.totalPaisa,
+    customerName: pos.cart.customer?.name ?? null,
+    points: pos.cart.customer ? (pos.cart.customer.pricing.pointsBalance ?? 0) : null,
+    paid: paying?.paid ?? null,
+    change: paying?.change ?? null,
+  };
+}
+
+function Counter({
+  pos,
+  devices,
+  onExit,
+  onOpenDisplay,
+}: {
+  pos: PosController;
+  devices: PosDevices;
+  onExit?: () => void;
+  onOpenDisplay?: (channel: string) => void;
+}) {
+  const shift = pos.shift;
+  const [dialog, setDialog] = useState<DialogName | null>(null);
+  const [approval, setApproval] = useState<PendingApproval | null>(null);
+  const [muted, setMuted] = useState(readMuted);
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const [lastPaid, setLastPaid] = useState<SaleDto | null>(null);
+  const [paying, setPaying] = useState<{ paid: number; change: number } | null>(null);
+  const scanRef = useRef<HTMLInputElement | null>(null);
+  const session = pos.source.session;
+  const selected = pos.cart.lines.find((line) => line.id === pos.cart.selectedLineId) ?? null;
+  const selectedItem = selected ? (pos.catalog?.byVariant.get(selected.variantId) ?? null) : null;
+  const channelName = shift ? displayChannelName(session.branch.id, shift.terminal.code) : null;
+  const channelRef = useRef<ReturnType<typeof openDisplayChannel> | null>(null);
+  const displayState = displayStateOf(
+    pos,
+    lastPaid,
+    session.branch.name,
+    dialog === "pay" ? paying : null,
+  );
+  const displayJson = JSON.stringify(displayState);
+
+  useEffect(() => {
+    if (!channelName) return;
+    const channel = openDisplayChannel(channelName);
+    channelRef.current = channel;
+    return () => {
+      channelRef.current = null;
+      channel.close();
+    };
+  }, [channelName]);
+  useEffect(() => {
+    channelRef.current?.publish(JSON.parse(displayJson) as DisplayState);
+  }, [channelName, displayJson]);
+
+  // The newest line flashes once (05 §9).
+  const newestId = useMemo(
+    () => [...pos.cart.lines].sort((a, b) => b.touchedAt - a.touchedAt)[0]?.id ?? null,
+    [pos.cart.lines],
+  );
+  const newestAt = useMemo(
+    () => [...pos.cart.lines].sort((a, b) => b.touchedAt - a.touchedAt)[0]?.touchedAt ?? 0,
+    [pos.cart.lines],
+  );
+  useEffect(() => {
+    if (!newestId) return;
+    const start = window.setTimeout(() => setFlashId(newestId), 0);
+    const stop = window.setTimeout(() => setFlashId(null), 700);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(stop);
+    };
+  }, [newestId, newestAt]);
+
+  const focusScan = useCallback(() => window.setTimeout(() => scanRef.current?.focus(), 0), []);
+  const open = useCallback((name: DialogName) => {
+    setDialog(name);
+  }, []);
+  const closeDialog = useCallback(
+    (next: boolean) => {
+      if (!next) {
+        setDialog(null);
+        focusScan();
+      }
+    },
+    [focusScan],
+  );
+
+  const hasLines = pos.cart.lines.length > 0;
+  const blocked = pos.errors.length > 0 || pos.approvals.length > 0;
+
+  const pickQuick = (item: PosCatalogItemDto) => {
+    if (pos.addItem(item, 1000)) {
+      beep("ok", muted);
+      if (sellsInFractions(item)) window.setTimeout(() => setDialog("qty"), 0);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (dialog !== null || approval !== null) return;
+      const target = event.target as HTMLElement | null;
+      const typing = target?.tagName === "INPUT" && target.id !== "pos-scan";
+      const keys: Record<string, () => void> = {
+        F2: () => scanRef.current?.focus(),
+        F3: () => open("customer"),
+        F4: () => hasLines && open("hold"),
+        F5: () => open("recall"),
+        F6: () => hasLines && open("discount"),
+        F7: () => selected && open("qty"),
+        F8: () => open("price"),
+        F9: () => session.can("sale.return") && open("return"),
+        F10: () => open("cash"),
+        F12: () => hasLines && !blocked && open("pay"),
+      };
+      const action = keys[event.key];
+      if (action) {
+        event.preventDefault();
+        action();
+        return;
+      }
+      if (typing) return;
+      const scanEmpty = (scanRef.current?.value ?? "") === "";
+      if (event.key === "Delete" && selected && scanEmpty) {
+        event.preventDefault();
+        open("remove");
+      } else if (event.key === "ArrowUp" && scanEmpty) {
+        event.preventDefault();
+        pos.dispatch({ type: "moveSelection", delta: -1 });
+      } else if (event.key === "ArrowDown" && scanEmpty) {
+        event.preventDefault();
+        pos.dispatch({ type: "moveSelection", delta: 1 });
+      } else if (
+        (event.key === "+" || event.key === "-") &&
+        selected &&
+        scanEmpty &&
+        selectedItem
+      ) {
+        event.preventDefault();
+        const step = 1000;
+        const next = event.key === "+" ? selected.qtyMilli + step : selected.qtyMilli - step;
+        pos.dispatch({ type: "setQty", lineId: selected.id, qtyMilli: Math.max(0, next) });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [approval, blocked, dialog, hasLines, open, pos, selected, selectedItem, session]);
+
+  if (!shift) return null;
+
+  const reprint = async () => {
+    if (!lastPaid) return;
+    try {
+      await devices.printReceipt(await pos.source.reprint(lastPaid.id));
+    } catch (failure) {
+      pos.notify("destructive", errorText(failure));
+    }
+  };
+
+  return (
+    <div className="flex h-dvh flex-col bg-background text-foreground">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+        <div className="flex min-w-0 items-center gap-3 text-sm">
+          <span className="font-semibold">{session.branch.code}</span>
+          <span className="truncate text-muted-foreground">{session.branch.name}</span>
+          <span>Counter {shift.terminal.code}</span>
+          <span className="text-muted-foreground">{session.user.name}</span>
+          <span className="font-mono text-xs text-muted-foreground">{shift.number}</span>
+          <span
+            className={cn(
+              "flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+              pos.catalogError
+                ? "bg-destructive-soft text-destructive-strong"
+                : "bg-success-soft text-success-strong",
+            )}
+          >
+            {pos.catalogError ? (
+              <WifiOff className="size-3.5" aria-hidden />
+            ) : (
+              <Wifi className="size-3.5" aria-hidden />
+            )}
+            {pos.catalogError
+              ? "Price list not updated"
+              : pos.source.mode === "online"
+                ? "Online"
+                : "Offline"}
+          </span>
+        </div>
+        <div className="flex items-center gap-1">
+          <PosButton
+            variant="ghost"
+            size="icon"
+            aria-label={muted ? "Turn scan sounds on" : "Mute scan sounds"}
+            onClick={() => {
+              const next = !muted;
+              setMuted(next);
+              try {
+                window.localStorage.setItem(MUTE_KEY, next ? "1" : "0");
+              } catch {
+                // A preference only.
+              }
+            }}
+          >
+            {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+          </PosButton>
+          {onOpenDisplay && channelName ? (
+            <PosButton variant="ghost" size="sm" onClick={() => onOpenDisplay(channelName)}>
+              <Monitor aria-hidden />
+              Customer display
+            </PosButton>
+          ) : null}
+          <PosButton variant="ghost" size="sm" onClick={() => open("x")}>
+            X report
+          </PosButton>
+          <PosButton variant="ghost" size="sm" onClick={() => open("close")}>
+            Close shift
+          </PosButton>
+          {onExit ? (
+            <PosButton variant="ghost" size="sm" onClick={onExit}>
+              <LogOut aria-hidden />
+              Back office
+            </PosButton>
+          ) : null}
+        </div>
+      </header>
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <main className="flex min-h-0 flex-col">
+          <div className="flex flex-col gap-2 border-b p-3">
+            <ScanBox pos={pos} inputRef={scanRef} muted={muted} />
+            <div aria-live="polite" className="min-h-6">
+              {pos.notice ? (
+                <p
+                  key={pos.notice.at}
+                  className={cn(
+                    "text-sm font-medium",
+                    pos.notice.tone === "destructive" && "text-destructive-strong",
+                    pos.notice.tone === "warning" && "text-warning-strong",
+                    pos.notice.tone === "success" && "text-success-strong",
+                  )}
+                >
+                  {pos.notice.text}
+                </p>
+              ) : null}
+            </div>
+            {lastPaid && !hasLines ? (
+              <PosAlert
+                tone="success"
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>
+                  Sale <span className="font-mono">{lastPaid.invoiceNo}</span> complete
+                  {lastPaid.totals.changePaisa > 0 ? (
+                    <>
+                      {" "}
+                      · change{" "}
+                      <PosMoney value={lastPaid.totals.changePaisa} className="text-lg font-bold" />
+                    </>
+                  ) : null}
+                </span>
+                <PosButton size="sm" onClick={() => void reprint()}>
+                  Print a copy
+                </PosButton>
+              </PosAlert>
+            ) : null}
+            {pos.catalogError && !pos.catalog ? (
+              <PosAlert tone="destructive">
+                The price list could not be loaded: {pos.catalogError}{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => void pos.refreshCatalog()}
+                >
+                  Try again
+                </button>
+              </PosAlert>
+            ) : null}
+          </div>
+          <CartLines pos={pos} flashId={flashId} />
+          <QuickPick pos={pos} onPick={pickQuick} />
+        </main>
+        <aside className="flex min-h-0 flex-col border-t lg:border-t-0 lg:border-l">
+          <CustomerPanel pos={pos} onOpen={() => open("customer")} />
+          <Totals pos={pos} />
+          {pos.cart.couponCodes.length > 0 || pos.result?.promotions.length ? (
+            <div className="flex flex-col gap-1 border-b px-4 py-2 text-sm">
+              {(pos.result?.promotions ?? []).map((promotion) => (
+                <div key={promotion.promotionId} className="flex justify-between gap-2">
+                  <span className="truncate text-success-strong">{promotion.name}</span>
+                  <PosMoney value={-promotion.discountPaisa} />
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {pos.approvals.length > 0 || pos.errors.some((issue) => !issue.lineId) ? (
+            <div className="flex flex-col gap-2 border-b p-3">
+              {pos.errors
+                .filter((issue) => !issue.lineId)
+                .map((issue) => (
+                  <PosAlert key={`${issue.code}-${issue.couponCode ?? ""}`} tone="destructive">
+                    {issue.message}
+                    {issue.couponCode ? (
+                      <button
+                        type="button"
+                        className="ml-2 underline"
+                        onClick={() =>
+                          pos.dispatch({ type: "removeCoupon", code: issue.couponCode ?? "" })
+                        }
+                      >
+                        Remove coupon
+                      </button>
+                    ) : null}
+                  </PosAlert>
+                ))}
+              {pos.approvals.map((pending) => (
+                <PosAlert
+                  key={`${pending.issue.code}-${pending.issue.lineId ?? "bill"}`}
+                  tone="warning"
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span>{pending.issue.message}</span>
+                  <PosButton size="sm" onClick={() => setApproval(pending)}>
+                    <ShieldAlert aria-hidden />
+                    Manager
+                  </PosButton>
+                </PosAlert>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-auto flex flex-col gap-2 p-3">
+            <PosButton
+              variant="primary"
+              size="xl"
+              shortcut="F12"
+              disabled={!hasLines || blocked || !pos.result}
+              onClick={() => open("pay")}
+            >
+              <CircleDollarSign className="size-6" aria-hidden />
+              Pay
+            </PosButton>
+            <div className="grid grid-cols-4 gap-2">
+              <Action
+                label="Hold"
+                shortcut="F4"
+                icon={PauseCircle}
+                onClick={() => open("hold")}
+                disabled={!hasLines}
+              />
+              <Action
+                label="Recall"
+                shortcut="F5"
+                icon={PlayCircle}
+                onClick={() => open("recall")}
+              />
+              <Action
+                label="Discount"
+                shortcut="F6"
+                icon={BadgePercent}
+                onClick={() => open("discount")}
+                disabled={!hasLines}
+              />
+              <Action
+                label="Qty"
+                shortcut="F7"
+                icon={Calculator}
+                onClick={() => open("qty")}
+                disabled={!selected}
+              />
+              <Action label="Price" shortcut="F8" icon={Search} onClick={() => open("price")} />
+              <Action
+                label="Return"
+                shortcut="F9"
+                icon={RotateCcw}
+                onClick={() => open("return")}
+                disabled={!session.can("sale.return")}
+              />
+              <Action
+                label="Cash"
+                shortcut="F10"
+                icon={CircleDollarSign}
+                onClick={() => open("cash")}
+              />
+              <Action
+                label="Coupon"
+                icon={Tag}
+                onClick={() => open("coupon")}
+                disabled={!hasLines}
+              />
+              <Action
+                label="Remove"
+                shortcut="Del"
+                icon={Trash2}
+                onClick={() => open("remove")}
+                disabled={!selected}
+                tone="destructive"
+              />
+              <Action
+                label="Void bill"
+                icon={Ban}
+                onClick={() => open("void")}
+                disabled={!hasLines}
+                tone="destructive"
+              />
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <PaymentDialog
+        pos={pos}
+        open={dialog === "pay"}
+        onOpenChange={closeDialog}
+        onQuote={setPaying}
+        onPaid={(sale) => {
+          setLastPaid(sale);
+          closeDialog(false);
+          void (async () => {
+            try {
+              if (sale.payments.some((payment) => payment.method === "cash"))
+                await devices.openDrawer();
+              await devices.printReceipt(await pos.source.receipt(sale.id));
+            } catch (failure) {
+              pos.notify("warning", `Sale saved; the receipt did not print: ${errorText(failure)}`);
+            }
+          })();
+        }}
+      />
+      <QtyDialog
+        pos={pos}
+        line={selected}
+        item={selectedItem}
+        open={dialog === "qty"}
+        onOpenChange={closeDialog}
+      />
+      <DiscountDialog
+        pos={pos}
+        line={selected}
+        item={selectedItem}
+        open={dialog === "discount"}
+        onOpenChange={closeDialog}
+      />
+      <RemoveLineDialog
+        pos={pos}
+        line={selected}
+        item={selectedItem}
+        open={dialog === "remove"}
+        onOpenChange={closeDialog}
+      />
+      <CustomerDialog pos={pos} open={dialog === "customer"} onOpenChange={closeDialog} />
+      <HoldDialog pos={pos} open={dialog === "hold"} onOpenChange={closeDialog} />
+      <RecallDialog pos={pos} open={dialog === "recall"} onOpenChange={closeDialog} />
+      <CouponDialog pos={pos} open={dialog === "coupon"} onOpenChange={closeDialog} />
+      <VoidBillDialog pos={pos} open={dialog === "void"} onOpenChange={closeDialog} />
+      <PriceCheckDialog pos={pos} open={dialog === "price"} onOpenChange={closeDialog} />
+      <ReturnDialog
+        pos={pos}
+        devices={devices}
+        open={dialog === "return"}
+        onOpenChange={closeDialog}
+      />
+      <CashDialog
+        pos={pos}
+        shift={shift}
+        devices={devices}
+        open={dialog === "cash"}
+        onOpenChange={closeDialog}
+      />
+      <XReportDialog pos={pos} shift={shift} open={dialog === "x"} onOpenChange={closeDialog} />
+      <CloseShiftDialog
+        pos={pos}
+        shift={shift}
+        open={dialog === "close"}
+        onOpenChange={closeDialog}
+        onClosed={() => void pos.refreshShift()}
+      />
+      {approval ? (
+        <ApprovalDialog
+          source={pos.source}
+          open
+          onOpenChange={(next) => {
+            if (!next) {
+              setApproval(null);
+              focusScan();
+            }
+          }}
+          type={approval.type as OverrideType}
+          title="Manager approval"
+          description={approval.issue.message}
+          details={{ code: approval.issue.code, lineId: approval.issue.lineId ?? null }}
+          onApproved={(granted) => {
+            pos.applyApproval(approval, granted);
+            pos.notify("success", `Approved by ${granted.approvedBy.name}`);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The POS (05 §9): opens the cashier's shift if none is open, then the counter. The host gives
+ * the data source and the devices; nothing here knows whether it runs in a browser or Electron.
+ */
+export function PosScreen({
+  source,
+  devices,
+  scale,
+  onExit,
+  onOpenDisplay,
+}: {
+  source: PosDataSource;
+  devices: PosDevices;
+  scale?: ScaleSetup;
+  onExit?: () => void;
+  onOpenDisplay?: (channel: string) => void;
+}): ReactNode {
+  const pos = usePos(source, scale ? { scale } : {});
+  if (pos.shift === undefined) {
+    return (
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+        {pos.shiftError ? (
+          <>
+            <PosAlert tone="destructive">{pos.shiftError}</PosAlert>
+            <PosButton onClick={() => void pos.refreshShift()}>Try again</PosButton>
+          </>
+        ) : (
+          <p className="text-muted-foreground">Opening the counter…</p>
+        )}
+      </div>
+    );
+  }
+  if (pos.shift === null) {
+    return (
+      <div className="h-dvh overflow-y-auto">
+        <OpenShiftScreen pos={pos} onOpened={(shift) => pos.setShift(shift)} />
+        {onExit ? (
+          <div className="mx-auto max-w-2xl px-6 pb-6">
+            <PosButton variant="ghost" onClick={onExit}>
+              <LogOut aria-hidden />
+              Back office
+            </PosButton>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  return <Counter pos={pos} devices={devices} onExit={onExit} onOpenDisplay={onOpenDisplay} />;
+}
