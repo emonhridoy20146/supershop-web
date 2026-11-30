@@ -3,7 +3,10 @@
 @AGENTS.md
 
 Independent project. Next.js 16 (App Router) + React 19 + Tailwind 4, TypeScript.
-Back office, web POS + customer display, storefront, supplier portal. UI only: no database
+Back office, web POS + customer display, storefront, supplier portal. The POS screens live in
+`pos-ui/` (`@supershop/pos-ui`, D-077): a self-contained package with no Next.js imports and
+nothing from `src/`, consumed as `file:./pos-ui` (run `pnpm sync:shared` after changing it);
+its tests and lint run with this project's `pnpm check`. UI only: no database
 access and no business rules — everything comes from the API through `/api/*`.
 
 **Read first:** `../CLAUDE.md` (all hard rules) and `../docs/PROGRESS.md`.

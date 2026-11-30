@@ -1,0 +1,23 @@
+{
+  "name": "@supershop/pos-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "POS screens shared by the web POS and the desktop POS (D-019, D-077). No Next.js imports.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "peerDependencies": {
+    "@supershop/shared": "*",
+    "clsx": "^2",
+    "lucide-react": "*",
+    "radix-ui": "^1",
+    "react": "^19",
+    "react-dom": "^19",
+    "tailwind-merge": "^3",
+    "zod": "^4"
+  }
+}
