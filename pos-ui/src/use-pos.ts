@@ -253,6 +253,27 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     [cart.id, cart.lines, notify, result, source],
   );
 
+  /** RPT-06: a drawer opened without a sale is recorded with its approved reason. */
+  const recordNoSale = useCallback(
+    (reason: string) => {
+      void source
+        .recordEvents({
+          events: [
+            {
+              id: uuidv7(),
+              type: "drawer_opened",
+              occurredAt: new Date().toISOString(),
+              cartId: cart.id,
+              lines: [],
+              reason,
+            },
+          ],
+        })
+        .catch((error: unknown) => notify("warning", `Not recorded: ${errorText(error)}`));
+    },
+    [cart.id, notify, source],
+  );
+
   const removeLine = useCallback(
     (lineId: string, reason: string) => {
       if (!cart.lines.some((entry) => entry.id === lineId)) return;
@@ -512,6 +533,7 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     scan,
     addItem,
     removeLine,
+    recordNoSale,
     addCoupon,
     setCustomer,
     applyApproval,

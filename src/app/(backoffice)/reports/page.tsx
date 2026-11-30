@@ -14,7 +14,6 @@ export default function Page() {
         "report.cashier",
         "report.accounting",
         "report.profit",
-        "account.view",
         "credit.view",
         "vat.view",
       ]}

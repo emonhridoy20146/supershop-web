@@ -248,7 +248,6 @@ export const NAVIGATION: readonly NavSection[] = [
           "report.cashier",
           "report.accounting",
           "report.profit",
-          "account.view",
           "credit.view",
           "vat.view",
         ],

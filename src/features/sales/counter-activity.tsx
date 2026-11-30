@@ -1,6 +1,6 @@
 "use client";
 
-import { formatQty, milliQty, paisa, type PosEventDto } from "@supershop/shared";
+import { formatQty, milliQty, paisa, type PosEventDto, type PosEventType } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Activity } from "lucide-react";
 import Link from "next/link";
@@ -15,7 +15,11 @@ import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDateTime } from "@/lib/format";
 
-const TYPE_LABELS = { line_removed: "Line removed", bill_cancelled: "Bill cancelled" } as const;
+const TYPE_LABELS: Readonly<Record<PosEventType, string>> = {
+  line_removed: "Line removed",
+  bill_cancelled: "Bill cancelled",
+  drawer_opened: "Drawer opened, no sale",
+};
 
 function linesText(event: PosEventDto): string {
   return event.lines
@@ -36,7 +40,7 @@ const columns: ColumnDef<PosEventDto>[] = [
     id: "type",
     header: "What",
     cell: ({ row }) => (
-      <Badge tone={row.original.type === "bill_cancelled" ? "warning" : "neutral"}>
+      <Badge tone={row.original.type === "line_removed" ? "neutral" : "warning"}>
         {TYPE_LABELS[row.original.type]}
       </Badge>
     ),
@@ -134,9 +138,10 @@ export function CounterActivity() {
                 label: "What",
                 value: state.filters.type || "any",
                 options: [
-                  { value: "any", label: "Removed lines and cancelled bills" },
+                  { value: "any", label: "Every kind" },
                   { value: "line_removed", label: "Lines removed" },
                   { value: "bill_cancelled", label: "Bills cancelled" },
+                  { value: "drawer_opened", label: "Drawer opened, no sale" },
                 ],
                 onChange: (value) => update({ type: value === "any" ? "" : value }),
               },
@@ -149,7 +154,7 @@ export function CounterActivity() {
         renderCard={(event) => (
           <div className="flex flex-col gap-1">
             <div className="flex items-start justify-between gap-2">
-              <Badge tone={event.type === "bill_cancelled" ? "warning" : "neutral"}>
+              <Badge tone={event.type === "line_removed" ? "neutral" : "warning"}>
                 {TYPE_LABELS[event.type]}
               </Badge>
               <Money value={paisa(event.amountPaisa)} className="font-medium" />

@@ -1,21 +1,36 @@
 "use client";
 
-import type { Permission } from "@supershop/shared";
+import {
+  REPORT_GROUP_LABELS,
+  REPORT_GROUP_PERMISSIONS,
+  REPORT_GROUPS,
+  REPORTS,
+  type Permission,
+  type ReportGroup,
+} from "@supershop/shared";
 import {
   AlarmClock,
+  BarChart3,
+  Boxes,
   Calculator,
   ChartNoAxesColumn,
   ChevronRight,
-  Scale,
-  Wallet,
+  Landmark,
+  Search,
+  ShoppingCart,
+  Timer,
+  TrendingUp,
+  Truck,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states";
+import { Input } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session";
 
-interface ReportLink {
+export interface ReportLink {
   readonly href: string;
   readonly title: string;
   readonly description: string;
@@ -23,20 +38,30 @@ interface ReportLink {
   readonly allOf: readonly Permission[];
 }
 
-/** The reports this build has, by area (RPT-02…07). More join each area as they are built. */
-const AREAS: readonly { readonly title: string; readonly reports: readonly ReportLink[] }[] = [
-  {
-    title: "Accounts",
-    reports: [
-      {
-        href: "/reports/trial-balance",
-        title: "Trial balance",
-        description: "Debits, credits and balance of every account for a period and branch.",
-        icon: Scale,
-        allOf: ["account.view"],
-      },
-    ],
-  },
+const GROUP_ICONS: Readonly<Record<ReportGroup, LucideIcon>> = {
+  sales: ShoppingCart,
+  profit: TrendingUp,
+  stock: Boxes,
+  purchase: Truck,
+  cashier: Timer,
+  accounting: Landmark,
+};
+
+/** The report centre's areas: the server-run reports by group, then credit and VAT. */
+export const REPORT_AREAS: readonly {
+  readonly title: string;
+  readonly reports: readonly ReportLink[];
+}[] = [
+  ...REPORT_GROUPS.map((group) => ({
+    title: REPORT_GROUP_LABELS[group],
+    reports: REPORTS.filter((report) => report.group === group).map((report) => ({
+      href: `/reports/${report.key}`,
+      title: report.title,
+      description: report.description,
+      icon: GROUP_ICONS[group],
+      allOf: [REPORT_GROUP_PERMISSIONS[group]],
+    })),
+  })),
   {
     title: "Customer credit",
     reports: [
@@ -82,67 +107,103 @@ const AREAS: readonly { readonly title: string; readonly reports: readonly Repor
       },
     ],
   },
-  {
-    title: "Cashiers and shifts",
-    reports: [
-      {
-        href: "/reports/cash-variance",
-        title: "Cash over and short",
-        description: "Expected and counted cash of every closed shift, by counter and cashier.",
-        icon: Wallet,
-        allOf: ["report.cashier", "shift.view"],
-      },
-    ],
-  },
 ];
+
+/** The areas and reports a user may open whose title or description has the search words. */
+export function visibleAreas(
+  areas: typeof REPORT_AREAS,
+  can: (permission: Permission) => boolean,
+  search: string,
+) {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return areas
+    .map((area) => ({
+      ...area,
+      reports: area.reports.filter(
+        (report) =>
+          report.allOf.every((permission) => can(permission)) &&
+          words.every((word) =>
+            `${area.title} ${report.title} ${report.description}`.toLowerCase().includes(word),
+          ),
+      ),
+    }))
+    .filter((area) => area.reports.length > 0);
+}
 
 /** The report centre (4.13): every report the user may open, grouped by area. */
 export function ReportsHome() {
   const { can } = useSession();
-  const areas = AREAS.map((area) => ({
-    ...area,
-    reports: area.reports.filter((report) => report.allOf.every((permission) => can(permission))),
-  })).filter((area) => area.reports.length > 0);
+  const [search, setSearch] = useState("");
+  const allowed = visibleAreas(REPORT_AREAS, can, "");
+  const areas = visibleAreas(REPORT_AREAS, can, search);
   return (
     <>
       <PageHeader
         title="Reports"
-        description="Figures for a period and branch, to read on screen, print or export."
+        description="Figures for a period and branch, to read on screen, print, or download as Excel or PDF."
       />
-      {areas.length === 0 ? (
+      {allowed.length === 0 ? (
         <EmptyState
+          icon={BarChart3}
           title="No reports for you yet"
           description="Your role does not include any report. Ask the owner for the report permissions you need."
         />
       ) : (
         <div className="flex flex-col gap-6">
-          {areas.map((area) => (
-            <section key={area.title} aria-labelledby={`area-${area.title}`}>
-              <h2
-                id={`area-${area.title}`}
-                className="mb-2 text-sm font-medium text-muted-foreground"
-              >
-                {area.title}
-              </h2>
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {area.reports.map((report) => (
-                  <li key={report.href}>
-                    <Link
-                      href={report.href}
-                      className="flex h-full items-start gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <report.icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="font-medium">{report.title}</span>
-                        <span className="text-sm text-muted-foreground">{report.description}</span>
-                      </span>
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          <div className="relative w-full sm:w-96">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              aria-label="Find a report"
+              placeholder="Find a report"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="pl-9"
+            />
+          </div>
+          {areas.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title="No report matches"
+              description="Try other words, such as sales, stock or profit."
+            />
+          ) : (
+            areas.map((area) => (
+              <section key={area.title} aria-labelledby={`area-${area.title}`}>
+                <h2
+                  id={`area-${area.title}`}
+                  className="mb-2 text-sm font-medium text-muted-foreground"
+                >
+                  {area.title}
+                </h2>
+                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {area.reports.map((report) => (
+                    <li key={report.href}>
+                      <Link
+                        href={report.href}
+                        className="flex h-full items-start gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <report.icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="font-medium">{report.title}</span>
+                          <span className="text-sm text-muted-foreground">
+                            {report.description}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
         </div>
       )}
     </>

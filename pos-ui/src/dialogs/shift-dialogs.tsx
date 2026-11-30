@@ -314,8 +314,9 @@ function CashDialogBody({
         type="no_sale"
         title="Open the drawer without a sale"
         description="Recorded with who approved it and why."
-        onApproved={async () => {
+        onApproved={async (_approval, reason) => {
           await devices.openDrawer();
+          pos.recordNoSale(reason);
           pos.notify("info", "Drawer opened (no sale)");
           onOpenChange(false);
         }}

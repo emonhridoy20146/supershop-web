@@ -469,12 +469,14 @@ export function ChartOfAccounts() {
                   · financial year from 1 {MONTHS[business.data.fiscalYearStartMonth - 1] ?? "July"}
                 </span>
               </span>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/reports/trial-balance">
-                  <Landmark aria-hidden />
-                  Trial balance
-                </Link>
-              </Button>
+              {can("report.accounting") ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/reports/trial_balance">
+                    <Landmark aria-hidden />
+                    Trial balance
+                  </Link>
+                </Button>
+              ) : null}
             </CardContent>
           </Card>
         ) : null}

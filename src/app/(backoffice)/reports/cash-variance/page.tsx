@@ -1,13 +1,6 @@
-import type { Metadata } from "next";
-import { RequirePermission } from "@/features/auth/require-permission";
-import { CashVarianceReport } from "@/features/reports/cash-variance";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Cash over and short" };
-
+/** Kept for old links and bookmarks: the report now runs on the server (4.8, D-105). */
 export default function Page() {
-  return (
-    <RequirePermission anyOf={["report.cashier"]}>
-      <CashVarianceReport />
-    </RequirePermission>
-  );
+  redirect("/reports/shift_summary");
 }

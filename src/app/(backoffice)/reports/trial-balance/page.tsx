@@ -1,13 +1,6 @@
-import type { Metadata } from "next";
-import { RequirePermission } from "@/features/auth/require-permission";
-import { TrialBalanceReport } from "@/features/reports/trial-balance";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Trial balance" };
-
+/** Kept for old links and bookmarks: the report now runs on the server (4.8, D-105). */
 export default function Page() {
-  return (
-    <RequirePermission anyOf={["account.view"]}>
-      <TrialBalanceReport />
-    </RequirePermission>
-  );
+  redirect("/reports/trial_balance");
 }
