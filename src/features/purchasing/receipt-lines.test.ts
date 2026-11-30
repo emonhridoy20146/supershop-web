@@ -1,6 +1,7 @@
 import { milliQty, paisa, type PurchaseOrderDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
+  lineFromScan,
   receiptLineBody,
   receiptLineErrors,
   receiptLinesFromOrder,
@@ -118,5 +119,61 @@ describe("receipt lines (PUR-05)", () => {
       cost: 30_000,
       trackExpiry: true,
     });
+  });
+});
+
+describe("lineFromScan", () => {
+  const pick = {
+    variantId: "v1",
+    productId: "p1",
+    sku: "P000001",
+    name: "Rice",
+    variantName: "Rice",
+    unitCode: "pc",
+    packQtyMilli: 12_000,
+  } as unknown as Parameters<typeof lineFromScan>[0];
+
+  it("takes the batch, the dates and the count from a GS1 code", () => {
+    expect(
+      lineFromScan({
+        ...pick,
+        gs1: {
+          gtin: "08901234567893",
+          batch: "B42",
+          expiryDate: "2027-06-30",
+          bestBeforeDate: null,
+          productionDate: "2026-11-01",
+          serial: null,
+          netWeightMilli: null,
+          pricePaisa: null,
+          count: 24,
+        },
+      }),
+    ).toEqual({
+      batchNo: "B42",
+      expiryDate: "2027-06-30",
+      manufactureDate: "2026-11-01",
+      qty: 24_000,
+    });
+  });
+
+  it("uses the best-before date and one pack when the code has no expiry or count", () => {
+    expect(
+      lineFromScan({
+        ...pick,
+        gs1: {
+          gtin: null,
+          batch: null,
+          expiryDate: null,
+          bestBeforeDate: "2027-01-31",
+          productionDate: null,
+          serial: null,
+          netWeightMilli: null,
+          pricePaisa: null,
+          count: null,
+        },
+      }),
+    ).toEqual({ batchNo: "", expiryDate: "2027-01-31", manufactureDate: "", qty: 12_000 });
+    expect(lineFromScan(pick).qty).toBe(12_000);
   });
 });

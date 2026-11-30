@@ -2,6 +2,7 @@
 
 import {
   addPaisa,
+  formatQty,
   lineAmount,
   milliQty,
   paisa,
@@ -12,6 +13,7 @@ import {
   type MilliQty,
   type Paisa,
   type PurchaseOrderDto,
+  type ResolvedScanDto,
 } from "@supershop/shared";
 import { CopyPlus, Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
@@ -26,7 +28,7 @@ import { itemRefOf, searchResultName, type ItemRef } from "@/features/inventory/
 import { itemName } from "@/features/inventory/stock-list";
 import { SelectControl } from "@/features/settings/form-controls";
 import { searchCatalog } from "@/features/suppliers/api";
-import { ApiError } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { CostMode } from "./order-lines";
 
 export interface ReceiptLine {
@@ -419,6 +421,37 @@ function LineCard({
  * adds what the barcode holds (one piece, or a whole pack) to its last line; a new item gets a
  * line. "Another batch" splits a delivery of one product into batches with their own expiry.
  */
+/** A scan or a pick, with what a GS1 code carried (batch, dates, count). */
+type ReceivePick = CatalogSearchResultDto & { readonly gs1?: ResolvedScanDto["gs1"] };
+
+/**
+ * CAT-24: reads a scan on the server (GS1 DataMatrix, QR, GS1-128 or a plain barcode) and
+ * returns the SKU with its batch and dates; falls back to the catalog search.
+ */
+export async function receiveScan(code: string): Promise<ReceivePick | null> {
+  try {
+    const resolved = await api.post<ResolvedScanDto>("/catalog/scan", { code });
+    if (resolved.match) return { ...resolved.match, gs1: resolved.gs1 };
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+  }
+  return (await searchCatalog(code))[0] ?? null;
+}
+
+/** A line for a GS1 scan carries its batch and dates; the quantity is its count, else one pack. */
+export function lineFromScan(
+  pick: ReceivePick,
+): Pick<ReceiptLine, "batchNo" | "expiryDate" | "manufactureDate" | "qty"> {
+  const step = pick.packQtyMilli > 0 ? pick.packQtyMilli : 1000;
+  const gs1 = pick.gs1;
+  return {
+    batchNo: gs1?.batch ?? "",
+    expiryDate: gs1?.expiryDate ?? gs1?.bestBeforeDate ?? "",
+    manufactureDate: gs1?.productionDate ?? "",
+    qty: milliQty(gs1?.count && gs1.count > 0 ? gs1.count * 1000 : step),
+  };
+}
+
 export function ReceiptLinesEditor({
   lines,
   onChange,
@@ -437,10 +470,16 @@ export function ReceiptLinesEditor({
 }) {
   const [lastScan, setLastScan] = useState<string | null>(null);
 
-  const add = (result: CatalogSearchResultDto | null) => {
+  const add = (result: ReceivePick | null) => {
     if (!result) return;
-    const step = milliQty(result.packQtyMilli > 0 ? result.packQtyMilli : 1000);
-    const existing = lines.findLast((line) => line.item.variantId === result.variantId);
+    const scanned = lineFromScan(result);
+    const step = milliQty(scanned.qty ?? 1000);
+    // A GS1 scan names its batch: it adds to the line of that batch, or starts one.
+    const existing = lines.findLast(
+      (line) =>
+        line.item.variantId === result.variantId &&
+        (!result.gs1?.batch || line.batchNo.trim() === result.gs1.batch),
+    );
     if (existing) {
       onError(`qtyMilli-${existing.key}`, "");
       onChange(
@@ -448,7 +487,9 @@ export function ReceiptLinesEditor({
           line.key === existing.key ? { ...line, qty: milliQty((line.qty ?? 0) + step) } : line,
         ),
       );
-      setLastScan(`${result.sku} +${step / 1000}`);
+      setLastScan(
+        `${result.sku}${result.gs1?.batch ? ` batch ${result.gs1.batch}` : ""} +${formatQty(step)}`,
+      );
       return;
     }
     if (onlyLinked) toast.warning(`${result.sku} is not on the order; it is received unlinked`);
@@ -461,11 +502,14 @@ export function ReceiptLinesEditor({
         purchaseOrderItemId: null,
         openMilli: null,
         ...blank,
+        ...scanned,
         qty: step,
         cost: null,
       },
     ]);
-    setLastScan(`${result.sku} added`);
+    setLastScan(
+      `${result.sku} added${result.gs1?.batch ? ` · batch ${result.gs1.batch}` : ""}${scanned.expiryDate ? ` · expires ${scanned.expiryDate}` : ""}`,
+    );
   };
 
   const { subtotal } = receiptTotal(lines, null, null);
@@ -476,12 +520,12 @@ export function ReceiptLinesEditor({
         <label htmlFor="grn-add" className="text-sm font-medium">
           Scan or search to receive
         </label>
-        <EntityPicker<CatalogSearchResultDto>
+        <EntityPicker<ReceivePick>
           id="grn-add"
           value={null}
           onChange={add}
           search={searchCatalog}
-          onScan={async (code) => (await searchCatalog(code))[0] ?? null}
+          onScan={receiveScan}
           getKey={(result) => result.variantId}
           renderOption={(result) => (
             <span className="flex min-w-0 flex-col">
@@ -495,7 +539,8 @@ export function ReceiptLinesEditor({
           disabled={disabled}
         />
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          {lastScan ?? "Each scan of an item already listed adds one unit (or one pack) to it."}
+          {lastScan ??
+            "Each scan of an item already listed adds one unit (or one pack) to it. GS1 codes fill in the batch and dates."}
         </p>
         {errors.lines ? (
           <p role="alert" className="text-xs font-medium text-destructive-strong">

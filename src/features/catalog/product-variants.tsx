@@ -314,6 +314,11 @@ function EditVariantDialog({
   const [attributesError, setAttributesError] = useState<string | null>(null);
   const [scaleCode, setScaleCode] = useState(variant.scaleCode ?? "");
   const [scaleError, setScaleError] = useState<string | null>(null);
+  const tobacco = product.restrictedClass === "tobacco";
+  const [contentCount, setContentCount] = useState(
+    variant.contentCount == null ? "" : String(variant.contentCount),
+  );
+  const [countError, setCountError] = useState<string | null>(null);
 
   const submit = () => {
     const code = scaleCode.trim();
@@ -322,6 +327,12 @@ function EditVariantDialog({
       return;
     }
     setScaleError(null);
+    const count = contentCount.trim() === "" ? null : Number(contentCount);
+    if (count !== null && (!Number.isInteger(count) || count < 1 || count > 10_000)) {
+      setCountError("A whole number from 1 to 10,000");
+      return;
+    }
+    setCountError(null);
     const parsed: Record<string, string> = {};
     for (const line of attributes
       .split("\n")
@@ -345,6 +356,7 @@ function EditVariantDialog({
     if (mrp !== variant.mrpPaisa) changes.mrpPaisa = mrp;
     if (JSON.stringify(parsed) !== JSON.stringify(variant.attributes)) changes.attributes = parsed;
     if ((code || null) !== (variant.scaleCode ?? null)) changes.scaleCode = code || null;
+    if (count !== (variant.contentCount ?? null)) changes.contentCount = count;
     if (Object.keys(changes).length === 0) {
       onClose();
       return;
@@ -398,6 +410,27 @@ function EditVariantDialog({
           onInputError={setMrpError}
         />
       </Field>
+      {tobacco || variant.contentCount != null ? (
+        <Field
+          id="edit-variant-count"
+          label="Pieces per pack"
+          hint={
+            tobacco
+              ? "Tobacco is sold only in packs of at least 2 (no single sticks, CAT-21). Until this is set the SKU cannot be sold."
+              : "How many pieces one sold unit holds."
+          }
+          error={countError ?? undefined}
+        >
+          <Input
+            id="edit-variant-count"
+            value={contentCount}
+            onChange={(event) => setContentCount(event.target.value.replace(/\D/g, "").slice(0, 5))}
+            inputMode="numeric"
+            autoComplete="off"
+            className="w-32 tabular-nums"
+          />
+        </Field>
+      ) : null}
       <Field
         id="edit-variant-scale"
         label="Scale code"

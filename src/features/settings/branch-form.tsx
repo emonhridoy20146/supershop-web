@@ -16,6 +16,7 @@ import {
   emailSchema,
   invoicePrefixSchema,
   openingHoursSchema,
+  SENSITIVE_SITES,
   SHOP_CLOSING_TIME,
   textSchema,
   uuidv7,
@@ -23,6 +24,7 @@ import {
   VAT_REGISTRATION_TYPES,
   type BranchDto,
   type OpeningHours,
+  type SensitiveSite,
 } from "@supershop/shared";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -47,6 +49,12 @@ import { blankToNull, changedValues, wholeNumber } from "./form-values";
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** The Bangladeshi week starts on Saturday. */
 const DAY_ORDER = [6, 0, 1, 2, 3, 4, 5];
+
+const SENSITIVE_SITE_LABELS: Readonly<Record<SensitiveSite, string>> = {
+  school: "Yes, a school",
+  hospital: "Yes, a hospital",
+  playground: "Yes, a playground",
+};
 
 const dayRowSchema = z.object({
   day: z.number(),
@@ -87,6 +95,7 @@ const branchFormSchema = z
       }),
     ),
     vatRegistrationType: z.string(),
+    nearSensitiveSite: z.string(),
     bin: blankToNull(binSchema),
     vatRegisteredAddress: blankToNull(textSchema(500)),
     invoicePrefix: invoicePrefixSchema,
@@ -169,6 +178,7 @@ function toFormValues(branch: BranchDto | null): BranchFormInput {
       headcount: String(row.headcount),
     })),
     vatRegistrationType: branch?.vatRegistrationType ?? "",
+    nearSensitiveSite: branch?.nearSensitiveSite ?? "",
     bin: branch?.bin ?? "",
     vatRegisteredAddress: branch?.vatRegisteredAddress ?? "",
     invoicePrefix: branch?.invoicePrefix ?? "",
@@ -199,6 +209,8 @@ function toBody(values: BranchFormOutput) {
       headcount: row.headcount ?? 0,
     })),
     vatRegistrationType: values.vatRegistrationType === "" ? null : values.vatRegistrationType,
+    nearSensitiveSite:
+      values.nearSensitiveSite === "" ? null : (values.nearSensitiveSite as SensitiveSite),
     bin: values.bin,
     vatRegisteredAddress: values.vatRegisteredAddress,
     invoicePrefix: values.invoicePrefix,
@@ -233,6 +245,7 @@ const FORM_FIELDS = [
   "counterCount",
   "staffingTemplate",
   "vatRegistrationType",
+  "nearSensitiveSite",
   "bin",
   "vatRegisteredAddress",
   "invoicePrefix",
@@ -591,7 +604,7 @@ export function BranchForm({ branch, canEdit }: { branch: BranchDto | null; canE
     </Field>
   );
   const select = (
-    name: "regionId" | "format" | "sizeClass" | "vatRegistrationType",
+    name: "regionId" | "format" | "sizeClass" | "vatRegistrationType" | "nearSensitiveSite",
     label: string,
     options: readonly { value: string; label: string }[],
     noneLabel: string,
@@ -785,6 +798,13 @@ export function BranchForm({ branch, canEdit }: { branch: BranchDto | null; canE
             errors={errors.staffingTemplate as never}
             disabled={!canEdit}
           />
+          {select(
+            "nearSensitiveSite",
+            "Near a school, hospital or playground",
+            SENSITIVE_SITES.map((value) => ({ value, label: SENSITIVE_SITE_LABELS[value] })),
+            "No",
+            "Tobacco is not sold at a branch near one (CAT-21); the POS refuses it.",
+          )}
         </FormSection>
         <FormSection
           title="VAT registration"
