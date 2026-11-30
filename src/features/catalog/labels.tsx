@@ -413,7 +413,7 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <Card className="self-start">
         <CardHeader>
           <CardTitle className="text-base">What to print</CardTitle>
@@ -589,7 +589,7 @@ function RepackLabels({ repackId }: { repackId: string }) {
   const render = (item: unknown) => <RepackLabel data={item as RepackLabelDto} />;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <Card className="self-start">
         <CardHeader>
           <CardTitle className="text-base">Repack labels</CardTitle>
