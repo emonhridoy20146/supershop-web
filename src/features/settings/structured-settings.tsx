@@ -6,12 +6,18 @@ import {
   PAYMENT_METHODS,
   type PaymentAccount,
   type PaymentAccountMethod,
+  type FileDto,
   type PaymentMethod,
 } from "@supershop/shared";
-import { Plus, Trash2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ImageIcon, Plus, Trash2 } from "lucide-react";
+import Image from "next/image";
+import { ImageUploadButton } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { SelectControl } from "./form-controls";
 
 /** ORG-07: which payment methods the counters take; cash always. */
@@ -136,6 +142,195 @@ export function AccountsEditor({
           Add a number or account
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** A stored picture by id, shown small (its URL comes from the file record). */
+function FileThumb({
+  fileId,
+  alt,
+  className,
+}: {
+  fileId: string;
+  alt: string;
+  className?: string;
+}) {
+  const file = useQuery({
+    queryKey: ["files", fileId],
+    queryFn: () => api.get<FileDto>(`/files/${fileId}`),
+    staleTime: 5 * 60_000,
+  });
+  return (
+    <span
+      className={cn(
+        "grid size-20 shrink-0 place-content-center overflow-hidden rounded-md border bg-muted/40",
+        className,
+      )}
+    >
+      {file.data ? (
+        <Image
+          src={file.data.url}
+          alt={alt}
+          width={80}
+          height={80}
+          unoptimized
+          className="size-full object-contain"
+        />
+      ) : (
+        <ImageIcon className="size-5 text-muted-foreground" aria-hidden />
+      )}
+    </span>
+  );
+}
+
+/** CFD-02: one picture (the display logo); empty = none. */
+export function ImageEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div id={id} className="flex flex-wrap items-center gap-3">
+      {value ? <FileThumb fileId={value} alt="Customer display logo" /> : null}
+      <ImageUploadButton
+        purpose="display_image"
+        onUploaded={(file) => onChange(file.id)}
+        disabled={disabled}
+      >
+        {value ? "Replace" : "Upload picture"}
+      </ImageUploadButton>
+      {value ? (
+        <Button variant="ghost" onClick={() => onChange("")} disabled={disabled}>
+          <Trash2 aria-hidden />
+          Remove
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** CFD-02: the pictures the idle customer display rotates through, in order. */
+export function ImagesEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: readonly string[];
+  onChange: (value: string[]) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div id={id} className="flex flex-col gap-2">
+      {value.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No pictures yet; the display shows the logo.
+        </p>
+      ) : (
+        <ul className="flex flex-wrap gap-3">
+          {value.map((fileId, index) => (
+            <li key={fileId} className="flex flex-col items-center gap-1">
+              <FileThumb fileId={fileId} alt={`Display picture ${index + 1}`} className="size-24" />
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Remove picture ${index + 1}`}
+                onClick={() => onChange(value.filter((entry) => entry !== fileId))}
+                disabled={disabled}
+              >
+                <Trash2 aria-hidden />
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div>
+        <ImageUploadButton
+          purpose="display_image"
+          onUploaded={(file) => onChange([...value, file.id])}
+          disabled={disabled || value.length >= 12}
+          size="sm"
+        >
+          Add a picture
+        </ImageUploadButton>
+      </div>
+    </div>
+  );
+}
+
+export interface QrImage {
+  readonly method: PaymentAccountMethod;
+  readonly fileId: string;
+}
+
+/** CFD-04: the merchant QR picture shown on the customer display for each method. */
+export function QrImagesEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: readonly QrImage[];
+  onChange: (value: QrImage[]) => void;
+  disabled?: boolean;
+}) {
+  const free = PAYMENT_ACCOUNT_METHODS.filter(
+    (method) => !value.some((entry) => entry.method === method),
+  );
+  return (
+    <div id={id} className="flex flex-col gap-2">
+      {value.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No QR codes yet.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-4">
+          {value.map((entry) => (
+            <li key={entry.method} className="flex items-center gap-3 rounded-md border p-2">
+              <FileThumb
+                fileId={entry.fileId}
+                alt={`${PAYMENT_METHOD_LABELS[entry.method]} QR code`}
+              />
+              <span className="flex flex-col gap-1">
+                <span className="text-sm font-medium">{PAYMENT_METHOD_LABELS[entry.method]}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Remove the ${PAYMENT_METHOD_LABELS[entry.method]} QR code`}
+                  onClick={() => onChange(value.filter((row) => row.method !== entry.method))}
+                  disabled={disabled}
+                >
+                  <Trash2 aria-hidden />
+                  Remove
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {free.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {free.map((method) => (
+            <ImageUploadButton
+              key={method}
+              purpose="payment_qr"
+              size="sm"
+              disabled={disabled}
+              onUploaded={(file) => onChange([...value, { method, fileId: file.id }])}
+            >
+              {PAYMENT_METHOD_LABELS[method]} QR
+            </ImageUploadButton>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

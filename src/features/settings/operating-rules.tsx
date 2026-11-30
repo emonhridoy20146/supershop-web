@@ -29,7 +29,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { errorMessage, isStale, useAllBranches } from "./common";
 import { SelectControl } from "./form-controls";
-import { AccountsEditor, MethodsEditor } from "./structured-settings";
+import {
+  AccountsEditor,
+  ImageEditor,
+  ImagesEditor,
+  MethodsEditor,
+  QrImagesEditor,
+  type QrImage,
+} from "./structured-settings";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
@@ -57,7 +64,12 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
     },
     payments: {
       title: "Payment methods",
-      description: "Methods the counters take, and the merchant numbers shown to customers.",
+      description:
+        "Methods the counters take, and the merchant numbers and QR codes shown to customers.",
+    },
+    display: {
+      title: "Customer display",
+      description: "What the screen facing the customer shows between bills.",
     },
   };
 
@@ -70,6 +82,7 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "inventory",
   "receipt",
   "payments",
+  "display",
 ];
 
 type Kind =
@@ -81,13 +94,19 @@ type Kind =
   | "text"
   | "longtext"
   | "methods"
-  | "accounts";
+  | "accounts"
+  | "image"
+  | "images"
+  | "qrImages";
 
 /** How a setting is edited, from its key and default value. */
 export function kindOf(key: string, value: unknown): Kind {
   if (typeof value === "boolean") return "boolean";
   if (key === "payments.enabledMethods") return "methods";
   if (key === "payments.accounts") return "accounts";
+  if (key === "payments.qrImages") return "qrImages";
+  if (key === "display.logoFileId") return "image";
+  if (key === "display.idleImageFileIds") return "images";
   if (key === "receipt.headerText" || key === "receipt.footerText") return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
   if (key.endsWith("Paisa")) return "money";
@@ -95,6 +114,15 @@ export function kindOf(key: string, value: unknown): Kind {
   if (typeof value === "number") return "number";
   return "text";
 }
+
+/** Kinds edited as a value (a list or a file) rather than typed text. */
+const STRUCTURED: ReadonlySet<Kind> = new Set([
+  "methods",
+  "accounts",
+  "image",
+  "images",
+  "qrImages",
+]);
 
 const NUMERIC_CHOICES = new Set(["sales.cashRoundingStepPaisa", "receipt.paperWidthMm"]);
 
@@ -125,7 +153,7 @@ export function parseSettingInput(
   structured?: unknown,
 ): { value?: unknown; error?: string } {
   let value: unknown;
-  if (kind === "methods" || kind === "accounts") value = structured;
+  if (STRUCTURED.has(kind)) value = structured;
   else if (kind === "money") value = money;
   else if (kind === "percent") {
     try {
@@ -169,6 +197,11 @@ function show(setting: SettingDto, value: unknown) {
     return count === 0 ? "None" : `${count} number${count === 1 ? "" : "s"}`;
   }
   if (kind === "longtext") return String(value) || "(empty)";
+  if (kind === "image") return value ? "A picture" : "None";
+  if (kind === "images" || kind === "qrImages") {
+    const count = (value as unknown[]).length;
+    return count === 0 ? "None" : `${count} picture${count === 1 ? "" : "s"}`;
+  }
   if (kind === "money") return <Money value={paisa(Number(value))} />;
   if (kind === "percent") return `${formatPercentBp(Number(value))}%`;
   if (kind === "choice")
@@ -200,11 +233,11 @@ function SettingRow({
     kind === "money" ? paisa(Number(setting.value)) : null,
   );
   const [structured, setStructured] = useState<unknown>(() =>
-    kind === "methods" || kind === "accounts" ? setting.value : null,
+    STRUCTURED.has(kind) ? setting.value : null,
   );
   const [error, setError] = useState<string | null>(null);
   const atBranch = branchId !== "";
-  const wide = kind === "methods" || kind === "accounts" || kind === "longtext";
+  const wide = STRUCTURED.has(kind) || kind === "longtext";
   const editable = canEdit && (!atBranch || setting.branchOverride);
   const save = useMutation({
     mutationFn: (value: unknown) =>
@@ -230,14 +263,13 @@ function SettingRow({
         ),
     });
   const id = `setting-${setting.key.replace(/\./g, "-")}`;
-  const dirty =
-    kind === "methods" || kind === "accounts"
-      ? JSON.stringify(structured) !== JSON.stringify(setting.value)
-      : kind === "money"
-        ? money !== setting.value
-        : kind === "percent"
-          ? text !== formatPercentBp(Number(setting.value))
-          : text !== String(setting.value);
+  const dirty = STRUCTURED.has(kind)
+    ? JSON.stringify(structured) !== JSON.stringify(setting.value)
+    : kind === "money"
+      ? money !== setting.value
+      : kind === "percent"
+        ? text !== formatPercentBp(Number(setting.value))
+        : text !== String(setting.value);
 
   return (
     <li
@@ -308,6 +340,36 @@ function SettingRow({
                   disabled={!editable}
                 />
               </div>
+            ) : kind === "image" ? (
+              <ImageEditor
+                id={id}
+                value={structured as string}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "images" ? (
+              <ImagesEditor
+                id={id}
+                value={structured as string[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "qrImages" ? (
+              <QrImagesEditor
+                id={id}
+                value={structured as QrImage[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
             ) : kind === "longtext" ? (
               <Textarea
                 id={id}

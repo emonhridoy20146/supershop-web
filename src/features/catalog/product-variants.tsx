@@ -312,8 +312,16 @@ function EditVariantDialog({
       .join("\n"),
   );
   const [attributesError, setAttributesError] = useState<string | null>(null);
+  const [scaleCode, setScaleCode] = useState(variant.scaleCode ?? "");
+  const [scaleError, setScaleError] = useState<string | null>(null);
 
   const submit = () => {
+    const code = scaleCode.trim();
+    if (code !== "" && !/^\d{5}$/.test(code)) {
+      setScaleError("Use the five digits the scale prints");
+      return;
+    }
+    setScaleError(null);
     const parsed: Record<string, string> = {};
     for (const line of attributes
       .split("\n")
@@ -336,6 +344,7 @@ function EditVariantDialog({
     if (name.trim() !== variant.name) changes.name = name.trim();
     if (mrp !== variant.mrpPaisa) changes.mrpPaisa = mrp;
     if (JSON.stringify(parsed) !== JSON.stringify(variant.attributes)) changes.attributes = parsed;
+    if ((code || null) !== (variant.scaleCode ?? null)) changes.scaleCode = code || null;
     if (Object.keys(changes).length === 0) {
       onClose();
       return;
@@ -387,6 +396,21 @@ function EditVariantDialog({
           value={mrp}
           onChange={setMrp}
           onInputError={setMrpError}
+        />
+      </Field>
+      <Field
+        id="edit-variant-scale"
+        label="Scale code"
+        hint="Five digits the shop's weighing scales print on labels for this item (CAT-06). Leave empty if it is not weighed at a scale."
+        error={scaleError ?? undefined}
+      >
+        <Input
+          id="edit-variant-scale"
+          value={scaleCode}
+          onChange={(event) => setScaleCode(event.target.value.replace(/\D/g, "").slice(0, 5))}
+          inputMode="numeric"
+          autoComplete="off"
+          className="w-32 font-mono"
         />
       </Field>
       <Field
@@ -789,7 +813,10 @@ export function VariantsTab({ product, canEdit }: { product: ProductDto; canEdit
                       <ProductStatusBadge status={variant.status} />
                     )}
                   </span>
-                  <span className="font-mono text-sm text-muted-foreground">{variant.sku}</span>
+                  <span className="font-mono text-sm text-muted-foreground">
+                    {variant.sku}
+                    {variant.scaleCode ? ` · scale ${variant.scaleCode}` : ""}
+                  </span>
                   {Object.keys(variant.attributes).length > 0 ? (
                     <span className="text-xs text-muted-foreground">
                       {Object.entries(variant.attributes)
