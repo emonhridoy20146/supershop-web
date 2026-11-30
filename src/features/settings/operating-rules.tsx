@@ -13,7 +13,8 @@ import {
   type SettingGroup,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Money } from "@/components/money";
@@ -71,6 +72,11 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
       title: "Customer display",
       description: "What the screen facing the customer shows between bills.",
     },
+    sms: {
+      title: "SMS",
+      description:
+        "The monthly SMS budget, what one SMS part costs, and the owner's daily summary.",
+    },
   };
 
 const GROUP_ORDER: readonly SettingGroup[] = [
@@ -123,6 +129,11 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "images",
   "qrImages",
 ]);
+
+/** Settings with a screen of their own (a table of values), linked from here instead. */
+export const OWN_SCREEN: Readonly<Record<string, { href: string; screen: string }>> = {
+  "credit.provisionRatesBp": { href: "/credit/provisions", screen: "Doubtful-debt provision" },
+};
 
 const NUMERIC_CHOICES = new Set(["sales.cashRoundingStepPaisa", "receipt.paperWidthMm"]);
 
@@ -518,14 +529,35 @@ export function OperatingRules() {
                 </CardHeader>
                 <CardContent>
                   <ul className="flex flex-col divide-y">
-                    {rows.map((setting) => (
-                      <SettingRow
-                        key={`${setting.key}-${branchId}-${setting.updatedAt ?? "default"}-${String(setting.value)}`}
-                        setting={setting}
-                        branchId={branchId}
-                        canEdit={canEdit}
-                      />
-                    ))}
+                    {rows.map((setting) => {
+                      const own = OWN_SCREEN[setting.key];
+                      return own ? (
+                        <li
+                          key={setting.key}
+                          className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between md:gap-6"
+                        >
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <span className="text-sm font-medium">{setting.label}</span>
+                            <p className="text-sm text-muted-foreground">
+                              {setting.description.replace(/\s*\(basis points\)/, "")}
+                            </p>
+                          </div>
+                          <Button asChild variant="outline" size="sm" className="self-start">
+                            <Link href={own.href}>
+                              Set on {own.screen}
+                              <ArrowRight aria-hidden />
+                            </Link>
+                          </Button>
+                        </li>
+                      ) : (
+                        <SettingRow
+                          key={`${setting.key}-${branchId}-${setting.updatedAt ?? "default"}-${String(setting.value)}`}
+                          setting={setting}
+                          branchId={branchId}
+                          canEdit={canEdit}
+                        />
+                      );
+                    })}
                   </ul>
                 </CardContent>
               </Card>
