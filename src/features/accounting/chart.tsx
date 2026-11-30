@@ -418,7 +418,13 @@ export function ChartOfAccounts() {
     queryFn: () => api.get<AccountDto[]>("/accounts"),
   });
   const [includeInactive, setIncludeInactive] = useState(false);
-  const [editing, setEditing] = useState<AccountDto | "new" | null>(null);
+  // The account stays set while the dialog closes, so its title is there to the end.
+  const [editing, setTarget] = useState<AccountDto | "new" | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const setEditing = (next: AccountDto | "new") => {
+    setTarget(next);
+    setEditOpen(true);
+  };
   const [period, setPeriod] = useState(false);
   const tree = useMemo(
     () => accountTree(accounts.data ?? [], { includeInactive }),
@@ -559,20 +565,21 @@ export function ChartOfAccounts() {
           </>
         )}
       </div>
-      <Dialog open={editing !== null} onOpenChange={(next) => !next && setEditing(null)}>
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
           {editing !== null && accounts.data ? (
             <AccountForm
+              key={editing === "new" ? "new" : editing.id}
               accounts={accounts.data}
               account={editing === "new" ? null : editing}
-              onDone={() => setEditing(null)}
+              onDone={() => setEditOpen(false)}
             />
           ) : null}
         </DialogContent>
       </Dialog>
       <Dialog open={period} onOpenChange={setPeriod}>
         <DialogContent>
-          {period ? <PeriodForm onDone={() => setPeriod(false)} /> : null}
+          <PeriodForm onDone={() => setPeriod(false)} />
         </DialogContent>
       </Dialog>
     </>

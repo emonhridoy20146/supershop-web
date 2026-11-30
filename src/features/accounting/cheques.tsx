@@ -403,10 +403,16 @@ export function ChequeRegister() {
   const { can, activeBranch } = useSession();
   const today = businessDateOf(new Date());
   const [recording, setRecording] = useState(false);
-  const [changing, setChanging] = useState<{
+  // The target stays set while the dialog closes, so its title is there to the end.
+  const [changing, setTarget] = useState<{
     cheque: ChequeDto;
     status: Exclude<ChequeStatus, "pending">;
   } | null>(null);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const setChanging = (next: { cheque: ChequeDto; status: Exclude<ChequeStatus, "pending"> }) => {
+    setTarget(next);
+    setStatusOpen(true);
+  };
   const screen = useListScreen<ChequeDto>({
     screen: "accounting.cheques",
     path: "/cheques",
@@ -492,7 +498,7 @@ export function ChequeRegister() {
       ? [
           {
             id: "actions",
-            header: "",
+            header: () => <span className="sr-only">Actions</span>,
             cell: ({ row }: { row: { original: ChequeDto } }) =>
               row.original.status === "pending" ? (
                 <span className="flex justify-end gap-1">
@@ -657,16 +663,18 @@ export function ChequeRegister() {
       />
       <Dialog open={recording} onOpenChange={setRecording}>
         <DialogContent className="md:max-w-2xl">
-          {recording ? <RecordChequeForm onDone={() => setRecording(false)} /> : null}
+          {/* The content mounts each time the dialog opens, so the form starts empty. */}
+          <RecordChequeForm onDone={() => setRecording(false)} />
         </DialogContent>
       </Dialog>
-      <Dialog open={changing !== null} onOpenChange={(next) => !next && setChanging(null)}>
+      <Dialog open={statusOpen} onOpenChange={setStatusOpen}>
         <DialogContent>
           {changing ? (
             <StatusForm
+              key={`${changing.cheque.id}-${changing.status}`}
               cheque={changing.cheque}
               status={changing.status}
-              onDone={() => setChanging(null)}
+              onDone={() => setStatusOpen(false)}
             />
           ) : null}
         </DialogContent>

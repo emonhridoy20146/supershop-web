@@ -309,7 +309,10 @@ function AllocateForm({ payment, onDone }: { payment: SupplierPaymentDto; onDone
   });
   const [amounts, setAmounts] = useState<Record<string, Paisa | null>>({});
   const [error, setError] = useState<string | null>(null);
-  const open = bills.data ?? [];
+  // A payment applies to each bill once (D-100): bills it already settles in part are left out.
+  const already = new Set(payment.allocations.map((allocation) => allocation.goodsReceipt.id));
+  const open = (bills.data ?? []).filter((bill) => !already.has(bill.id));
+  const skipped = (bills.data ?? []).length - open.length;
   const applied = addPaisa(
     ...Object.values(amounts).flatMap((amount) => (amount && amount > 0 ? [amount] : [])),
   );
@@ -366,7 +369,12 @@ function AllocateForm({ payment, onDone }: { payment: SupplierPaymentDto; onDone
         />
       ) : (
         <>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              {skipped > 0
+                ? `${skipped} bill${skipped === 1 ? "" : "s"} this payment already settles in part ${skipped === 1 ? "is" : "are"} not listed; pay the rest with a new payment.`
+                : null}
+            </p>
             <Button
               type="button"
               variant="outline"
@@ -610,7 +618,8 @@ export function SupplierPaymentPage({ id }: { id: string }) {
       />
       <Dialog open={allocating} onOpenChange={setAllocating}>
         <DialogContent className="md:max-w-2xl">
-          {allocating ? <AllocateForm payment={data} onDone={() => setAllocating(false)} /> : null}
+          {/* Mounts each time the dialog opens; stays while it closes. */}
+          <AllocateForm payment={data} onDone={() => setAllocating(false)} />
         </DialogContent>
       </Dialog>
       <ConfirmDialog
