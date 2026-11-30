@@ -1,7 +1,7 @@
 "use client";
 
 import type { Permission } from "@supershop/shared";
-import { ChevronRight, Wallet, type LucideIcon } from "lucide-react";
+import { ChevronRight, Scale, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states";
@@ -17,6 +17,18 @@ interface ReportLink {
 
 /** The reports this build has, by area (RPT-02…07). More join each area as they are built. */
 const AREAS: readonly { readonly title: string; readonly reports: readonly ReportLink[] }[] = [
+  {
+    title: "Accounts",
+    reports: [
+      {
+        href: "/reports/trial-balance",
+        title: "Trial balance",
+        description: "Debits, credits and balance of every account for a period and branch.",
+        icon: Scale,
+        allOf: ["account.view"],
+      },
+    ],
+  },
   {
     title: "Cashiers and shifts",
     reports: [

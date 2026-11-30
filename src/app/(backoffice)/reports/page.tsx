@@ -14,6 +14,7 @@ export default function Page() {
         "report.cashier",
         "report.accounting",
         "report.profit",
+        "account.view",
       ]}
     >
       <ReportsHome />
