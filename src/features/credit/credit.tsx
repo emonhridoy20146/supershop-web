@@ -4,6 +4,7 @@ import {
   addPaisa,
   businessDateOf,
   CREDIT_ACCOUNT_STATUS_LABELS,
+  CREDIT_ACCOUNT_TYPE_LABELS,
   formatBdPhone,
   paisa,
   uuidv7,
@@ -24,6 +25,7 @@ import {
   FilePlus2,
   HandCoins,
   Gauge,
+  MapPin,
   PauseCircle,
   Pencil,
   Plus,
@@ -69,6 +71,14 @@ import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { ApiError, api } from "@/lib/api";
+import {
+  CreditScopeFields,
+  DEFAULT_SCOPE,
+  describeScope,
+  scopeOf,
+  scopeProblems,
+  type CreditScope,
+} from "./credit-scope";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 const creditKeys = {
@@ -149,6 +159,17 @@ const columns: ColumnDef<CreditAccountDto>[] = [
     },
   },
   {
+    id: "type",
+    header: "Type",
+    cell: ({ row }) =>
+      CREDIT_ACCOUNT_TYPE_LABELS[row.original.accountType ?? "household"].split(" (")[0],
+    meta: {
+      label: "Type",
+      lowPriority: true,
+      csv: (account) => account.accountType ?? "household",
+    },
+  },
+  {
     id: "available",
     header: "Available",
     cell: ({ row }) => <Money value={paisa(row.original.availablePaisa)} />,
@@ -204,6 +225,7 @@ function OpenAccountForm({
   const [terms, setTerms] = useState("30");
   const [grace, setGrace] = useState("0");
   const [reason, setReason] = useState("");
+  const [scope, setScope] = useState<CreditScope>(DEFAULT_SCOPE);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const who = customer ?? picked;
@@ -221,6 +243,7 @@ function OpenAccountForm({
         if (!/^\d+$/.test(terms) || termsDays > 365) problems.terms = "0 to 365 days";
         if (!/^\d+$/.test(grace) || graceDays > 365) problems.grace = "0 to 365 days";
         if (!reason.trim()) problems.reason = "Say why credit is given";
+        Object.assign(problems, scopeProblems(scope));
         setErrors(problems);
         if (Object.values(problems).some(Boolean) || !who) return;
         // mutateAsync: the account query refreshes and this form unmounts before mutate's own
@@ -234,6 +257,7 @@ function OpenAccountForm({
               limitPaisa: limit,
               termsDays,
               graceDays,
+              ...scope,
               reason: reason.trim(),
             },
           })
@@ -308,6 +332,15 @@ function OpenAccountForm({
           />
         </Field>
       </div>
+      <CreditScopeFields
+        idPrefix="credit-scope"
+        value={scope}
+        onChange={(next) => {
+          setScope(next);
+          setErrors((all) => ({ ...all, channels: "" }));
+        }}
+        errors={errors}
+      />
       <Field id="credit-reason" label="Reason" required error={errors.reason}>
         <Input
           id="credit-reason"
@@ -480,7 +513,7 @@ export function CreditAccountsList() {
 
 // Account page --------------------------------------------------------------------------------------
 
-type Editing = "terms" | "limit" | "status" | "opening" | "adjust" | null;
+type Editing = "terms" | "scope" | "limit" | "status" | "opening" | "adjust" | null;
 
 function AccountDialog({
   account,
@@ -497,6 +530,7 @@ function AccountDialog({
   const [limit, setLimit] = useState<Paisa | null>(paisa(account.limitPaisa));
   const [terms, setTerms] = useState(String(account.termsDays));
   const [grace, setGrace] = useState(String(account.graceDays));
+  const [scope, setScope] = useState<CreditScope>(() => scopeOf(account));
   const [status, setStatus] = useState<CreditAccountStatus>(
     account.status === "active" ? "hold" : "active",
   );
@@ -512,6 +546,10 @@ function AccountDialog({
     terms: [
       "Change payment terms",
       "New credit sales use them; bills already given keep their due date.",
+    ],
+    scope: [
+      "Account type and where it may buy",
+      "Credit bills at another branch, in another channel or above the per-bill maximum are refused; no manager can lift these.",
     ],
     limit: ["Change the credit limit", "Kept in the limit history with your name and reason."],
     status: [
@@ -543,6 +581,13 @@ function AccountDialog({
           graceDays: Number(grace),
           ifUnmodifiedSince: account.updatedAt,
         },
+      };
+    } else if (kind === "scope") {
+      Object.assign(problems, scopeProblems(scope));
+      request = {
+        method: "patch",
+        path: base,
+        body: { ...scope, ifUnmodifiedSince: account.updatedAt },
       };
     } else if (kind === "limit") {
       if (limit === null) problems.limit = "Enter the new limit";
@@ -639,6 +684,9 @@ function AccountDialog({
           </Field>
         </div>
       ) : null}
+      {kind === "scope" ? (
+        <CreditScopeFields idPrefix="acc-scope" value={scope} onChange={setScope} errors={errors} />
+      ) : null}
       {kind === "limit" ? (
         <Field
           id="acc-limit"
@@ -716,7 +764,7 @@ function AccountDialog({
           </Field>
         </div>
       ) : null}
-      {kind !== "terms" ? (
+      {kind !== "terms" && kind !== "scope" ? (
         <Field id="acc-reason" label="Reason" required error={errors.reason}>
           <Input
             id="acc-reason"
@@ -1026,7 +1074,7 @@ function LimitHistory({ account }: { account: CreditAccountDto }) {
 /** CRD-01…05, 10: one customer's credit account. */
 export function CreditAccountPage({ customerId }: { customerId: string }) {
   const router = useRouter();
-  const { can } = useSession();
+  const { can, me } = useSession();
   const [editing, setEditing] = useState<Editing>(null);
   const [shown, setShown] = useState<Exclude<Editing, null>>("limit");
   const [dialogKey, setDialogKey] = useState(0);
@@ -1089,6 +1137,11 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
   }
   const data = account.data;
   const manage = can("credit.account.manage");
+  const scope = describeScope(
+    scopeOf(data),
+    (id) => me.branches.find((branch) => branch.id === id)?.code ?? "another branch",
+  );
+  const held = data.heldPaisa ?? 0;
   return (
     <>
       <DocumentPage
@@ -1100,6 +1153,10 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
           { label: "Limit", value: <Money value={paisa(data.limitPaisa)} /> },
           { label: "Available", value: <Money value={paisa(data.availablePaisa)} /> },
           { label: "Terms", value: `${data.termsDays} days + ${data.graceDays} grace` },
+          {
+            label: "Type",
+            value: CREDIT_ACCOUNT_TYPE_LABELS[data.accountType ?? "household"],
+          },
         ]}
         primaryAction={
           can("credit.limit.update") ? (
@@ -1125,6 +1182,7 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                 { label: "Add old balance", icon: FilePlus2, onSelect: () => open("opening") },
                 { label: "Adjust balance", icon: Scale, onSelect: () => open("adjust") },
                 { label: "Payment terms", icon: Pencil, onSelect: () => open("terms") },
+                { label: "Type and where", icon: MapPin, onSelect: () => open("scope") },
                 {
                   label: data.status === "active" ? "Hold or block" : "Change status",
                   icon: PauseCircle,
@@ -1156,10 +1214,17 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                     {data.statusReason}
                   </Alert>
                 ) : null}
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div
+                  className={
+                    held > 0
+                      ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+                      : "grid gap-3 sm:grid-cols-3"
+                  }
+                >
                   {[
                     ["Owes", data.balancePaisa],
                     ["Limit", data.limitPaisa],
+                    ...(held > 0 ? [["Held on open bills", held]] : []),
                     ["Available", data.availablePaisa],
                   ].map(([label, value]) => (
                     <Card key={label}>
@@ -1174,6 +1239,36 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                     </Card>
                   ))}
                 </div>
+                <Card>
+                  <CardHeader className="pb-1">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Where credit is allowed
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <dl className="grid gap-2 text-sm sm:grid-cols-3">
+                      <div>
+                        <dt className="text-muted-foreground">Branches</dt>
+                        <dd>{scope.branches}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Channels</dt>
+                        <dd>{scope.channels}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Per bill</dt>
+                        <dd>{scope.perBill}</dd>
+                      </div>
+                    </dl>
+                    {held > 0 ? (
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        Bills put aside at a counter with credit on them hold{" "}
+                        <Money value={paisa(held)} /> of the limit until they are finished or
+                        discarded.
+                      </p>
+                    ) : null}
+                  </CardContent>
+                </Card>
                 <p className="text-sm text-muted-foreground">
                   {data.openItemCount} unpaid bill{data.openItemCount === 1 ? "" : "s"} ·{" "}
                   <Link
