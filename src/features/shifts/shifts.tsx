@@ -12,7 +12,7 @@ import {
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Lock, Printer, Timer, Wallet } from "lucide-react";
+import { Lock, Printer, ShieldAlert, Timer, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -164,7 +164,7 @@ const columns: ColumnDef<ShiftDto>[] = [
 /** POS-11, POS-12: shifts of the branch — who ran which counter, and the cash count. */
 export function ShiftsList() {
   const router = useRouter();
-  const { activeBranch } = useSession();
+  const { activeBranch, can } = useSession();
   const screen = useListScreen<ShiftDto>({
     screen: "shifts.list",
     path: "/shifts",
@@ -178,6 +178,17 @@ export function ShiftsList() {
       <PageHeader
         title="Shifts"
         description="Each cashier's shift at a counter: opening float, cash in and out, and the count at close."
+        actions={
+          can("report.cashier")
+            ? [
+                {
+                  label: "Counter signals",
+                  icon: ShieldAlert,
+                  onSelect: () => router.push("/shifts/signals"),
+                },
+              ]
+            : []
+        }
       />
       <DataTable
         {...screen.tableProps}

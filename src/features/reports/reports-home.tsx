@@ -63,6 +63,32 @@ export const REPORT_AREAS: readonly {
     })),
   })),
   {
+    title: "Alerts and suggestions",
+    reports: [
+      {
+        href: "/purchasing/reorder",
+        title: "Reorder suggestions",
+        description: "What to order now, by supplier, from sales, stock, minimums and lead times.",
+        icon: Truck,
+        allOf: ["po.view"],
+      },
+      {
+        href: "/products/markdowns",
+        title: "Near-expiry markdowns",
+        description: "Batches that expire soon with a suggested lower price.",
+        icon: Boxes,
+        allOf: ["product.view"],
+      },
+      {
+        href: "/shifts/signals",
+        title: "Counter signals",
+        description: "Voids, removed lines, no-sale drawer openings and discounts per cashier.",
+        icon: Timer,
+        allOf: ["report.cashier"],
+      },
+    ],
+  },
+  {
     title: "Customer credit",
     reports: [
       {

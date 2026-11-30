@@ -2,6 +2,7 @@
 
 import type { Permission } from "@supershop/shared";
 import {
+  BadgePercent,
   FileSpreadsheet,
   FolderTree,
   Gavel,
@@ -22,6 +23,7 @@ const MASTER_PATHS = [
   "/products/price-groups",
   "/products/price-rules",
   "/products/price-list",
+  "/products/markdowns",
   "/products/import",
   "/products/labels",
 ];
@@ -47,6 +49,12 @@ const TABS: readonly (SectionTab & { anyOf?: readonly Permission[] })[] = [
     anyOf: ["product.view", "promotion.view"],
   },
   { href: "/products/price-list", label: "Price list", icon: ListOrdered, anyOf: ["product.view"] },
+  {
+    href: "/products/markdowns",
+    label: "Near-expiry markdowns",
+    icon: BadgePercent,
+    anyOf: ["product.view"],
+  },
   {
     href: "/products/import",
     label: "Import and export",

@@ -110,6 +110,14 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     description: "What each role may see and do across the system.",
   },
   {
+    href: "/settings/jobs",
+    label: "Background jobs",
+    icon: Timer,
+    anyOf: ["job.view"],
+    keywords: ["jobs", "schedule", "worker", "queue", "retry", "dead letter"],
+    description: "Scheduled work the system does on its own, its run log and failed runs.",
+  },
+  {
     href: "/settings/audit",
     label: "Audit log",
     icon: ScrollText,
