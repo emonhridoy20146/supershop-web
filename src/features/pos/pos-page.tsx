@@ -31,7 +31,12 @@ export function PosPage() {
   );
   const devices: PosDevices = useMemo(
     () => ({
-      printReceipt: (receipt) => print(receipt, receiptWidthOf(receipt)),
+      printReceipt: (receipt, options) =>
+        print(
+          receipt,
+          receiptWidthOf(receipt),
+          options?.receiptLinkPath ? `${window.location.origin}${options.receiptLinkPath}` : null,
+        ),
       // A browser cannot kick a drawer; the desktop POS does (POS-20, POS-29).
       openDrawer: () => undefined,
     }),

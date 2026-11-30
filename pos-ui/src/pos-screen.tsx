@@ -708,10 +708,17 @@ function Counter({
 
   if (!shift) return null;
 
+  /** The receipt link for the QR code, when the branch prints one (ORG-06). */
+  const linkFor = async (saleId: string, wanted: boolean) =>
+    wanted ? ((await pos.source.receiptLink(saleId).catch(() => null))?.path ?? null) : null;
+
   const reprint = async () => {
     if (!lastPaid) return;
     try {
-      await devices.printReceipt(await pos.source.reprint(lastPaid.id));
+      const receipt = await pos.source.reprint(lastPaid.id);
+      await devices.printReceipt(receipt, {
+        receiptLinkPath: await linkFor(lastPaid.id, Boolean(receipt.layout?.showReceiptLinkQr)),
+      });
     } catch (failure) {
       pos.notify("destructive", errorText(failure));
     }
@@ -977,7 +984,10 @@ function Counter({
             try {
               if (sale.payments.some((payment) => payment.method === "cash"))
                 await devices.openDrawer();
-              await devices.printReceipt(await pos.source.receipt(sale.id));
+              const receipt = await pos.source.receipt(sale.id);
+              await devices.printReceipt(receipt, {
+                receiptLinkPath: await linkFor(sale.id, Boolean(receipt.layout?.showReceiptLinkQr)),
+              });
             } catch (failure) {
               pos.notify("warning", `Sale saved; the receipt did not print: ${errorText(failure)}`);
             }

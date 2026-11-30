@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BarcodeSvg } from "@/components/barcode-svg";
 import { PrintRoot } from "@/components/print-root";
+import { QrSvg } from "@/components/qr-svg";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 
@@ -59,10 +60,13 @@ export function ReceiptPaper({
   receipt,
   width = "80",
   className,
+  linkUrl,
 }: {
   receipt: ReceiptDto;
   width?: ReceiptWidth;
   className?: string;
+  /** The online receipt, printed as a QR code when the branch turns that on (ORG-06). */
+  linkUrl?: string | null;
 }) {
   const { totals } = receipt;
   const layout = receipt.layout;
@@ -214,6 +218,12 @@ export function ReceiptPaper({
       {(layout?.showBarcode ?? true) ? (
         <BarcodeSvg code={receipt.barcode} className="mx-auto h-[14mm] w-[90%]" />
       ) : null}
+      {linkUrl && layout?.showReceiptLinkQr ? (
+        <div className="mt-2 flex flex-col items-center gap-1">
+          <QrSvg text={linkUrl} label="QR code of the online receipt" className="w-[28mm]" />
+          <p className="text-center">Scan to keep this receipt on your phone</p>
+        </div>
+      ) : null}
       <p className="mt-1 text-center whitespace-pre-line">
         {layout ? layout.footerText : "Thank you. Please keep this receipt for returns."}
       </p>
@@ -227,17 +237,29 @@ export function receiptWidthOf(receipt: Pick<ReceiptDto, "layout">): ReceiptWidt
 }
 
 /** Sends the receipt to the printer at the chosen roll width. */
-export function PrintReceipt({ receipt, width }: { receipt: ReceiptDto; width: ReceiptWidth }) {
+export function PrintReceipt({
+  receipt,
+  width,
+  linkUrl,
+}: {
+  receipt: ReceiptDto;
+  width: ReceiptWidth;
+  linkUrl?: string | null;
+}) {
   return (
     <PrintRoot page={RECEIPT_WIDTHS[width].page} margin="0">
-      <ReceiptPaper receipt={receipt} width={width} />
+      <ReceiptPaper receipt={receipt} width={width} linkUrl={linkUrl ?? null} />
     </PrintRoot>
   );
 }
 
 /** Prints a receipt as soon as it is rendered, then forgets it. */
 export function usePrinter() {
-  const [job, setJob] = useState<{ receipt: ReceiptDto; width: ReceiptWidth } | null>(null);
+  const [job, setJob] = useState<{
+    receipt: ReceiptDto;
+    width: ReceiptWidth;
+    linkUrl: string | null;
+  } | null>(null);
   useEffect(() => {
     if (!job) return;
     const done = () => setJob(null);
@@ -249,11 +271,14 @@ export function usePrinter() {
     };
   }, [job]);
   const print = useCallback(
-    (receipt: ReceiptDto, width: ReceiptWidth) => setJob({ receipt, width }),
+    (receipt: ReceiptDto, width: ReceiptWidth, linkUrl: string | null = null) =>
+      setJob({ receipt, width, linkUrl }),
     [],
   );
   return {
     print,
-    node: job ? <PrintReceipt receipt={job.receipt} width={job.width} /> : null,
+    node: job ? (
+      <PrintReceipt receipt={job.receipt} width={job.width} linkUrl={job.linkUrl} />
+    ) : null,
   };
 }

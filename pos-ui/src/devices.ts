@@ -5,7 +5,11 @@ import type { ReceiptDto } from "@supershop/shared";
  * through the browser, the desktop through ESC/POS.
  */
 export interface PosDevices {
-  printReceipt(receipt: ReceiptDto): Promise<void> | void;
+  /** `receiptLinkPath`: the online receipt, printed as a QR code when the branch wants it. */
+  printReceipt(
+    receipt: ReceiptDto,
+    options?: { readonly receiptLinkPath?: string | null },
+  ): Promise<void> | void;
   /** Kicks the cash drawer open; a no-op where there is no drawer. */
   openDrawer(): Promise<void> | void;
 }

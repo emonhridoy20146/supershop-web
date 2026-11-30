@@ -479,9 +479,17 @@ export function SalePage({ id }: { id: string }) {
   const voidSale = useMoneyMutation<SaleDto>();
   const reprint = useMutation({
     mutationFn: () => api.post<ReceiptDto>(`/sales/${id}/reprint`),
-    onSuccess: (receipt) => {
+    onSuccess: async (receipt) => {
       void queryClient.invalidateQueries({ queryKey: saleKeys.receipt(id) });
-      printer.print(receipt, chosenWidth ?? receiptWidthOf(receipt));
+      // The online receipt as a QR code, when the branch prints one (ORG-06).
+      const link = receipt.layout?.showReceiptLinkQr
+        ? await api.post<ReceiptLinkDto>(`/sales/${id}/receipt-link`, {}).catch(() => null)
+        : null;
+      printer.print(
+        receipt,
+        chosenWidth ?? receiptWidthOf(receipt),
+        link ? `${window.location.origin}${link.path}` : null,
+      );
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
