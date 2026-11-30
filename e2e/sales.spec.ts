@@ -36,6 +36,19 @@ test("create product → receive stock → sell at the POS → Z report", async 
   await page.getByRole("button", { name: /Complete sale/ }).click();
   await expect(page.getByText(/Sale B\w+-\d+-\d{4}-\d{6} complete/)).toBeVisible();
 
+  // POS-08: the receipt link by SMS (the dev gateway logs it; a spent budget skips it).
+  await page.getByRole("button", { name: "Send by SMS" }).click();
+  const sms = page.getByRole("dialog", { name: "Send the receipt by SMS" });
+  await sms.getByLabel("Mobile number").fill("12345");
+  await sms.getByRole("button", { name: "Send" }).click();
+  await expect(sms.getByText(/Bangladeshi mobile number/)).toBeVisible();
+  await sms.getByLabel("Mobile number").fill("01712-345678");
+  await sms.getByRole("button", { name: "Send" }).click();
+  await expect(
+    page.getByText("Receipt link sent by SMS").or(sms.getByText(/SMS budget is used up/)),
+  ).toBeVisible();
+  if (await sms.isVisible()) await sms.getByRole("button", { name: "Cancel" }).click();
+
   await page.getByRole("button", { name: "Close shift" }).click();
   await page.getByLabel("Number of ৳1,000").fill("1");
   await page.getByRole("button", { name: /Close with/ }).click();

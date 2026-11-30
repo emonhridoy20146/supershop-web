@@ -4,7 +4,9 @@ import {
   businessDateOf,
   formatBDT,
   formatQty,
+  isBdMobile,
   milliQty,
+  normalizeBdPhone,
   PAYMENT_METHOD_LABELS,
   paisa,
   voidRule,
@@ -392,12 +394,38 @@ function ReceiptTab({
   );
 }
 
+/** What happened to the receipt SMS, for the dialog once the link is made. */
+export function receiptSmsText(sms: ReceiptLinkDto["sms"]): { ok: boolean; text: string } | null {
+  if (!sms) return null;
+  if (sms.status === "sent" || sms.status === "delivered" || sms.status === "queued")
+    return { ok: true, text: "The link was sent by SMS." };
+  if (sms.status === "skipped")
+    return { ok: false, text: "The SMS was not sent: this month's SMS budget is used up." };
+  return { ok: false, text: "The SMS could not be sent. Give the customer the link another way." };
+}
+
+/** Why the SMS number cannot be used, or null (an empty number sends no SMS). */
+export function smsNumberProblem(phone: string): string | null {
+  if (!phone.trim()) return null;
+  const normalised = normalizeBdPhone(phone);
+  return normalised !== null && isBdMobile(normalised)
+    ? null
+    : "Enter a Bangladeshi mobile number, such as 01712-345678";
+}
+
 function ReceiptLinkDialog({ sale, onClose }: { sale: SaleDto; onClose: () => void }) {
   const [days, setDays] = useState("30");
+  const [phone, setPhone] = useState("");
+  const [tried, setTried] = useState(false);
   const create = useMutation({
     mutationFn: () =>
-      api.post<ReceiptLinkDto>(`/sales/${sale.id}/receipt-link`, { validDays: Number(days) }),
+      api.post<ReceiptLinkDto>(`/sales/${sale.id}/receipt-link`, {
+        validDays: Number(days),
+        ...(phone.trim() ? { smsTo: phone.trim() } : {}),
+      }),
   });
+  const phoneProblem = smsNumberProblem(phone);
+  const sms = create.data ? receiptSmsText(create.data.sms) : null;
   const url = create.data ? `${window.location.origin}${create.data.path}` : null;
   return (
     <>
@@ -432,21 +460,41 @@ function ReceiptLinkDialog({ sale, onClose }: { sale: SaleDto; onClose: () => vo
           <p className="text-sm text-muted-foreground">
             Opens until {formatDateTime(create.data.expiresAt)}.
           </p>
+          {sms ? <Alert tone={sms.ok ? "success" : "warning"} title={sms.text} /> : null}
         </div>
       ) : (
-        <Field id="receipt-link-days" label="Opens for">
-          <SelectControl
-            id="receipt-link-days"
-            value={days}
-            onChange={setDays}
-            placeholder="Days"
-            options={[
-              { value: "7", label: "7 days" },
-              { value: "30", label: "30 days" },
-              { value: "90", label: "90 days" },
-            ]}
-          />
-        </Field>
+        <div className="flex flex-col gap-4">
+          <Field id="receipt-link-days" label="Opens for">
+            <SelectControl
+              id="receipt-link-days"
+              value={days}
+              onChange={setDays}
+              placeholder="Days"
+              options={[
+                { value: "7", label: "7 days" },
+                { value: "30", label: "30 days" },
+                { value: "90", label: "90 days" },
+              ]}
+            />
+          </Field>
+          <Field
+            id="receipt-link-sms"
+            label="Also send by SMS to (optional)"
+            hint="The customer's mobile number. It counts towards the month's SMS budget."
+            error={tried && phoneProblem ? phoneProblem : undefined}
+          >
+            <Input
+              id="receipt-link-sms"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              placeholder="01712-345678"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              aria-invalid={tried && phoneProblem ? true : undefined}
+            />
+          </Field>
+        </div>
       )}
       <FormError message={create.error ? errorMessage(create.error) : null} />
       <DialogFooter>
@@ -455,12 +503,15 @@ function ReceiptLinkDialog({ sale, onClose }: { sale: SaleDto; onClose: () => vo
         </Button>
         {url ? null : (
           <Button
-            onClick={() => create.mutate()}
+            onClick={() => {
+              setTried(true);
+              if (!phoneProblem) create.mutate();
+            }}
             disabled={create.isPending}
             aria-busy={create.isPending}
           >
             <Link2 aria-hidden />
-            Make link
+            {phone.trim() ? "Make link and send" : "Make link"}
           </Button>
         )}
       </DialogFooter>

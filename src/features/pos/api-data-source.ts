@@ -119,7 +119,8 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
     voidSale: (saleId, body) => call(api.post<SaleDto>(`/sales/${saleId}/void`, body)),
     receipt: (saleId) => call(api.get<ReceiptDto>(`/sales/${saleId}/receipt`)).then(remember),
     reprint: (saleId) => call(api.post<ReceiptDto>(`/sales/${saleId}/reprint`)).then(remember),
-    receiptLink: (saleId) => call(api.post<ReceiptLinkDto>(`/sales/${saleId}/receipt-link`, {})),
+    receiptLink: (saleId, smsTo) =>
+      call(api.post<ReceiptLinkDto>(`/sales/${saleId}/receipt-link`, smsTo ? { smsTo } : {})),
 
     listHeld: () => call(api.get<HeldCartDto[]>("/held-carts")),
     hold: (body) => call(api.post<HeldCartDto>("/held-carts", body)),

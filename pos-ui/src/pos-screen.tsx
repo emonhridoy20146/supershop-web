@@ -58,6 +58,7 @@ import {
   OpenShiftScreen,
   XReportDialog,
 } from "./dialogs/shift-dialogs";
+import { SmsReceiptDialog } from "./dialogs/sms-receipt-dialog";
 import { errorText, usePos, type PendingApproval, type PosController } from "./use-pos";
 import { PosButton, Kbd } from "./ui/button";
 import { cn } from "./ui/cn";
@@ -80,6 +81,7 @@ type DialogName =
   | "cash"
   | "x"
   | "offline"
+  | "sms"
   | "close";
 
 const MUTE_KEY = "supershop.pos.muted";
@@ -978,9 +980,16 @@ function Counter({
                     </>
                   ) : null}
                 </span>
-                <PosButton size="sm" onClick={() => void reprint()}>
-                  Print a copy
-                </PosButton>
+                <span className="flex flex-wrap gap-2">
+                  {lastPaid.offline ? null : (
+                    <PosButton size="sm" onClick={() => open("sms")}>
+                      Send by SMS
+                    </PosButton>
+                  )}
+                  <PosButton size="sm" onClick={() => void reprint()}>
+                    Print a copy
+                  </PosButton>
+                </span>
               </PosAlert>
             ) : null}
             {pos.catalogError && !pos.catalog ? (
@@ -1220,6 +1229,14 @@ function Counter({
         onOpenChange={closeDialog}
       />
       <XReportDialog pos={pos} shift={shift} open={dialog === "x"} onOpenChange={closeDialog} />
+      {lastPaid && !lastPaid.offline ? (
+        <SmsReceiptDialog
+          pos={pos}
+          bill={lastPaid}
+          open={dialog === "sms"}
+          onOpenChange={closeDialog}
+        />
+      ) : null}
       <OfflineBillsDialog
         pos={pos}
         devices={devices}

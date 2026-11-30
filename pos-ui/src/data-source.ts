@@ -81,7 +81,8 @@ export interface PosDataSource {
   voidSale(saleId: string, body: VoidSaleBody): Promise<SaleDto>;
   receipt(saleId: string): Promise<ReceiptDto>;
   reprint(saleId: string): Promise<ReceiptDto>;
-  receiptLink(saleId: string): Promise<ReceiptLinkDto>;
+  /** A link to the online receipt; with `smsTo` also sent to that mobile by SMS (POS-08). */
+  receiptLink(saleId: string, smsTo?: string): Promise<ReceiptLinkDto>;
 
   listHeld(): Promise<HeldCartDto[]>;
   hold(body: HoldCartBody): Promise<HeldCartDto>;

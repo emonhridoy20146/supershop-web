@@ -81,4 +81,5 @@ export const NOTIFICATION_TYPE_LABELS: Readonly<Record<string, string>> = {
   "credit.auto_release": "Credit hold lifted",
   "integrity.failed": "Integrity check",
   "audit.chain_broken": "Audit log",
+  "sms.budget": "SMS budget",
 };

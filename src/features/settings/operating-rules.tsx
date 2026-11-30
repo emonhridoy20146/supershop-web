@@ -89,6 +89,7 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "receipt",
   "payments",
   "display",
+  "sms",
 ];
 
 type Kind =
