@@ -26,7 +26,6 @@ import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +43,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
 
 export const CHEQUE_STATUS_LABELS: Readonly<Record<ChequeStatus, string>> = {
   pending: "Pending",
@@ -321,6 +321,12 @@ function StatusForm({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const needsAccount = status === "cleared" && !cheque.cashAccount;
+  const { activeBranch } = useSession();
+  const banks = useCashAccounts(
+    { type: "bank", ...(activeBranch ? { branchId: activeBranch.id } : {}) },
+    { enabled: needsAccount },
+  );
+  const [bankId, setBankId] = useState("");
   const effects: Record<typeof status, string> = {
     cleared:
       cheque.direction === "issued"
@@ -339,11 +345,15 @@ function StatusForm({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (needsAccount) return;
+        if (needsAccount && !bankId) return setError("Choose the bank account it cleared through");
         mutation.mutate(
           {
             path: `/cheques/${cheque.id}/status`,
-            body: { status, ...(note.trim() ? { note: note.trim() } : {}) },
+            body: {
+              status,
+              ...(needsAccount ? { cashAccountId: bankId } : {}),
+              ...(note.trim() ? { note: note.trim() } : {}),
+            },
           },
           {
             onSuccess: () => {
@@ -367,10 +377,27 @@ function StatusForm({
       </DialogHeader>
       <FormError message={error} />
       {needsAccount ? (
-        <Alert tone="warning" title="Bank account needed">
-          This cheque has no bank account yet. Choosing one comes with the cash and bank screens;
-          until then it can stay pending.
-        </Alert>
+        <Field
+          id="cheque-bank-account"
+          label={cheque.direction === "received" ? "Paid into" : "Paid from"}
+          required
+          hint={
+            banks.data && banks.data.length === 0
+              ? "No bank account is set up: add one under Cash and bank → Accounts."
+              : undefined
+          }
+        >
+          <SelectControl
+            id="cheque-bank-account"
+            value={bankId}
+            onChange={setBankId}
+            placeholder={banks.isPending ? "Loading…" : "Choose a bank account"}
+            options={(banks.data ?? []).map((account) => ({
+              value: account.id,
+              label: cashAccountLabel(account),
+            }))}
+          />
+        </Field>
       ) : null}
       <Field id="cheque-status-note" label="Note">
         <Input
@@ -388,7 +415,7 @@ function StatusForm({
         <Button
           type="submit"
           variant={status === "cleared" ? "default" : "destructive"}
-          disabled={mutation.isPending || needsAccount}
+          disabled={mutation.isPending}
           aria-busy={mutation.isPending}
         >
           Mark {CHEQUE_STATUS_LABELS[status].toLowerCase()}

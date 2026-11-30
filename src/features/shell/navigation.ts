@@ -22,6 +22,7 @@ import {
   Truck,
   UserRound,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -252,6 +253,23 @@ export const NAVIGATION: readonly NavSection[] = [
   {
     label: "Accounting",
     items: [
+      {
+        href: "/cash",
+        label: "Cash and bank",
+        icon: Wallet,
+        anyOf: ["cash_account.view"],
+        keywords: [
+          "safe",
+          "bank",
+          "deposit",
+          "transfer",
+          "bkash",
+          "nagad",
+          "wallet",
+          "verify",
+          "cash position",
+        ],
+      },
       {
         href: "/accounting/accounts",
         label: "Chart of accounts",

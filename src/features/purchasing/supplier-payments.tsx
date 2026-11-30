@@ -14,7 +14,7 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Ban, HandCoins, Link2 } from "lucide-react";
+import { Ban, HandCoins, Link2, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -189,7 +189,15 @@ const columns: ColumnDef<SupplierPaymentListItemDto>[] = [
 /** PAY-01: payments made to suppliers, with what is still to be applied to bills. */
 export function SupplierPaymentsList() {
   const router = useRouter();
-  const { activeBranch } = useSession();
+  const { activeBranch, can } = useSession();
+  const addButton = can("supplier_payment.create") ? (
+    <Button asChild>
+      <Link href="/purchasing/payments/new">
+        <Plus aria-hidden />
+        Pay a supplier
+      </Link>
+    </Button>
+  ) : undefined;
   const screen = useListScreen<SupplierPaymentListItemDto>({
     screen: "purchasing.payments",
     path: "/supplier-payments",
@@ -204,6 +212,7 @@ export function SupplierPaymentsList() {
       <PageHeader
         title="Supplier payments"
         description="Money paid to suppliers from a till, the safe, a bank or a wallet, and the bills it settled. A payment with nothing applied is an advance."
+        primaryAction={addButton}
       />
       <DataTable
         {...screen.tableProps}
@@ -285,7 +294,9 @@ export function SupplierPaymentsList() {
                 <Button variant="outline" onClick={screen.clearFilters}>
                   Clear filters
                 </Button>
-              ) : undefined
+              ) : (
+                addButton
+              )
             }
           />
         }

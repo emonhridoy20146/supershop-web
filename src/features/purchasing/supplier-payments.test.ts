@@ -39,3 +39,12 @@ describe("overdueOf", () => {
     );
   });
 });
+
+describe("advanceLeft", () => {
+  it("is what the bills do not take, never below zero", async () => {
+    const { advanceLeft } = await import("./payment-form");
+    expect(advanceLeft(100_000, { a: paisa(30_000), b: null })).toBe(70_000);
+    expect(advanceLeft(100_000, { a: paisa(120_000) })).toBe(0);
+    expect(advanceLeft(null, {})).toBe(0);
+  });
+});
