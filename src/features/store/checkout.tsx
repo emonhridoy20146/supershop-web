@@ -35,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMe } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime, formatEta } from "@/lib/format";
+import { formatDate, formatEta } from "@/lib/format";
 import {
   addressBody,
   AddressFields,
