@@ -11,6 +11,7 @@ describe("kindOf", () => {
     expect(kindOf("credit.overrideCeilingBp", 1000)).toBe("percent");
     expect(kindOf("loyalty.pointsPerUnit", 1)).toBe("number");
     expect(kindOf("pos.scaleBarcodePrefix", "2")).toBe("text");
+    expect(kindOf("online.stockBufferMilli", 1000)).toBe("qty");
   });
 });
 
@@ -21,6 +22,14 @@ describe("parseSettingInput", () => {
     });
     expect(parseSettingInput("credit.overrideCeilingBp", "percent", "abc", null).error).toBe(
       "Write a percentage, e.g. 10 or 12.5",
+    );
+  });
+
+  it("stores a quantity as milli-units", () => {
+    expect(parseSettingInput("online.stockBufferMilli", "qty", "2", null)).toEqual({ value: 2000 });
+    expect(parseSettingInput("online.lowStockMilli", "qty", "0.5", null)).toEqual({ value: 500 });
+    expect(parseSettingInput("online.stockBufferMilli", "qty", "a lot", null).error).toBe(
+      "Write a quantity, e.g. 1 or 0.5",
     );
   });
 

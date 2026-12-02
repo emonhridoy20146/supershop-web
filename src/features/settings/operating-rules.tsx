@@ -2,11 +2,14 @@
 
 import {
   formatPercentBp,
+  formatQty,
+  milliQty,
   paisa,
   PAYMENT_METHOD_LABELS,
   type PaymentAccount,
   type PaymentMethod,
   parsePercentBp,
+  parseQty,
   SETTING_DEFINITIONS,
   type Paisa,
   type SettingDto,
@@ -72,6 +75,11 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
       title: "Customer display",
       description: "What the screen facing the customer shows between bills.",
     },
+    online: {
+      title: "Online shop",
+      description:
+        "Whether a branch sells online, store pickup, and how much stock is held back from the website.",
+    },
     sms: {
       title: "SMS",
       description:
@@ -89,6 +97,7 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "receipt",
   "payments",
   "display",
+  "online",
   "sms",
 ];
 
@@ -98,6 +107,7 @@ type Kind =
   | "boolean"
   | "choice"
   | "number"
+  | "qty"
   | "text"
   | "longtext"
   | "methods"
@@ -118,6 +128,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
   if (key.endsWith("Paisa")) return "money";
   if (key.endsWith("Bp")) return "percent";
+  if (key.endsWith("Milli")) return "qty";
   if (typeof value === "number") return "number";
   return "text";
 }
@@ -173,6 +184,12 @@ export function parseSettingInput(
     } catch {
       return { error: "Write a percentage, e.g. 10 or 12.5" };
     }
+  } else if (kind === "qty") {
+    try {
+      value = parseQty(text);
+    } catch {
+      return { error: "Write a quantity, e.g. 1 or 0.5" };
+    }
   } else if (kind === "number") {
     if (!/^\d+$/.test(text.trim())) return { error: "Enter a whole number" };
     value = Number(text);
@@ -216,6 +233,7 @@ function show(setting: SettingDto, value: unknown) {
   }
   if (kind === "money") return <Money value={paisa(Number(value))} />;
   if (kind === "percent") return `${formatPercentBp(Number(value))}%`;
+  if (kind === "qty") return formatQty(milliQty(Number(value)));
   if (kind === "choice")
     return (
       CHOICES[setting.key]?.find((choice) => choice.value === String(value))?.label ?? String(value)
@@ -237,9 +255,11 @@ function SettingRow({
   const [text, setText] = useState(
     kind === "percent"
       ? formatPercentBp(Number(setting.value))
-      : kind === "money"
-        ? ""
-        : String(setting.value),
+      : kind === "qty"
+        ? formatQty(milliQty(Number(setting.value)))
+        : kind === "money"
+          ? ""
+          : String(setting.value),
   );
   const [money, setMoney] = useState<Paisa | null>(
     kind === "money" ? paisa(Number(setting.value)) : null,
@@ -281,7 +301,9 @@ function SettingRow({
       ? money !== setting.value
       : kind === "percent"
         ? text !== formatPercentBp(Number(setting.value))
-        : text !== String(setting.value);
+        : kind === "qty"
+          ? text !== formatQty(milliQty(Number(setting.value)))
+          : text !== String(setting.value);
 
   return (
     <li
