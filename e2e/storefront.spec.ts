@@ -20,8 +20,12 @@ test("a guest browses, fills the cart and is asked to sign in at checkout", asyn
   test.skip((await add.count()) === 0, "Nothing is in stock online");
   const name = ((await add.getAttribute("aria-label")) ?? "").replace(/^Add | to the cart$/g, "");
   await add.click();
-  await page.getByRole("button", { name: `One more ${name}` }).click();
-  await expect(page.getByRole("group", { name: `Quantity of ${name}` })).toContainText("2");
+  // A featured product shows twice (Featured and the full list); both share the cart.
+  await page
+    .getByRole("button", { name: `One more ${name}` })
+    .first()
+    .click();
+  await expect(page.getByRole("group", { name: `Quantity of ${name}` }).first()).toContainText("2");
   await expect(page.getByRole("link", { name: /^Cart, 1 item$/ })).toBeVisible();
 
   // Search keeps the cart and lists what matches.
@@ -29,7 +33,7 @@ test("a guest browses, fills the cart and is asked to sign in at checkout", asyn
   await search.fill(name.split(" ")[0] ?? name);
   await search.press("Enter");
   await expect(page.getByRole("heading", { name: /^Results for/ })).toBeVisible();
-  await expect(page.getByRole("group", { name: `Quantity of ${name}` })).toContainText("2");
+  await expect(page.getByRole("group", { name: `Quantity of ${name}` }).first()).toContainText("2");
 
   await page.getByRole("link", { name: /^1 item · / }).click();
   await expect(page.getByRole("heading", { name: "Your cart" })).toBeVisible();

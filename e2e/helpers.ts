@@ -62,7 +62,7 @@ export async function signIn(page: Page) {
 }
 
 /** A sellable product with stock at the first branch; returns its barcode. */
-export async function productWithStock(page: Page) {
+export async function productWithStock(page: Page, options: { online?: boolean } = {}) {
   let branch: string | null = null;
   const api = apiOf(page, () => branch);
   const me = await api.get<{ branches: { id: string }[] }>("/auth/me");
@@ -90,6 +90,7 @@ export async function productWithStock(page: Page) {
       baseUnitId: unit?.id,
       saleType: "piece",
       vatRateBp: 0,
+      isOnline: options.online ?? false,
       variants: [
         {
           id: variantId,

@@ -170,8 +170,11 @@ export function StaffOrderPage({ id }: { id: string }) {
     cancel: () => setDialog("cancel"),
     return: () => setDialog("return"),
   };
-  // The next step forward is the main button; the rest go to the header's actions.
-  const forward = actions.find((action) => !["cancel", "return", "pick"].includes(action));
+  // The next step forward is the main button; the rest go to the header's actions. Once a rider
+  // is assigned, sending the order out is the next step and changing the rider a side action.
+  const forward = actions.includes("dispatch")
+    ? "dispatch"
+    : actions.find((action) => !["cancel", "return", "pick"].includes(action));
   const others: HeaderAction[] = actions
     .filter((action) => action !== forward && action !== "pick")
     .map((action) => ({
