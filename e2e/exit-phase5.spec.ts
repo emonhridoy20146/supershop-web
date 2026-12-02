@@ -126,18 +126,35 @@ test("phase 5: a phone order becomes a sale, is delivered and its cash lands in 
   );
   branchId = me.branches[0]?.id ?? null;
   if (!branchId) throw new Error("The owner has no branch");
-  const business = await api.get<{ vatRegistered: boolean; defaultVatRateBp: number }>("/business");
-  const feeVatBp = business.vatRegistered ? business.defaultVatRateBp : 0;
+  // The shop charges VAT: a fresh database's business is not yet VAT-registered.
+  let business = await api.get<{
+    vatRegistered: boolean;
+    defaultVatRateBp: number;
+    bin: string | null;
+    updatedAt: string;
+  }>("/business");
+  if (!business.vatRegistered)
+    business = await api.patch("/business", {
+      vatRegistered: true,
+      ...(business.bin ? {} : { bin: "0001234560101" }),
+      ifUnmodifiedSince: business.updatedAt,
+    });
+  expect(business.vatRegistered).toBe(true);
+  const feeVatBp = business.defaultVatRateBp;
 
   // --- Set-up: a VAT-able soap shown online, two suppliers, the branch delivering -----------
   const units = await api.get<{ id: string; code: string }[]>("/units?pageSize=100");
-  const categories = await api.get<{ id: string }[]>("/categories?pageSize=1");
+  let [category] = await api.get<{ id: string }[]>("/categories?pageSize=1");
+  category ??= await api.post<{ id: string }>("/categories", {
+    id: uuidv7(),
+    name: `Exit5 grocery ${Date.now()}`,
+  });
   const name = `Exit5 soap ${Date.now()}`;
   const variantId = uuidv7();
   const product = await api.post<{ slug: string }>("/products", {
     id: uuidv7(),
     name,
-    categoryId: categories[0]?.id,
+    categoryId: category.id,
     baseUnitId: (units.find((unit) => unit.code === "pc") ?? units[0])?.id,
     saleType: "piece",
     vatRateBp: VAT_BP,
