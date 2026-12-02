@@ -31,7 +31,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { addressText, isLate, orderKeys, useOrderStep, whenText } from "./api";
 import { OrderStatusBadge } from "./board";
 import { DeliverForm, RequestReturnForm } from "./order-page";
@@ -213,7 +213,7 @@ function DeliveryCard({
               {order.etaAt ? (
                 <span className={isLate(order) ? " text-destructive-strong" : ""}>
                   {" "}
-                  · {isLate(order) ? "late, " : ""}by {formatDateTime(order.etaAt)}
+                  · {isLate(order) ? "late, " : ""}by {formatEta(order.etaAt)}
                 </span>
               ) : null}
             </span>

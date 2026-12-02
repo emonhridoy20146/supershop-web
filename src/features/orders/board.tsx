@@ -31,7 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { isLate, orderKeys, ORDER_STATUS_TONES, overdueText, whenText } from "./api";
 
 export function OrderStatusBadge({ status }: { status: OrderDto["status"] }) {
@@ -46,7 +46,7 @@ function WhenCell({ order }: { order: OrderDto }) {
       {whenText(order, formatDate)}
       {order.etaAt ? (
         <span className={late ? "text-destructive-strong" : "text-muted-foreground"}>
-          {late ? "late, " : ""}by {formatDateTime(order.etaAt)}
+          {late ? "late, " : ""}by {formatEta(order.etaAt)}
         </span>
       ) : null}
       {order.overdue && order.overdue.length > 0 ? (

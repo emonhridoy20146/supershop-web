@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatPercent, formatRelative } from "./format";
+import { formatDate, formatDateTime, formatEta, formatPercent, formatRelative } from "./format";
 
 describe("display formats (05 §8)", () => {
   it("shows dates and times in Asia/Dhaka", () => {
@@ -30,5 +30,16 @@ describe("formatPercent", () => {
 
   it("can leave out the sign for input boxes", () => {
     expect(formatPercent(750, { symbol: false })).toBe("7.5");
+  });
+});
+
+describe("formatEta", () => {
+  it("reads Dhaka midnight as the end of the day before", () => {
+    // 00:00 on 4 Dec in Dhaka is 18:00 UTC on 3 Dec.
+    expect(formatEta("2026-12-03T18:00:00.000Z")).toBe(`end of ${formatDate("2026-12-03")}`);
+  });
+
+  it("gives any other time as a date and time", () => {
+    expect(formatEta("2026-12-03T10:30:00.000Z")).toBe(formatDateTime("2026-12-03T10:30:00.000Z"));
   });
 });

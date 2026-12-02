@@ -24,7 +24,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { storeApi, storeKeys, useStoreOrder } from "./api";
 import { addressLine } from "./address";
 import { useStore } from "./store-state";
@@ -169,8 +169,7 @@ export function StoreOrderPage({ id }: { id: string }) {
             ) : null}
             {data.etaAt && !["delivered", "cancelled", "returned"].includes(data.status) ? (
               <p className="font-medium">
-                {data.fulfilment === "pickup" ? "Ready by" : "Expected by"}{" "}
-                {formatDateTime(data.etaAt)}
+                {data.fulfilment === "pickup" ? "Ready by" : "Expected by"} {formatEta(data.etaAt)}
               </p>
             ) : null}
             <p>

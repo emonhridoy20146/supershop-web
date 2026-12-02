@@ -1,4 +1,12 @@
-import { formatBDT, formatBdPhone, formatQty, type MilliQty, type Paisa } from "@supershop/shared";
+import {
+  businessDateOf,
+  businessDateStart,
+  formatBDT,
+  formatBdPhone,
+  formatQty,
+  type MilliQty,
+  type Paisa,
+} from "@supershop/shared";
 
 /**
  * Display formats (docs/05-design-system.md §8): dates "12 Dec 2026", date-times
@@ -67,4 +75,15 @@ export function formatPercent(basisPoints: number, options: { symbol?: boolean }
   const fraction = abs % 100;
   const digits = fraction === 0 ? "" : `.${String(fraction).padStart(2, "0").replace(/0$/, "")}`;
   return `${sign}${whole}${digits}${options.symbol === false ? "" : "%"}`;
+}
+
+/**
+ * An expected time (ONL-20): "3 Dec 2026, 4:30 PM", or "end of 3 Dec 2026" when it falls on
+ * midnight in Dhaka (a next-day delivery is due by the end of that day, not "4 Dec, 12:00 AM").
+ */
+export function formatEta(value: string | Date): string {
+  const instant = typeof value === "string" ? new Date(value) : value;
+  if (businessDateStart(businessDateOf(instant)).getTime() === instant.getTime())
+    return `end of ${formatDate(businessDateOf(new Date(instant.getTime() - 60_000)))}`;
+  return formatDateTime(instant);
 }

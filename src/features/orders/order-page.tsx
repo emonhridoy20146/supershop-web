@@ -63,7 +63,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import {
   addressText,
   allPicked,
@@ -234,7 +234,7 @@ export function StaffOrderPage({ id }: { id: string }) {
                   label: data.fulfilment === "pickup" ? "Ready by" : "Expected",
                   value: (
                     <span className="inline-flex flex-wrap items-center gap-1.5">
-                      {formatDateTime(data.etaAt)}
+                      {formatEta(data.etaAt)}
                       {isLate(data) ? <Badge tone="destructive">Late</Badge> : null}
                       {data.delayNotifiedAt ? (
                         <span className="text-xs text-muted-foreground">

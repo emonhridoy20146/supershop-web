@@ -35,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMe } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import {
   addressBody,
   AddressFields,
@@ -722,7 +722,7 @@ function Review({
       </dl>
       {quote.etaAt ? (
         <p className="text-sm">
-          {pickup ? "Ready by" : "Expected by"} {formatDateTime(quote.etaAt)}
+          {pickup ? "Ready by" : "Expected by"} {formatEta(quote.etaAt)}
         </p>
       ) : null}
       {quote.pointsEarned > 0 ? (
