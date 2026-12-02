@@ -22,6 +22,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   SlidersHorizontal,
   Store,
@@ -248,6 +249,13 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ["sale.view"],
         primary: true,
         keywords: ["bills", "invoices", "receipts", "returns", "void", "reprint", "refund"],
+      },
+      {
+        href: "/online-orders",
+        label: "Online orders",
+        icon: ShoppingBag,
+        anyOf: ["order.view"],
+        keywords: ["website", "delivery", "pickup", "picking", "rider", "cod", "phone order"],
       },
       {
         href: "/customers",

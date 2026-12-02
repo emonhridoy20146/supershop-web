@@ -1,0 +1,206 @@
+import type { CatalogSearchResultDto, OrderDto, OrderItemDto, Permission } from "@supershop/shared";
+import { describe, expect, it } from "vitest";
+import { orderTone } from "@/features/store/my-account";
+import { addressText, allPicked, orderActions, slotText } from "./api";
+import { orderKind } from "./board";
+import { deliveryOrder, heldTotal, type CodHeldRow } from "./deliveries";
+import { initialPick, pickBody } from "./order-page";
+import {
+  phoneOrderBody,
+  phoneOrderEstimate,
+  phoneOrderProblems,
+  type PhoneOrderForm,
+} from "./phone-order";
+
+const item = (id: string, status: OrderItemDto["status"], qtyMilli = 2000): OrderItemDto => ({
+  id,
+  lineNo: 1,
+  variant: { id: `v-${id}`, sku: "P1", name: "Soap", productName: "Soap", unitCode: "pc" },
+  qtyMilli,
+  pickedMilli: status === "pending" ? null : qtyMilli,
+  unitPricePaisa: 6000,
+  lineTotalPaisa: 12_000,
+  substitute: null,
+  status,
+  note: null,
+});
+
+const everyone = () => true;
+const only =
+  (...allowed: Permission[]) =>
+  (permission: Permission) =>
+    allowed.includes(permission);
+
+describe("order actions", () => {
+  const base = { fulfilment: "delivery" as const, assignedTo: null, items: [item("a", "pending")] };
+
+  it("follows the workflow and the user's permissions", () => {
+    expect(orderActions({ ...base, status: "placed" }, everyone)).toEqual(["confirm", "cancel"]);
+    expect(orderActions({ ...base, status: "confirmed" }, only("order.pick"))).toEqual([
+      "start-picking",
+    ]);
+    expect(orderActions({ ...base, status: "picking" }, everyone)).toEqual(["pick", "cancel"]);
+    expect(
+      orderActions({ ...base, status: "picking", items: [item("a", "picked")] }, everyone),
+    ).toEqual(["pick", "pack", "cancel"]);
+    expect(orderActions({ ...base, status: "packed" }, everyone)).toEqual(["assign", "return"]);
+    expect(
+      orderActions(
+        { ...base, status: "packed", assignedTo: { id: "r", name: "Karim" } },
+        only("order.deliver"),
+      ),
+    ).toEqual(["dispatch"]);
+    expect(orderActions({ ...base, status: "out_for_delivery" }, everyone)).toEqual([
+      "deliver",
+      "return",
+    ]);
+    expect(orderActions({ ...base, status: "delivered" }, everyone)).toEqual(["return"]);
+    expect(orderActions({ ...base, status: "cancelled" }, everyone)).toEqual([]);
+  });
+
+  it("hands a pickup over at the shop without a rider", () => {
+    expect(orderActions({ ...base, fulfilment: "pickup", status: "packed" }, everyone)).toEqual([
+      "deliver",
+      "return",
+    ]);
+  });
+
+  it("packs only when every line is decided", () => {
+    expect(allPicked([item("a", "picked"), item("b", "removed")])).toBe(true);
+    expect(allPicked([item("a", "picked"), item("b", "pending")])).toBe(false);
+    expect(allPicked([])).toBe(false);
+  });
+});
+
+describe("order text", () => {
+  it("writes the address and the slot", () => {
+    expect(
+      addressText({
+        line: "House 12, Road 3",
+        area: "Station Road",
+        postcode: "5700",
+        landmark: "the mosque",
+      }),
+    ).toBe("House 12, Road 3, Station Road 5700 (near the mosque)");
+    expect(addressText({ line: "", area: "Kachari Bazar" })).toBe("Kachari Bazar");
+    expect(addressText(null)).toBeNull();
+    expect(
+      slotText(
+        { slotDate: "2026-12-03", slot: { startTime: "10:00", endTime: "12:00" } },
+        (d) => d,
+      ),
+    ).toBe("2026-12-03, 10:00–12:00");
+    expect(slotText({ slotDate: null, slot: null }, (d) => d)).toBeNull();
+    expect(orderKind({ fulfilment: "pickup", source: "whatsapp" })).toBe("Pickup · WhatsApp");
+    expect(orderTone("delivered")).toBe("success");
+    expect(orderTone("cancelled")).toBe("neutral");
+    expect(orderTone("picking")).toBe("info");
+  });
+});
+
+describe("picking", () => {
+  it("starts from the ordered quantity and sends lines with one", () => {
+    const items = [item("a", "pending", 2000), item("b", "short", 3000)];
+    const lines = initialPick(items);
+    expect(lines.a?.pickedMilli).toBe(2000);
+    const substitute = { variantId: "v-x" } as CatalogSearchResultDto;
+    expect(
+      pickBody(items, {
+        ...lines,
+        a: { pickedMilli: 1000, substitute },
+        b: { pickedMilli: null, substitute: null },
+      }),
+    ).toEqual({ lines: [{ itemId: "a", pickedMilli: 1000, substituteVariantId: "v-x" }] });
+  });
+});
+
+describe("deliveries and cash", () => {
+  const order = (id: string, status: OrderDto["status"], slotDate: string | null) =>
+    ({
+      id,
+      status,
+      slotDate,
+      slot: slotDate ? { startTime: "10:00", endTime: "12:00" } : null,
+    }) as OrderDto;
+
+  it("puts orders already out first, then by slot", () => {
+    expect(
+      deliveryOrder([
+        order("a", "packed", "2026-12-04"),
+        order("b", "packed", "2026-12-03"),
+        order("c", "out_for_delivery", "2026-12-05"),
+        order("d", "packed", null),
+      ]).map((entry) => entry.id),
+    ).toEqual(["c", "b", "a", "d"]);
+  });
+
+  it("adds the cash of the chosen orders", () => {
+    const rows: CodHeldRow[] = [
+      {
+        orderId: "a",
+        number: "1",
+        branchId: "b",
+        assignedTo: null,
+        codCollectedPaisa: 18_000,
+        deliveredAt: null,
+      },
+      {
+        orderId: "b",
+        number: "2",
+        branchId: "b",
+        assignedTo: null,
+        codCollectedPaisa: 6_050,
+        deliveredAt: null,
+      },
+    ];
+    expect(heldTotal(rows, new Set(["a", "b"]))).toBe(24_050);
+    expect(heldTotal(rows, new Set())).toBe(0);
+  });
+});
+
+describe("phone orders", () => {
+  const soap = { variantId: "v1", pricePaisa: 6000, saleType: "piece" } as CatalogSearchResultDto;
+  const form: PhoneOrderForm = {
+    source: "phone",
+    customer: null,
+    newPhone: "01712-345678",
+    newName: "Karim",
+    lines: [{ item: soap, qtyMilli: 2000 }],
+    fulfilment: "pickup",
+    line: "",
+    area: "",
+    postcode: "",
+    landmark: "",
+    slot: "",
+    paymentMethod: "cod",
+    coupons: " eid10, EID10 new20 ",
+    points: "",
+    note: "",
+  };
+
+  it("checks the caller, the lines and the address", () => {
+    expect(phoneOrderProblems(form)).toEqual({});
+    expect(
+      phoneOrderProblems({ ...form, newPhone: "123", lines: [], fulfilment: "delivery" }),
+    ).toMatchObject({
+      newPhone: "Enter the caller's mobile number",
+      lines: "Add at least one product",
+      line: "Enter the house and road",
+      area: "Enter the area",
+    });
+  });
+
+  it("builds the order body with a new customer and clean coupons", () => {
+    expect(phoneOrderBody("o1", "b1", form)).toMatchObject({
+      id: "o1",
+      branchId: "b1",
+      source: "phone",
+      customer: { phone: "01712345678", name: "Karim" },
+      lines: [{ variantId: "v1", qtyMilli: 2000 }],
+      fulfilment: "pickup",
+      couponCodes: ["EID10", "NEW20"],
+      pointsToRedeem: 0,
+    });
+    expect(phoneOrderEstimate(form.lines)).toBe(12_000);
+  });
+});

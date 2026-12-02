@@ -1,0 +1,128 @@
+"use client";
+
+import {
+  ORDER_TRANSITIONS,
+  type OrderDto,
+  type OrderItemDto,
+  type OrderStatus,
+  type Permission,
+} from "@supershop/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+export const orderKeys = {
+  all: ["orders"] as const,
+  list: (query: object) => ["orders", "list", query] as const,
+  one: (id: string) => ["orders", "one", id] as const,
+  codHeld: (query: object) => ["orders", "cod-held", query] as const,
+};
+
+export function useOrder(id: string) {
+  return useQuery({
+    queryKey: orderKeys.one(id),
+    queryFn: () => api.get<OrderDto>(`/orders/${encodeURIComponent(id)}`),
+    refetchInterval: 30_000,
+  });
+}
+
+/** One workflow step on an order; the board and the page refresh after it. */
+export function useOrderStep(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ step, body }: { step: string; body?: unknown }) =>
+      api.post<OrderDto>(`/orders/${encodeURIComponent(id)}/${step}`, body ?? {}),
+    onSuccess: (order) => {
+      queryClient.setQueryData(orderKeys.one(id), order);
+      return queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === "orders" && query.queryKey[1] !== "one",
+      });
+    },
+  });
+}
+
+export type OrderAction =
+  | "confirm"
+  | "start-picking"
+  | "pick"
+  | "pack"
+  | "assign"
+  | "dispatch"
+  | "deliver"
+  | "cancel"
+  | "return";
+
+/**
+ * What the user may do with the order now: the moves `ORDER_TRANSITIONS` allows from its status,
+ * those their permissions cover (the API checks both again).
+ */
+export function orderActions(
+  order: Pick<OrderDto, "status" | "fulfilment" | "assignedTo" | "items">,
+  can: (permission: Permission) => boolean,
+): OrderAction[] {
+  const next: readonly OrderStatus[] = ORDER_TRANSITIONS[order.status];
+  const actions: OrderAction[] = [];
+  if (next.includes("confirmed") && can("order.manage")) actions.push("confirm");
+  if (next.includes("picking") && can("order.pick")) actions.push("start-picking");
+  if (order.status === "picking" && can("order.pick")) {
+    actions.push("pick");
+    if (allPicked(order.items)) actions.push("pack");
+  }
+  if (order.status === "packed" && order.fulfilment === "delivery" && can("order.assign"))
+    actions.push("assign");
+  if (
+    next.includes("out_for_delivery") &&
+    order.fulfilment === "delivery" &&
+    order.assignedTo !== null &&
+    (can("order.assign") || can("order.deliver"))
+  )
+    actions.push("dispatch");
+  if (
+    next.includes("delivered") &&
+    can("order.deliver") &&
+    (order.status === "out_for_delivery" || order.fulfilment === "pickup")
+  )
+    actions.push("deliver");
+  if (next.includes("cancelled") && can("order.manage")) actions.push("cancel");
+  if (next.includes("returned") && can("order.manage")) actions.push("return");
+  return actions;
+}
+
+/** Packing needs every line decided (picked, short, substituted or removed). */
+export function allPicked(items: readonly Pick<OrderItemDto, "status">[]): boolean {
+  return items.length > 0 && items.every((item) => item.status !== "pending");
+}
+
+/** "House 12, Road 3, Station Road 5700 (near the mosque)". */
+export function addressText(address: Readonly<Record<string, unknown>> | null): string | null {
+  if (!address) return null;
+  const text = (key: string) => (typeof address[key] === "string" ? String(address[key]) : "");
+  const main = [text("line"), [text("area"), text("postcode")].filter(Boolean).join(" ")]
+    .filter(Boolean)
+    .join(", ");
+  const landmark = text("landmark");
+  return landmark ? `${main} (near ${landmark})` : main || null;
+}
+
+export const ORDER_STATUS_TONES: Readonly<
+  Record<OrderStatus, "neutral" | "info" | "warning" | "success" | "destructive">
+> = {
+  placed: "warning",
+  confirmed: "info",
+  picking: "info",
+  packed: "info",
+  out_for_delivery: "info",
+  delivered: "success",
+  cancelled: "neutral",
+  returned: "destructive",
+};
+
+/** "3 Dec, 10:00–12:00", or null without a slot. */
+export function slotText(
+  order: Pick<OrderDto, "slotDate" | "slot">,
+  formatDay: (date: string) => string,
+): string | null {
+  if (!order.slotDate) return null;
+  return order.slot
+    ? `${formatDay(order.slotDate)}, ${order.slot.startTime}–${order.slot.endTime}`
+    : formatDay(order.slotDate);
+}
