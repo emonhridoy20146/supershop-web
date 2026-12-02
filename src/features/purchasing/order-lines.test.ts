@@ -1,4 +1,9 @@
-import { milliQty, paisa, type PurchaseOrderLineDto } from "@supershop/shared";
+import {
+  milliQty,
+  paisa,
+  type PurchaseOrderLineDto,
+  type SupplierCostDto,
+} from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
   baseQtyOf,
@@ -7,6 +12,7 @@ import {
   orderLineErrors,
   orderLineOf,
   orderTotal,
+  startingCost,
   type OrderLine,
 } from "./order-lines";
 
@@ -105,5 +111,33 @@ describe("order lines (PUR-03)", () => {
     expect(
       orderLineOf({ ...saved, costPaisa: 29_999, lineTotalPaisa: 1_079_950 }, allowsFraction),
     ).toMatchObject({ costMode: "total", cost: 1_079_950 });
+  });
+});
+
+describe("startingCost (SRM-11)", () => {
+  const expected = (costPaisa: number, source: SupplierCostDto["source"]): SupplierCostDto => ({
+    variant: {
+      id: "v",
+      sku: "P1",
+      name: "Soap",
+      productName: "Soap",
+      unitCode: "pc",
+      trackExpiry: false,
+    },
+    costPaisa,
+    source,
+    priceListId: source === "price_list" ? "l" : null,
+    effectiveFrom: source === "price_list" ? "2026-12-01" : null,
+  });
+
+  it("starts from the supplier's expected cost before the product list's last cost", () => {
+    expect(startingCost(expected(4_400, "price_list"), 4_000)).toBe(4_400);
+    expect(startingCost(expected(4_100, "last_cost"), 4_000)).toBe(4_100);
+  });
+
+  it("falls back to the last cost, then to nothing", () => {
+    expect(startingCost(undefined, 4_000)).toBe(4_000);
+    expect(startingCost(undefined, null)).toBeNull();
+    expect(startingCost(undefined, undefined)).toBeNull();
   });
 });

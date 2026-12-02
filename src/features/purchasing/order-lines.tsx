@@ -12,6 +12,7 @@ import {
   type MilliQty,
   type Paisa,
   type PurchaseOrderLineDto,
+  type SupplierCostDto,
   type VariantDto,
   type VariantSupplierDto,
 } from "@supershop/shared";
@@ -30,6 +31,8 @@ import { itemName } from "@/features/inventory/stock-list";
 import { SelectControl } from "@/features/settings/form-controls";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api } from "@/lib/api";
+import { formatDate } from "@/lib/format";
+import { useSession } from "@/features/auth/session";
 
 /** How a line's cost is entered: per base unit, or the line total exactly as on the bill. */
 export type CostMode = "unit" | "total";
@@ -63,6 +66,43 @@ const fetchTerms = (variantId: string) =>
   api.get<VariantSupplierDto[]>("/supplier-products", { query: { variantId, status: "active" } });
 
 /** The line's quantity in base milli-units, or null when it is not entered. */
+/**
+ * SRM-11: what the supplier is expected to charge today, by product — the approved price list in
+ * force, else what was paid last. Needs `cost.view`; without it the order falls back to the
+ * last cost on the supplier's product list.
+ */
+function useSupplierCosts(supplierId: string | null) {
+  const { can } = useSession();
+  const allowed = supplierId !== null && can("cost.view") && can("supplier.view");
+  const options = {
+    queryKey: ["purchasing", "supplier-costs", supplierId],
+    queryFn: () =>
+      api.get<SupplierCostDto[]>("/supplier-price-lists/current", {
+        query: { supplierId: supplierId ?? "" },
+      }),
+    staleTime: 60_000,
+  };
+  const queryClient = useQueryClient();
+  const query = useQuery({ ...options, enabled: allowed });
+  const costs = new Map((query.data ?? []).map((cost) => [cost.variant.id, cost]));
+  /** The expected cost of one product, waiting for the list when it is still loading. */
+  const costOf = async (variantId: string): Promise<SupplierCostDto | undefined> => {
+    if (!allowed) return undefined;
+    const all = await queryClient.fetchQuery(options).catch(() => []);
+    return all.find((cost) => cost.variant.id === variantId);
+  };
+  return { costs, costOf };
+}
+
+/** The cost a new line starts with: the expected cost, else the last cost on the product list. */
+export function startingCost(
+  expected: SupplierCostDto | undefined,
+  lastCostPaisa: number | null | undefined,
+): Paisa | null {
+  if (expected) return paisa(expected.costPaisa);
+  return lastCostPaisa != null ? paisa(lastCostPaisa) : null;
+}
+
 export function baseQtyOf(line: OrderLine, packs: readonly PackOption[]): MilliQty | null {
   if (line.qty === null || line.qty <= 0) return null;
   if (!line.packId) return line.qty;
@@ -200,6 +240,7 @@ function TermsHint({
 function LineRow({
   line,
   supplierId,
+  expected,
   onChange,
   onRemove,
   errors,
@@ -208,6 +249,7 @@ function LineRow({
 }: {
   line: OrderLine;
   supplierId: string | null;
+  expected: SupplierCostDto | undefined;
   onChange: (line: OrderLine) => void;
   onRemove: () => void;
   errors: Readonly<Record<string, string>>;
@@ -248,6 +290,12 @@ function LineRow({
             )
           ) : null}
         </span>
+        {expected?.source === "price_list" ? (
+          <span className="text-xs text-muted-foreground">
+            Price list <Money value={paisa(expected.costPaisa)} />/{line.item.unitCode}
+            {expected.effectiveFrom ? ` from ${formatDate(expected.effectiveFrom)}` : ""}
+          </span>
+        ) : null}
       </div>
       <div className="flex flex-wrap items-start gap-2 md:justify-end">
         <div className="flex w-28 flex-col gap-0.5">
@@ -389,6 +437,7 @@ export function OrderLinesEditor({
 }) {
   const queryClient = useQueryClient();
   const packsOf = usePackLookup(lines);
+  const expected = useSupplierCosts(supplierId);
 
   const add = async (result: CatalogSearchResultDto | null) => {
     if (!result) return;
@@ -397,7 +446,7 @@ export function OrderLinesEditor({
       return;
     }
     const item = itemRefOf(result);
-    const [variant, terms] = await Promise.all([
+    const [variant, terms, expectedCost] = await Promise.all([
       queryClient
         .fetchQuery({
           queryKey: variantKey(result.variantId),
@@ -412,6 +461,7 @@ export function OrderLinesEditor({
           staleTime: 60_000,
         })
         .catch(() => undefined),
+      expected.costOf(result.variantId),
     ]);
     const supplierTerms = terms?.find((entry) => entry.supplier.id === supplierId);
     const packs = packOptionsOf(variant);
@@ -426,7 +476,7 @@ export function OrderLinesEditor({
         packId: defaultPack?.id ?? null,
         qty: null,
         costMode: "unit",
-        cost: supplierTerms?.lastCostPaisa != null ? paisa(supplierTerms.lastCostPaisa) : null,
+        cost: startingCost(expectedCost, supplierTerms?.lastCostPaisa),
         notes: "",
       },
     ]);
@@ -472,6 +522,7 @@ export function OrderLinesEditor({
                 key={line.key}
                 line={line}
                 supplierId={supplierId}
+                expected={expected.costs.get(line.item.variantId)}
                 onChange={(next) =>
                   onChange(lines.map((entry) => (entry.key === line.key ? next : entry)))
                 }

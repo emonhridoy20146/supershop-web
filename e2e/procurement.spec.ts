@@ -205,5 +205,17 @@ test("requisition → approve → PO; RFQ → quotes → award; price list → a
     .getByRole("button", { name: "Approve" })
     .click();
   await expect(page.getByText("Price list approved")).toBeVisible();
+
+  // A new order from that supplier starts at the approved cost (৳44), not the last one paid.
+  await page.goto("/purchasing/orders/new");
+  await page.getByRole("combobox", { name: "Supplier" }).click();
+  await page.getByPlaceholder(/Search/).fill(first.name);
+  await page
+    .getByRole("option", { name: new RegExp(first.name) })
+    .first()
+    .click();
+  await addProduct(page, "Items", name);
+  await expect(page.getByLabel(/^Cost per .* of/).first()).toHaveValue(/^44(\.00)?$/);
+  await expect(page.getByText(/^Price list ৳44\.00/)).toBeVisible();
   await buyer.context().close();
 });
