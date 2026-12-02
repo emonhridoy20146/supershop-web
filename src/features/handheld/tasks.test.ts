@@ -10,6 +10,9 @@ describe("handheld tasks", () => {
     expect(
       tasksFor((permission) => permission === "putaway.perform").map((task) => task.href),
     ).toEqual(["/m/putaway"]);
+    expect(
+      tasksFor((permission) => permission === "pick.perform").map((task) => task.href),
+    ).toEqual(["/m/pick"]);
   });
 
   it("keeps every task under /m/", () => {

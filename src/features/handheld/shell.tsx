@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, Bike, House, LayoutDashboard, LogOut } from "lucide-react";
+import { ArrowDownToLine, Bike, ClipboardList, House, LayoutDashboard, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -13,6 +13,7 @@ import { tasksFor } from "./tasks";
 const ICONS: Readonly<Record<string, typeof House>> = {
   "/m/delivery": Bike,
   "/m/putaway": ArrowDownToLine,
+  "/m/pick": ClipboardList,
 };
 
 /** Registers the staff service worker for `/m/` (installable, last screens readable offline). */

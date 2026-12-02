@@ -2,6 +2,8 @@ import type { BinDto, PutawayTaskDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
 import { enqueue, isOffline, parseQueue, type QueuedPutaway } from "./putaway-queue";
+import { nextLine } from "./pick";
+import { enqueuePick, parsePickQueue } from "./pick-queue";
 import { binByCode, tasksBySku } from "./scan-match";
 
 const entry = (taskId: string, binCode = "A-01-01-1"): QueuedPutaway => ({
@@ -55,5 +57,37 @@ describe("handheld scan matching", () => {
     const bins = [bin("A-01-01-1"), bin("A-01-01-2")];
     expect(binByCode(bins, "a-01-01-2")?.code).toBe("A-01-01-2");
     expect(binByCode(bins, "Z-9")).toBeNull();
+  });
+});
+
+describe("handheld picking (WMS-05)", () => {
+  const line = (id: string, lineNo: number, pickedMilli: number | null) => ({
+    id,
+    lineNo,
+    pickedMilli,
+  });
+
+  it("walks to the first line not picked or waiting to send, in walking order", () => {
+    const lines = [line("c", 3, null), line("a", 1, 2_000), line("b", 2, null)];
+    expect(nextLine(lines, new Set())?.id).toBe("b");
+    expect(nextLine(lines, new Set(["b"]))?.id).toBe("c");
+    expect(nextLine(lines, new Set(["b", "c"]))).toBeNull();
+  });
+
+  it("keeps one queued count per line, the latest", () => {
+    const entry = (lineId: string, pickedMilli: number) => ({
+      listId: "l",
+      lineId,
+      body: { pickedMilli, productCode: "P1" },
+      label: lineId,
+      queuedAt: "2026-12-02T10:00:00.000Z",
+    });
+    const queue = enqueuePick([entry("x", 1_000), entry("y", 2_000)], entry("x", 3_000));
+    expect(queue.map((queued) => `${queued.lineId}:${queued.body.pickedMilli}`)).toEqual([
+      "y:2000",
+      "x:3000",
+    ]);
+    expect(parsePickQueue(JSON.stringify(queue))).toEqual(queue);
+    expect(parsePickQueue(JSON.stringify([{ lineId: "x" }]))).toEqual([]);
   });
 });
