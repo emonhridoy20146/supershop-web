@@ -17,8 +17,17 @@ describe("safeNextPath", () => {
       undefined,
       "/login?next=/x",
       "/change-password",
+      "/sign-in?next=/my-account",
     ]) {
       expect(safeNextPath(value), String(value)).toBe("/dashboard");
     }
+  });
+});
+
+describe("safeNextPath for customers", () => {
+  it("uses the caller's fallback, such as the customer's account", () => {
+    expect(safeNextPath(null, "/my-account")).toBe("/my-account");
+    expect(safeNextPath("/sign-in", "/my-account")).toBe("/my-account");
+    expect(safeNextPath("/my-account", "/dashboard")).toBe("/my-account");
   });
 });

@@ -6,7 +6,9 @@ import { NextResponse, type NextRequest } from "next/server";
  * 2. Optimistic sign-in redirects on the presence of the session cookie. This is UX only; the
  *    API checks the session on every call and the app returns to sign-in on any 401.
  */
-const PUBLIC_PATHS = new Set(["/login"]);
+const PUBLIC_PATHS = new Set(["/login", "/sign-in"]);
+/** The storefront's own pages: signing in to them is the customer's SMS code (AUTH-04). */
+export const CUSTOMER_PATHS = ["/my-account"];
 /** Public pages whose unguessable token is the credential (06 §3): customer receipt links. */
 const PUBLIC_PREFIXES = ["/r/"];
 const isDevelopment = process.env.NODE_ENV === "development";
@@ -38,7 +40,10 @@ export function proxy(request: NextRequest) {
   const isPublic =
     PUBLIC_PATHS.has(pathname) || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   if (!hasSession && !isPublic) {
-    const login = new URL("/login", request.url);
+    const forCustomers = CUSTOMER_PATHS.some(
+      (path) => pathname === path || pathname.startsWith(`${path}/`),
+    );
+    const login = new URL(forCustomers ? "/sign-in" : "/login", request.url);
     login.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(login);
   }
