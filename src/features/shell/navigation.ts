@@ -1,5 +1,6 @@
 import type { Permission } from "@supershop/shared";
 import {
+  Armchair,
   Banknote,
   BarChart3,
   Bell,
@@ -17,6 +18,7 @@ import {
   MessageSquareText,
   MonitorSmartphone,
   Package,
+  PiggyBank,
   ReceiptText,
   Scale,
   ScrollText,
@@ -412,6 +414,20 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: BookOpen,
         anyOf: ["account.view"],
         keywords: ["journal", "manual entry", "depreciation", "accrual", "reverse", "posting"],
+      },
+      {
+        href: "/accounting/assets",
+        label: "Fixed assets",
+        icon: Armchair,
+        anyOf: ["asset.view"],
+        keywords: ["assets", "depreciation", "furniture", "equipment", "vehicle", "disposal"],
+      },
+      {
+        href: "/accounting/loans",
+        label: "Loans",
+        icon: PiggyBank,
+        anyOf: ["loan.view"],
+        keywords: ["loan", "lease", "instalment", "emi", "interest", "bank loan"],
       },
       {
         href: "/accounting/owner",

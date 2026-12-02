@@ -128,6 +128,16 @@ describe("report centre", () => {
     const found = visibleAreas(REPORT_AREAS, () => true, "balance sheet");
     expect(found.flatMap((area) => area.reports.map((report) => report.href))).toEqual([
       "/reports/balance_sheet",
+      "/reports/consolidated_balance_sheet",
+    ]);
+    // Consolidated reports also need consolidation.view, not only the accounting reports.
+    const accountsOnly = visibleAreas(
+      REPORT_AREAS,
+      (permission) => permission === "report.accounting",
+      "balance sheet",
+    );
+    expect(accountsOnly.flatMap((area) => area.reports.map((report) => report.href))).toEqual([
+      "/reports/balance_sheet",
     ]);
   });
 });

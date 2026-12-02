@@ -59,7 +59,11 @@ export const REPORT_AREAS: readonly {
       title: report.title,
       description: report.description,
       icon: GROUP_ICONS[group],
-      allOf: [REPORT_GROUP_PERMISSIONS[group]],
+      // A report may need more than its group's permission (consolidation, FIN-06).
+      allOf: [
+        REPORT_GROUP_PERMISSIONS[group],
+        ...("permission" in report && report.permission ? [report.permission] : []),
+      ],
     })),
   })),
   {
