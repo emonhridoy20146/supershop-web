@@ -31,3 +31,11 @@ describe("safeNextPath for customers", () => {
     expect(safeNextPath("/my-account", "/dashboard")).toBe("/my-account");
   });
 });
+
+describe("safeNextPath for suppliers", () => {
+  it("never returns to the portal's sign-in screens", () => {
+    expect(safeNextPath("/supplier/login?next=/supplier", "/supplier")).toBe("/supplier");
+    expect(safeNextPath("/supplier/change-password", "/supplier")).toBe("/supplier");
+    expect(safeNextPath("/supplier/bills/abc", "/supplier")).toBe("/supplier/bills/abc");
+  });
+});

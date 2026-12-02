@@ -16,8 +16,12 @@ export function useMe() {
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { identifier: string; password: string }) =>
-      api.post<LoginResultDto>("/auth/login", { ...body, client: "web" }, { branchId: null }),
+    mutationFn: (body: {
+      identifier: string;
+      password: string;
+      /** AUTH-05: supplier-portal users sign in with `supplier`. */
+      audience?: "staff" | "supplier";
+    }) => api.post<LoginResultDto>("/auth/login", { ...body, client: "web" }, { branchId: null }),
     onSuccess: (me) => {
       queryClient.clear();
       queryClient.setQueryData(queryKeys.me, me);

@@ -15,6 +15,7 @@ import { errorMessage } from "@/features/settings/common";
 import { useSupplier, useSupplierMutation } from "./api";
 import { SupplierAccountsTab } from "./supplier-accounts";
 import { SupplierForm } from "./supplier-form";
+import { SupplierPortalTab } from "./supplier-portal-users";
 import { SupplierProductsTab } from "./supplier-products";
 import { SupplierStatementTab } from "./supplier-statement";
 import { termsLabel } from "./suppliers-list";
@@ -101,6 +102,9 @@ export function SupplierPage({ id }: { id: string }) {
             label: "Statement",
             content: <SupplierStatementTab supplierId={data.id} />,
           },
+          ...(can("supplier.portal.manage")
+            ? [{ value: "portal", label: "Portal", content: <SupplierPortalTab supplier={data} /> }]
+            : []),
         ]}
         timeline={{ entityType: "supplier", entityId: data.id }}
       />

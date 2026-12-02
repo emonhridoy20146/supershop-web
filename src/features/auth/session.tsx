@@ -74,14 +74,16 @@ export function SessionProvider({
     [pathname, queryClient, router],
   );
 
-  // Customers sign in to the storefront; the back office and the POS are not theirs.
-  const isCustomer = me.data?.user.type === "customer";
+  // Customers sign in to the storefront and suppliers to their portal (D-124); the back office
+  // and the POS are not theirs.
+  const userType = me.data?.user.type;
   useEffect(() => {
-    if (isCustomer) router.replace("/my-account");
-  }, [isCustomer, router]);
+    if (userType === "customer") router.replace("/my-account");
+    else if (userType === "supplier") router.replace("/supplier");
+  }, [userType, router]);
 
   useEffect(() => {
-    if (me.data?.user.mustChangePassword) {
+    if (me.data?.user.mustChangePassword && me.data.user.type === "staff") {
       router.replace(`/change-password?next=${encodeURIComponent(pathname)}`);
     }
   }, [me.data, pathname, router]);
@@ -131,7 +133,13 @@ export function SessionProvider({
       </div>
     );
   }
-  if (!session || session.me.user.mustChangePassword || isCustomer) return fallback;
+  if (
+    !session ||
+    session.me.user.mustChangePassword ||
+    userType === "customer" ||
+    userType === "supplier"
+  )
+    return fallback;
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }
 

@@ -5,7 +5,9 @@ export function safeNextPath(value: string | null | undefined, fallback = "/dash
   if (
     value.startsWith("/login") ||
     value.startsWith("/sign-in") ||
-    value.startsWith("/change-password")
+    value.startsWith("/change-password") ||
+    value.startsWith("/supplier/login") ||
+    value.startsWith("/supplier/change-password")
   )
     return fallback;
   return value;

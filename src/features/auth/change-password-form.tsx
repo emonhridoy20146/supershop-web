@@ -28,8 +28,9 @@ type Values = z.input<typeof schema>;
 export function ChangePasswordForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = safeNextPath(params.get("next"));
   const me = useMe();
+  const supplier = me.data?.user.type === "supplier";
+  const next = safeNextPath(params.get("next"), supplier ? "/supplier" : "/dashboard");
   const change = useChangePassword();
   const logout = useLogout();
   const [formError, setFormError] = useState<string | null>(null);
@@ -111,7 +112,11 @@ export function ChangePasswordForm() {
       {required ? (
         <Button
           variant="ghost"
-          onClick={() => logout.mutate(undefined, { onSettled: () => router.replace("/login") })}
+          onClick={() =>
+            logout.mutate(undefined, {
+              onSettled: () => router.replace(supplier ? "/supplier/login" : "/login"),
+            })
+          }
         >
           Sign out instead
         </Button>
