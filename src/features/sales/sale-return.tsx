@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  REFUND_CHANNEL_VALUES,
   formatQty,
   milliQty,
   PAYMENT_METHOD_LABELS,
@@ -347,7 +348,12 @@ export function SaleReturnNew({ saleId }: { saleId: string }) {
   return <ReturnForm sale={sale.data} />;
 }
 
-const REFUND_TO_LABELS = { cash: "Cash", store_credit: "Store credit" } as const;
+/** Where a refund went; `cod`: taken off the cash on delivery still to collect. */
+const REFUND_TO_LABELS: Readonly<Record<(typeof REFUND_CHANNEL_VALUES)[number], string>> = {
+  cash: "Cash",
+  store_credit: "Store credit",
+  cod: "Off the cash to collect",
+};
 
 /** A recorded return: what came back and where the money went. */
 export function SaleReturnPage({ id }: { id: string }) {

@@ -3,7 +3,7 @@
 import {
   PAYMENT_ACCOUNT_METHODS,
   PAYMENT_METHOD_LABELS,
-  PAYMENT_METHODS,
+  COUNTER_PAYMENT_METHODS,
   type PaymentAccount,
   type PaymentAccountMethod,
   type FileDto,
@@ -35,7 +35,7 @@ export function MethodsEditor({
   return (
     <fieldset id={id} className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
       <legend className="sr-only">Payment methods taken</legend>
-      {PAYMENT_METHODS.map((method) => {
+      {COUNTER_PAYMENT_METHODS.map((method) => {
         const checked = value.includes(method);
         return (
           <label
@@ -48,7 +48,9 @@ export function MethodsEditor({
               onCheckedChange={(next) =>
                 onChange(
                   next === true
-                    ? PAYMENT_METHODS.filter((entry) => entry === method || value.includes(entry))
+                    ? COUNTER_PAYMENT_METHODS.filter(
+                        (entry) => entry === method || value.includes(entry),
+                      )
                     : value.filter((entry) => entry !== method),
                 )
               }
