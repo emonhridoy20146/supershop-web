@@ -23,10 +23,25 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { orderKeys, ORDER_STATUS_TONES, slotText } from "./api";
+import { isLate, orderKeys, ORDER_STATUS_TONES, whenText } from "./api";
 
 export function OrderStatusBadge({ status }: { status: OrderDto["status"] }) {
   return <Badge tone={ORDER_STATUS_TONES[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
+}
+
+/** ONL-20/21: the slot or speed, the expected time, and whether it is late. */
+function WhenCell({ order }: { order: OrderDto }) {
+  const late = isLate(order);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5">
+      {whenText(order, formatDate)}
+      {order.etaAt ? (
+        <span className={late ? "text-destructive-strong" : "text-muted-foreground"}>
+          {late ? "late, " : ""}by {formatDateTime(order.etaAt)}
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 /** "Delivery · Phone" — how it goes out and where it came from. */
@@ -82,11 +97,11 @@ export function OrderBoard() {
     {
       id: "slot",
       header: "When",
-      cell: ({ row }) => slotText(row.original, formatDate) ?? "As soon as ready",
+      cell: ({ row }) => <WhenCell order={row.original} />,
       meta: {
         label: "When",
         sortField: "slotDate",
-        csv: (entry) => slotText(entry, formatDate) ?? "",
+        csv: (entry) => whenText(entry, formatDate),
       },
     },
     {
@@ -257,8 +272,7 @@ export function OrderBoard() {
               ) : null}
             </span>
             <span className="text-sm text-muted-foreground">
-              {slotText(entry, formatDate) ?? "As soon as ready"} ·{" "}
-              <Money value={paisa(entry.totalPaisa)} />
+              <WhenCell order={entry} /> · <Money value={paisa(entry.totalPaisa)} />
             </span>
           </div>
         )}

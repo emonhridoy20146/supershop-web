@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  DELIVERY_SPEED_LABELS,
   formatQty,
   milliQty,
   ORDER_STATUS_LABELS,
@@ -158,10 +159,18 @@ export function StoreOrderPage({ id }: { id: string }) {
             ) : (
               <p>At {data.branch.name}</p>
             )}
-            {data.slotDate ? (
+            {data.fulfilment === "delivery" && data.speed && data.speed !== "scheduled" ? (
+              <p>{DELIVERY_SPEED_LABELS[data.speed]} delivery</p>
+            ) : data.slotDate ? (
               <p>
                 {formatDate(data.slotDate)}
                 {data.slot ? `, ${data.slot.startTime}–${data.slot.endTime}` : ""}
+              </p>
+            ) : null}
+            {data.etaAt && !["delivered", "cancelled", "returned"].includes(data.status) ? (
+              <p className="font-medium">
+                {data.fulfilment === "pickup" ? "Ready by" : "Expected by"}{" "}
+                {formatDateTime(data.etaAt)}
               </p>
             ) : null}
             <p>

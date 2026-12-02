@@ -25,7 +25,7 @@ import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { addressText, orderKeys, slotText, useOrderStep } from "./api";
+import { addressText, isLate, orderKeys, useOrderStep, whenText } from "./api";
 import { OrderStatusBadge } from "./board";
 import { DeliverForm } from "./order-page";
 
@@ -140,7 +140,13 @@ function DeliveryCard({ order, onDeliver }: { order: OrderDto; onDeliver: () => 
               </span>
             ) : null}
             <span className="text-muted-foreground">
-              {slotText(order, formatDate) ?? "As soon as ready"}
+              {whenText(order, formatDate)}
+              {order.etaAt ? (
+                <span className={isLate(order) ? " text-destructive-strong" : ""}>
+                  {" "}
+                  · {isLate(order) ? "late, " : ""}by {formatDateTime(order.etaAt)}
+                </span>
+              ) : null}
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-2 rounded-md bg-muted px-3 py-2">

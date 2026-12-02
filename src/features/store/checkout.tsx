@@ -2,18 +2,21 @@
 
 import {
   checkoutQuoteBodySchema,
+  DELIVERY_SPEED_LABELS,
   formatBDT,
   paisa,
   SUBSTITUTION_PREFERENCE_LABELS,
   SUBSTITUTION_PREFERENCES,
   uuidv7,
   type CheckoutProblem,
+  type DeliverySpeed,
   type OrderFulfilment,
   type OrderPaymentMethod,
   type StoreOrderDto,
   type StoreAccountDto,
   type StoreQuoteDto,
   type StoreSlotDto,
+  type StoreZoneDto,
   type SubstitutionPreference,
 } from "@supershop/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMe } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import {
   addressBody,
   AddressFields,
@@ -48,6 +51,8 @@ export interface CheckoutForm {
   readonly fulfilment: OrderFulfilment;
   /** ONL-35: where to deliver. */
   readonly address: AddressInput;
+  /** ONL-21: a time slot, express or next day (delivery only). */
+  readonly speed: DeliverySpeed;
   readonly slot: string;
   readonly paymentMethod: OrderPaymentMethod;
   readonly couponCodes: readonly string[];
@@ -56,6 +61,28 @@ export interface CheckoutForm {
   readonly contactName: string;
   /** ONL-19: what the shop does when a product is out at picking. */
   readonly substitutionPreference: SubstitutionPreference;
+}
+
+/** ONL-21: the speeds the address's zone offers, with what each costs and means. */
+export function speedOptions(
+  zone: Pick<StoreZoneDto, "express" | "nextDay"> | null,
+): { value: DeliverySpeed; label: string; note: string }[] {
+  const options: { value: DeliverySpeed; label: string; note: string }[] = [
+    { value: "scheduled", label: DELIVERY_SPEED_LABELS.scheduled, note: "Choose a time below" },
+  ];
+  if (zone?.express)
+    options.push({
+      value: "express",
+      label: DELIVERY_SPEED_LABELS.express,
+      note: `Within ${zone.express.minutes} minutes, ${formatBDT(paisa(zone.express.surchargePaisa))} extra`,
+    });
+  if (zone?.nextDay)
+    options.push({
+      value: "next_day",
+      label: DELIVERY_SPEED_LABELS.next_day,
+      note: "Any time tomorrow",
+    });
+  return options;
 }
 
 /** ONL-19: what each choice means for the shopper. */
@@ -77,8 +104,12 @@ export function checkoutBody(branchId: string, form: CheckoutForm) {
   return {
     branchId,
     fulfilment: form.fulfilment,
-    ...(form.fulfilment === "delivery" ? { address: addressBody(form.address) } : {}),
-    ...(slotId && slotDate ? { slotId, slotDate } : {}),
+    ...(form.fulfilment === "delivery"
+      ? { address: addressBody(form.address), speed: form.speed }
+      : {}),
+    ...(slotId && slotDate && (form.fulfilment === "pickup" || form.speed === "scheduled")
+      ? { slotId, slotDate }
+      : {}),
     paymentMethod: form.paymentMethod,
     couponCodes: [...form.couponCodes],
     pointsToRedeem: Number.isSafeInteger(points) && points > 0 ? points : 0,
@@ -185,6 +216,7 @@ function Checkout({ contactName }: { contactName: string }) {
   const [form, setForm] = useState<CheckoutForm>({
     fulfilment: canDeliver || !branch?.pickup ? "delivery" : "pickup",
     address: EMPTY_ADDRESS,
+    speed: "scheduled",
     slot: "",
     paymentMethod: "cod",
     substitutionPreference: "call_me",
@@ -233,6 +265,7 @@ function Checkout({ contactName }: { contactName: string }) {
   const days = slotsByDay(slots.data ?? []);
   const refused = blockedProblems(place.error);
   const shown: StoreQuoteDto | undefined = quote.data;
+  const speeds = speedOptions(shown?.zone ?? null);
 
   if (store.count === 0)
     return (
@@ -361,8 +394,33 @@ function Checkout({ contactName }: { contactName: string }) {
           <CardHeader>
             <CardTitle className="text-base">2. When</CardTitle>
           </CardHeader>
-          <CardContent>
-            {slots.isPending ? (
+          <CardContent className="flex flex-col gap-4">
+            {form.fulfilment === "delivery" && speeds.length > 1 ? (
+              <fieldset className="grid gap-2 sm:grid-cols-3">
+                <legend className="mb-1 text-sm font-medium">How fast</legend>
+                {speeds.map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                  >
+                    <input
+                      type="radio"
+                      name="speed"
+                      value={option.value}
+                      checked={form.speed === option.value}
+                      onChange={() => set({ speed: option.value })}
+                      className="mt-1 accent-primary"
+                    />
+                    <span className="flex flex-col">
+                      <span className="font-medium">{option.label}</span>
+                      <span className="text-xs text-muted-foreground">{option.note}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
+            {form.fulfilment === "delivery" &&
+            form.speed !== "scheduled" ? null : slots.isPending ? (
               <PageSkeleton rows={2} />
             ) : days.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -662,6 +720,11 @@ function Review({
           </dd>
         </div>
       </dl>
+      {quote.etaAt ? (
+        <p className="text-sm">
+          {pickup ? "Ready by" : "Expected by"} {formatDateTime(quote.etaAt)}
+        </p>
+      ) : null}
       {quote.pointsEarned > 0 ? (
         <p className="text-xs text-muted-foreground">
           You earn {quote.pointsEarned} point{quote.pointsEarned === 1 ? "" : "s"} with this order.

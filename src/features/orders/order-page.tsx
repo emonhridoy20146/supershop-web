@@ -64,7 +64,8 @@ import {
   addressText,
   allPicked,
   orderActions,
-  slotText,
+  isLate,
+  whenText,
   useOrder,
   useOrderStep,
   type OrderAction,
@@ -213,10 +214,25 @@ export function StaffOrderPage({ id }: { id: string }) {
         facts={[
           { label: "Placed", value: formatDateTime(data.placedAt) },
           { label: "How", value: orderKind(data) },
-          {
-            label: "When",
-            value: slotText(data, formatDate) ?? "As soon as ready",
-          },
+          { label: "When", value: whenText(data, formatDate) },
+          ...(data.etaAt
+            ? [
+                {
+                  label: data.fulfilment === "pickup" ? "Ready by" : "Expected",
+                  value: (
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {formatDateTime(data.etaAt)}
+                      {isLate(data) ? <Badge tone="destructive">Late</Badge> : null}
+                      {data.delayNotifiedAt ? (
+                        <span className="text-xs text-muted-foreground">
+                          (customer told {formatDateTime(data.delayNotifiedAt)})
+                        </span>
+                      ) : null}
+                    </span>
+                  ),
+                },
+              ]
+            : []),
           { label: "Total", value: <Money value={paisa(data.totalPaisa)} /> },
           ...(data.substitutionPreference
             ? [

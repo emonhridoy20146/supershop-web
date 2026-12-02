@@ -8,6 +8,8 @@ import {
   lineAmount,
   milliQty,
   normalizeBdPhone,
+  DELIVERY_SPEED_LABELS,
+  DELIVERY_SPEEDS,
   ORDER_SOURCE_LABELS,
   paisa,
   STAFF_ORDER_SOURCES,
@@ -16,6 +18,7 @@ import {
   uuidv7,
   type CatalogSearchResultDto,
   type CustomerDto,
+  type DeliverySpeed,
   type MilliQty,
   type OrderDto,
   type OrderFulfilment,
@@ -70,6 +73,8 @@ export interface PhoneOrderForm {
   readonly fulfilment: OrderFulfilment;
   /** ONL-35: where to deliver. */
   readonly address: AddressInput;
+  /** ONL-21: a time slot, express or next day (delivery only). */
+  readonly speed: DeliverySpeed;
   readonly slot: string;
   readonly paymentMethod: OrderPaymentMethod;
   /** ONL-19: what to do when a product is out at picking. */
@@ -122,8 +127,12 @@ export function phoneOrderBody(id: string, branchId: string, form: PhoneOrderFor
     })),
     substitutionPreference: form.substitutionPreference,
     fulfilment: form.fulfilment,
-    ...(form.fulfilment === "delivery" ? { address: addressBody(form.address) } : {}),
-    ...(slotId && slotDate ? { slotId, slotDate } : {}),
+    ...(form.fulfilment === "delivery"
+      ? { address: addressBody(form.address), speed: form.speed }
+      : {}),
+    ...(slotId && slotDate && (form.fulfilment === "pickup" || form.speed === "scheduled")
+      ? { slotId, slotDate }
+      : {}),
     paymentMethod: form.paymentMethod,
     couponCodes: [...new Set(coupons)],
     pointsToRedeem: form.points.trim() ? Number(form.points) : 0,
@@ -157,6 +166,7 @@ export function PhoneOrderNew() {
     lines: [],
     fulfilment: "delivery",
     address: EMPTY_ADDRESS,
+    speed: "scheduled",
     slot: "",
     paymentMethod: "cod",
     substitutionPreference: "call_me",
@@ -409,21 +419,41 @@ export function PhoneOrderNew() {
                   problem={(key) => shown(key)}
                 />
               ) : null}
-              <Field id="order-slot" label="When">
-                <SelectControl
-                  id="order-slot"
-                  value={form.slot}
-                  onChange={(value) => set({ slot: value })}
-                  placeholder={days.length === 0 ? "As soon as ready" : "Choose a time"}
-                  noneLabel="As soon as ready"
-                  options={days.flatMap((day) =>
-                    day.slots.map((slot) => ({
-                      value: slotKey(slot),
-                      label: `${formatDate(day.date)}, ${slot.startTime}–${slot.endTime} (${slot.remaining} left)`,
-                    })),
-                  )}
-                />
-              </Field>
+              {form.fulfilment === "delivery" ? (
+                <Field
+                  id="order-speed"
+                  label="How fast"
+                  hint="Express and next day only where the zone offers them"
+                >
+                  <SelectControl
+                    id="order-speed"
+                    value={form.speed}
+                    onChange={(value) => set({ speed: value as DeliverySpeed })}
+                    placeholder="How fast"
+                    options={DELIVERY_SPEEDS.map((value) => ({
+                      value,
+                      label: DELIVERY_SPEED_LABELS[value],
+                    }))}
+                  />
+                </Field>
+              ) : null}
+              {form.fulfilment === "delivery" && form.speed !== "scheduled" ? null : (
+                <Field id="order-slot" label="When">
+                  <SelectControl
+                    id="order-slot"
+                    value={form.slot}
+                    onChange={(value) => set({ slot: value })}
+                    placeholder={days.length === 0 ? "As soon as ready" : "Choose a time"}
+                    noneLabel="As soon as ready"
+                    options={days.flatMap((day) =>
+                      day.slots.map((slot) => ({
+                        value: slotKey(slot),
+                        label: `${formatDate(day.date)}, ${slot.startTime}–${slot.endTime} (${slot.remaining} left)`,
+                      })),
+                    )}
+                  />
+                </Field>
+              )}
             </CardContent>
           </Card>
         </div>

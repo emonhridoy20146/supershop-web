@@ -112,6 +112,34 @@ export const ORDER_STATUS_TONES: Readonly<
 };
 
 /** "3 Dec, 10:00–12:00", or null without a slot. */
+const OPEN_STATUSES: ReadonlySet<string> = new Set([
+  "placed",
+  "confirmed",
+  "picking",
+  "packed",
+  "out_for_delivery",
+]);
+
+/** ONL-21: when it goes out — the slot, express, next day, or as soon as ready. */
+export function whenText(
+  order: Pick<OrderDto, "slotDate" | "slot" | "fulfilment" | "speed">,
+  formatDay: (date: string) => string,
+): string {
+  if (order.fulfilment === "delivery" && order.speed === "express") return "Express";
+  if (order.fulfilment === "delivery" && order.speed === "next_day")
+    return order.slotDate ? `Next day, ${formatDay(order.slotDate)}` : "Next day";
+  return slotText(order, formatDay) ?? "As soon as ready";
+}
+
+/** ONL-20: an open order past its expected time. */
+export function isLate(order: Pick<OrderDto, "status" | "etaAt">, now: Date = new Date()): boolean {
+  return (
+    OPEN_STATUSES.has(order.status) &&
+    Boolean(order.etaAt) &&
+    new Date(order.etaAt ?? "").getTime() < now.getTime()
+  );
+}
+
 export function slotText(
   order: Pick<OrderDto, "slotDate" | "slot">,
   formatDay: (date: string) => string,

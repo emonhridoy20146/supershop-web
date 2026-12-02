@@ -2,7 +2,7 @@ import type { CatalogSearchResultDto, OrderDto, OrderItemDto, Permission } from 
 import { describe, expect, it } from "vitest";
 import { EMPTY_ADDRESS } from "@/features/store/address";
 import { orderTone } from "@/features/store/my-account";
-import { addressText, allPicked, orderActions, slotText } from "./api";
+import { isLate, whenText, addressText, allPicked, orderActions, slotText } from "./api";
 import { orderKind } from "./board";
 import { deliveryOrder, heldTotal, type CodHeldRow } from "./deliveries";
 import { initialPick, isWeighed, pickBody, substituteProblem } from "./order-page";
@@ -99,6 +99,31 @@ describe("order text", () => {
   });
 });
 
+describe("speed and lateness (ONL-20, ONL-21)", () => {
+  const base = { slotDate: null, slot: null, fulfilment: "delivery", speed: "scheduled" } as const;
+  it("says how it goes out", () => {
+    expect(whenText({ ...base, speed: "express" }, (d) => d)).toBe("Express");
+    expect(whenText({ ...base, speed: "next_day", slotDate: "2026-12-03" }, (d) => d)).toBe(
+      "Next day, 2026-12-03",
+    );
+    expect(whenText(base, (d) => d)).toBe("As soon as ready");
+    expect(
+      whenText(
+        { ...base, slotDate: "2026-12-03", slot: { startTime: "10:00", endTime: "12:00" } },
+        (d) => d,
+      ),
+    ).toBe("2026-12-03, 10:00–12:00");
+  });
+
+  it("is late only while open and past the expected time", () => {
+    const now = new Date("2026-12-02T10:00:00Z");
+    expect(isLate({ status: "packed", etaAt: "2026-12-02T09:30:00Z" }, now)).toBe(true);
+    expect(isLate({ status: "packed", etaAt: "2026-12-02T10:30:00Z" }, now)).toBe(false);
+    expect(isLate({ status: "delivered", etaAt: "2026-12-02T09:30:00Z" }, now)).toBe(false);
+    expect(isLate({ status: "placed", etaAt: null }, now)).toBe(false);
+  });
+});
+
 describe("picking", () => {
   it("starts from the ordered quantity and sends lines with one", () => {
     const items = [item("a", "pending", 2000), item("b", "short", 3000)];
@@ -191,6 +216,7 @@ describe("phone orders", () => {
     lines: [{ item: soap, qtyMilli: 2000 }],
     fulfilment: "pickup",
     address: EMPTY_ADDRESS,
+    speed: "scheduled",
     slot: "",
     paymentMethod: "cod",
     substitutionPreference: "skip",

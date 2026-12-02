@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  formatBDT,
   paisa,
   uuidv7,
   WEEKDAY_LABELS,
@@ -38,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
@@ -60,6 +62,22 @@ export function OnlineShopNav() {
 // ---------------------------------------------------------------------------------------------
 // Zones (ONL-03)
 
+/** ONL-21: the speeds a zone offers, in words. */
+export function zoneSpeedsText(
+  zone: Pick<
+    DeliveryZoneDto,
+    "expressEnabled" | "expressSurchargePaisa" | "expressMinutes" | "nextDayEnabled"
+  >,
+): string {
+  const speeds = ["Time slots"];
+  if (zone.expressEnabled)
+    speeds.push(
+      `express within ${minutesText(zone.expressMinutes ?? 60)} (+${formatBDT(paisa(zone.expressSurchargePaisa ?? 0))})`,
+    );
+  if (zone.nextDayEnabled) speeds.push("next day");
+  return speeds.join(" · ");
+}
+
 /** Why the zone cannot be saved, by field. */
 export function zoneProblems(input: {
   name: string;
@@ -67,6 +85,8 @@ export function zoneProblems(input: {
   postcodes: readonly string[];
   fee: number | null;
   minimum: number | null;
+  /** ONL-21: express is optional; when on it needs a surcharge (0 for none) and minutes. */
+  express?: { enabled: boolean; surcharge: number | null; minutes: string };
 }): Record<string, string> {
   const problems: Record<string, string> = {};
   if (!input.name.trim()) problems.name = "Enter a name";
@@ -76,6 +96,13 @@ export function zoneProblems(input: {
   if (bad) problems.postcodes = `${bad} is not a 4-digit postcode`;
   if (input.fee === null) problems.fee = "Enter the delivery fee (0 for free)";
   if (input.minimum === null) problems.minimum = "Enter the minimum order (0 for none)";
+  if (input.express?.enabled) {
+    if (input.express.surcharge === null)
+      problems.expressSurcharge = "Enter the express surcharge (0 for none)";
+    const minutes = Number(input.express.minutes);
+    if (!Number.isInteger(minutes) || minutes < 15 || minutes > 720)
+      problems.expressMinutes = "From 15 minutes to 12 hours (720)";
+  }
   return problems;
 }
 
@@ -95,10 +122,21 @@ function ZoneForm({
   const [postcodes, setPostcodes] = useState(zone?.postcodes.join(", ") ?? "");
   const [fee, setFee] = useState<Paisa | null>(zone ? paisa(zone.feePaisa) : null);
   const [minimum, setMinimum] = useState<Paisa | null>(paisa(zone?.minOrderPaisa ?? 0));
+  const [express, setExpress] = useState(zone?.expressEnabled ?? false);
+  const [surcharge, setSurcharge] = useState<Paisa | null>(paisa(zone?.expressSurchargePaisa ?? 0));
+  const [minutes, setMinutes] = useState(String(zone?.expressMinutes ?? 60));
+  const [nextDay, setNextDay] = useState(zone?.nextDayEnabled ?? true);
   const [tried, setTried] = useState(false);
   const areaList = splitList(areas);
   const postcodeList = splitList(postcodes);
-  const problems = zoneProblems({ name, areas: areaList, postcodes: postcodeList, fee, minimum });
+  const problems = zoneProblems({
+    name,
+    areas: areaList,
+    postcodes: postcodeList,
+    fee,
+    minimum,
+    express: { enabled: express, surcharge, minutes },
+  });
   const shown = (key: string) => (tried ? problems[key] : undefined);
   return (
     <form
@@ -114,6 +152,11 @@ function ZoneForm({
           postcodes: postcodeList,
           feePaisa: fee,
           minOrderPaisa: minimum,
+          expressEnabled: express,
+          ...(express
+            ? { expressSurchargePaisa: surcharge ?? paisa(0), expressMinutes: Number(minutes) }
+            : {}),
+          nextDayEnabled: nextDay,
         };
         mutation.mutate(
           zone
@@ -186,6 +229,52 @@ function ZoneForm({
           <MoneyInput id="zone-minimum" value={minimum} onChange={setMinimum} />
         </Field>
       </div>
+      <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+        <legend className="px-1 text-sm font-medium">Delivery speeds</legend>
+        <p className="text-xs text-muted-foreground">
+          Orders can always choose a delivery time slot. These add faster or later options.
+        </p>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span className="flex flex-col">
+            <span className="font-medium">Express</span>
+            <span className="text-xs text-muted-foreground">
+              Delivered within the minutes below, for the fee plus a surcharge
+            </span>
+          </span>
+          <Switch checked={express} onCheckedChange={setExpress} aria-label="Express delivery" />
+        </label>
+        {express ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              id="zone-express-surcharge"
+              label="Express surcharge"
+              hint="On top of the delivery fee."
+              error={shown("expressSurcharge")}
+            >
+              <MoneyInput id="zone-express-surcharge" value={surcharge} onChange={setSurcharge} />
+            </Field>
+            <Field
+              id="zone-express-minutes"
+              label="Delivered within (minutes)"
+              error={shown("expressMinutes")}
+            >
+              <Input
+                id="zone-express-minutes"
+                inputMode="numeric"
+                value={minutes}
+                onChange={(event) => setMinutes(event.target.value)}
+              />
+            </Field>
+          </div>
+        ) : null}
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span className="flex flex-col">
+            <span className="font-medium">Next day</span>
+            <span className="text-xs text-muted-foreground">Any time tomorrow, no slot</span>
+          </span>
+          <Switch checked={nextDay} onCheckedChange={setNextDay} aria-label="Next-day delivery" />
+        </label>
+      </fieldset>
       <FormError message={mutation.error ? errorMessage(mutation.error) : null} />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
@@ -277,6 +366,7 @@ export function DeliveryZones() {
                   <dd className="tabular-nums">{zone.openOrders}</dd>
                 </div>
               </dl>
+              <p className="text-xs text-muted-foreground">{zoneSpeedsText(zone)}</p>
               {manage ? (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => setEditing(zone)}>

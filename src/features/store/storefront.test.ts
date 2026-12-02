@@ -14,6 +14,7 @@ import {
   creditBlock,
   pointsProblem,
   checkoutBody,
+  speedOptions,
   formProblem,
   slotKey,
   slotsByDay,
@@ -55,6 +56,7 @@ const card: StoreProductCardDto = {
 const form: CheckoutForm = {
   fulfilment: "delivery",
   address: { ...EMPTY_ADDRESS, line: "House 12, Road 3", area: "Station Road" },
+  speed: "scheduled",
   slot: "",
   paymentMethod: "cod",
   couponCodes: [],
@@ -209,6 +211,7 @@ describe("checkout", () => {
         division: "Rajshahi",
         postcode: "5700",
       },
+      speed: "scheduled",
       slotId: "s1",
       slotDate: "2026-12-03",
       paymentMethod: "cod",
@@ -221,6 +224,22 @@ describe("checkout", () => {
     const pickup = checkoutBody("b1", { ...form, fulfilment: "pickup" });
     expect(pickup).not.toHaveProperty("address");
     expect(pickup.pointsToRedeem).toBe(0);
+  });
+
+  it("sends a slot only for a scheduled delivery (ONL-21)", () => {
+    const express = checkoutBody("b1", { ...form, speed: "express", slot: "s1|2026-12-03" });
+    expect(express.speed).toBe("express");
+    expect(express).not.toHaveProperty("slotId");
+    const pickup = checkoutBody("b1", { ...form, fulfilment: "pickup", slot: "s1|2026-12-03" });
+    expect(pickup).not.toHaveProperty("speed");
+    expect(pickup).toMatchObject({ slotId: "s1", slotDate: "2026-12-03" });
+  });
+
+  it("offers only the speeds the zone has", () => {
+    expect(speedOptions(null).map((option) => option.value)).toEqual(["scheduled"]);
+    const options = speedOptions({ express: { surchargePaisa: 2000, minutes: 45 }, nextDay: true });
+    expect(options.map((option) => option.value)).toEqual(["scheduled", "express", "next_day"]);
+    expect(options[1]?.note).toBe("Within 45 minutes, ৳20.00 extra");
   });
 
   it("asks for the address before a quote", () => {

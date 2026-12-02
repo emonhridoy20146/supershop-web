@@ -1,6 +1,6 @@
 import type { DeliverySlotDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
-import { slotProblems, slotsByWeekday, zoneProblems } from "./delivery-setup";
+import { slotProblems, slotsByWeekday, zoneProblems, zoneSpeedsText } from "./delivery-setup";
 import { instantToLocal, localToInstant, minutesText, splitList } from "./setup-api";
 import { bannerProblems, moveItem } from "./storefront-setup";
 
@@ -46,6 +46,28 @@ describe("zones and slots", () => {
     expect(zoneProblems({ name: "A", areas: [], postcodes: [], fee: 0, minimum: 0 }).areas).toBe(
       "List at least one area or postcode",
     );
+  });
+
+  it("checks express settings only when express is on (ONL-21)", () => {
+    const zone = { name: "A", areas: ["X"], postcodes: [], fee: 0, minimum: 0 };
+    expect(
+      zoneProblems({ ...zone, express: { enabled: false, surcharge: null, minutes: "" } }),
+    ).toEqual({});
+    expect(
+      zoneProblems({ ...zone, express: { enabled: true, surcharge: null, minutes: "10" } }),
+    ).toEqual({
+      expressSurcharge: "Enter the express surcharge (0 for none)",
+      expressMinutes: "From 15 minutes to 12 hours (720)",
+    });
+    expect(
+      zoneSpeedsText({
+        expressEnabled: true,
+        expressSurchargePaisa: 3000,
+        expressMinutes: 90,
+        nextDayEnabled: true,
+      }),
+    ).toBe("Time slots · express within 1 h 30 min (+৳30.00) · next day");
+    expect(zoneSpeedsText({ expressEnabled: false, nextDayEnabled: false })).toBe("Time slots");
   });
 
   it("checks a slot's window, places and cut-off", () => {
