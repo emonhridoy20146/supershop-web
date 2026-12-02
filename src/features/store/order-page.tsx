@@ -8,16 +8,23 @@ import {
   type OrderFulfilment,
   type OrderStatus,
 } from "@supershop/shared";
-import { Check, PackageCheck } from "lucide-react";
+import { Check, PackageCheck, RotateCcw, XCircle } from "lucide-react";
 import Link from "next/link";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Money } from "@/components/money";
+import { errorMessage } from "@/features/settings/common";
 import { ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { useStoreOrder } from "./api";
+import { storeApi, storeKeys, useStoreOrder } from "./api";
+import { useStore } from "./store-state";
 
 /** The steps an order goes through; a pickup is handed over at the shop (ONL-05). */
 export function orderSteps(fulfilment: OrderFulfilment): readonly OrderStatus[] {
@@ -199,9 +206,77 @@ export function StoreOrderPage({ id }: { id: string }) {
           </CardContent>
         </Card>
       </div>
-      <Button asChild variant="outline" className="self-start">
+      <OrderActions orderId={data.id} status={data.status} number={data.number} />
+    </div>
+  );
+}
+
+/** The customer cancels while the shop has not confirmed, or puts the same items in the cart. */
+function OrderActions({
+  orderId,
+  status,
+  number,
+}: {
+  orderId: string;
+  status: OrderStatus;
+  number: string;
+}) {
+  const router = useRouter();
+  const store = useStore();
+  const queryClient = useQueryClient();
+  const [cancelling, setCancelling] = useState(false);
+  const cancel = useMutation({
+    mutationFn: () => storeApi.cancelOrder(orderId),
+    onSuccess: (order) => {
+      queryClient.setQueryData(storeKeys.order(orderId), order);
+      void queryClient.invalidateQueries({ queryKey: ["store", "my-orders"] });
+      setCancelling(false);
+      toast.success(`Order ${number} is cancelled`);
+    },
+    onError: (error) => {
+      setCancelling(false);
+      toast.error(errorMessage(error));
+      void queryClient.invalidateQueries({ queryKey: storeKeys.order(orderId) });
+    },
+  });
+  const reorder = useMutation({
+    mutationFn: () => storeApi.reorder(orderId),
+    onSuccess: (cart) => {
+      store.adoptServerCart(cart);
+      router.push("/cart");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        variant="outline"
+        disabled={reorder.isPending}
+        aria-busy={reorder.isPending}
+        onClick={() => reorder.mutate()}
+      >
+        <RotateCcw aria-hidden />
+        Order again
+      </Button>
+      {status === "placed" ? (
+        <Button variant="outline" onClick={() => setCancelling(true)}>
+          <XCircle aria-hidden />
+          Cancel order
+        </Button>
+      ) : null}
+      <Button asChild variant="ghost">
         <Link href="/">Keep shopping</Link>
       </Button>
+      <ConfirmDialog
+        open={cancelling}
+        onOpenChange={setCancelling}
+        title={`Cancel order ${number}?`}
+        description="The shop has not started on it yet. Nothing is charged."
+        confirmLabel="Cancel the order"
+        destructive
+        pending={cancel.isPending}
+        onConfirm={() => cancel.mutate()}
+      />
     </div>
   );
 }

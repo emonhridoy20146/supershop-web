@@ -113,7 +113,22 @@ export function useStoreOrder(id: string) {
   });
 }
 
+/** The customer's own orders, newest first. */
+export function useMyOrders(page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["store", "my-orders", page] as const,
+    queryFn: () =>
+      api.list<StoreOrderDto>("/store/orders", { ...NO_BRANCH, query: { page, pageSize: 10 } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export const storeApi = {
+  cancelOrder: (id: string) =>
+    api.post<StoreOrderDto>(`/store/orders/${encodeURIComponent(id)}/cancel`, {}, NO_BRANCH),
+  reorder: (id: string) =>
+    api.post<StoreCartDto>(`/store/orders/${encodeURIComponent(id)}/reorder`, {}, NO_BRANCH),
   cart: () => api.get<StoreCartDto>("/store/cart", NO_BRANCH),
   putCart: (branchId: string, lines: readonly { variantId: string; qtyMilli: number }[]) =>
     api.put<StoreCartDto>("/store/cart", { branchId, lines }, NO_BRANCH),

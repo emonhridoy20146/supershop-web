@@ -147,6 +147,8 @@ export interface StoreState {
   readonly qtyOf: (variantId: string) => number;
   readonly setQty: (item: StoreItem, qtyMilli: number) => void;
   readonly clear: () => void;
+  /** Takes the server's cart as it is (after "order again"); nothing is sent back. */
+  readonly adoptServerCart: (cart: StoreCartDto) => void;
   /** The server could not save the last change to a signed-in cart. */
   readonly syncError: unknown;
 }
@@ -264,9 +266,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setQty: (item, qtyMilli) =>
         save(withQty({ ...cart, branchId: cart.branchId ?? branch?.id ?? null }, item, qtyMilli)),
       clear: () => save({ branchId: cart.branchId, lines: [] }),
+      adoptServerCart: (server) => {
+        const next = cartFromServer(server);
+        setCart(next);
+        writeJson(CART_KEY, next.lines.length > 0 ? next : null);
+        if (next.branchId) {
+          setChosen(next.branchId);
+          writeJson(BRANCH_KEY, next.branchId);
+        }
+        queryClient.setQueryData(storeKeys.cart, server);
+      },
       syncError,
     }),
-    [branch, branches, cart, customer, list, save, setBranch, syncError],
+    [branch, branches, cart, customer, list, queryClient, save, setBranch, syncError],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
