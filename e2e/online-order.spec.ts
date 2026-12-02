@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
+import { openCounter, productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
 
 /**
  * Task 5.10: an online order from taking it to the door (ONL-05…08). A phone order for home
@@ -92,4 +92,95 @@ test("an online order is picked, packed, sent out and delivered with cash", asyn
   await expect(page.getByText(number).filter({ visible: true }).first()).toBeVisible({
     timeout: 30_000,
   });
+});
+
+/**
+ * 5.E3 (ONL-31, ONL-32): the customer refuses part of the order at the door, the cash due is
+ * worked out again, and the rider's cash is counted into the drawer with the difference shown.
+ */
+test("goods refused at the door lower the cash, and the rider's cash is counted in", async ({
+  page,
+}) => {
+  requirePassword();
+  test.setTimeout(240_000);
+  await signIn(page);
+  const { api, name, variantId, branchId } = await productWithStock(page, { online: true });
+  if (!branchId) throw new Error("The owner has no branch");
+  const me = await api.get<{ user: { id: string; name: string } }>("/auth/me");
+  const area = `E2E door ${Date.now()}`;
+  await api.put(`/settings/online.enabled`, { value: true, branchId });
+  // No cash limit, so earlier test runs do not stop this rider (ONL-32).
+  await api.put(`/settings/online.riderCashLimitPaisa`, { value: 0, branchId });
+  await api.post("/delivery-zones", {
+    id: uuidv7(),
+    branchId,
+    name: area,
+    areas: [area],
+    postcodes: [],
+    feePaisa: 3000,
+    minOrderPaisa: 0,
+  });
+
+  // Two soaps out with the owner as the rider: ৳120 and ৳30 delivery.
+  const order = await api.post<{
+    id: string;
+    number: string;
+    items: { id: string; qtyMilli: number }[];
+  }>("/orders", {
+    id: uuidv7(),
+    branchId,
+    source: "phone",
+    customer: { phone: `01722${String(Date.now()).slice(-6)}`, name: "E2E Door" },
+    fulfilment: "delivery",
+    // Next day takes no slot, whatever slots the branch has.
+    speed: "next_day",
+    address: { line: "House 9", area },
+    paymentMethod: "cod",
+    lines: [{ variantId, qtyMilli: 2000 }],
+  });
+  await api.post(`/orders/${order.id}/confirm`, {});
+  await api.post(`/orders/${order.id}/start-picking`, {});
+  await api.post(`/orders/${order.id}/pick`, {
+    lines: order.items.map((item) => ({ itemId: item.id, pickedMilli: item.qtyMilli })),
+  });
+  await api.post(`/orders/${order.id}/pack`, {});
+  await api.post(`/orders/${order.id}/assign`, { userId: me.user.id });
+  await api.post(`/orders/${order.id}/dispatch`, {});
+
+  // At the door the customer keeps one soap.
+  await page.goto("/online-orders/deliveries");
+  const card = page.getByRole("listitem").filter({ hasText: order.number });
+  await card.getByRole("button", { name: "Delivered" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("৳150.00");
+  await dialog.getByText("The customer did not take everything").click();
+  await dialog.getByLabel(`Refused of ${name}`).fill("1");
+  await dialog.getByRole("button", { name: "Delivered" }).click();
+  // The API works out the new amount; the dialog fills it in for a second press.
+  await expect(dialog.getByText("Cash due worked out again")).toBeVisible();
+  await expect(dialog).toContainText("collect ৳90.00");
+  await dialog.getByRole("button", { name: "Delivered" }).click();
+  await expect(dialog).toBeHidden();
+  const delivered = await api.get<{
+    status: string;
+    codCollectedPaisa: number;
+    rejectedPaisa: number;
+  }>(`/orders/${order.id}`);
+  expect(delivered).toMatchObject({
+    status: "delivered",
+    codCollectedPaisa: 9000,
+    rejectedPaisa: 6000,
+  });
+
+  // The owner hands their cash in with ৳10 less than the orders took.
+  await openCounter(page);
+  await page.goto("/online-orders/cod");
+  await page.getByRole("button", { name: `Take ${me.user.name}'s cash` }).click();
+  const took = await page.getByText("The orders took").locator("xpath=..").innerText();
+  const expected = Number((/৳([\d,]+\.\d\d)/.exec(took)?.[1] ?? "0").replace(/,/g, ""));
+  await page.getByLabel("Cash counted").fill(String(expected - 10));
+  await expect(page.getByText("Short ৳10.00").first()).toBeVisible();
+  await page.getByRole("button", { name: /in my drawer$/ }).click();
+  await expect(page.getByText(`Handed in for ${me.user.name}`)).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Short ৳10.00");
 });
