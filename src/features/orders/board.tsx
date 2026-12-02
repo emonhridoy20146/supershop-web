@@ -10,7 +10,16 @@ import {
   type OrderDto,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Bike, PackageOpen, Phone, Plus, Settings2, Store, Wallet } from "lucide-react";
+import {
+  Bike,
+  ClipboardList,
+  PackageOpen,
+  Phone,
+  Plus,
+  Settings2,
+  Store,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DataTable } from "@/components/data-table/data-table";
@@ -23,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { isLate, orderKeys, ORDER_STATUS_TONES, whenText } from "./api";
+import { isLate, orderKeys, ORDER_STATUS_TONES, overdueText, whenText } from "./api";
 
 export function OrderStatusBadge({ status }: { status: OrderDto["status"] }) {
   return <Badge tone={ORDER_STATUS_TONES[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
@@ -39,6 +48,9 @@ function WhenCell({ order }: { order: OrderDto }) {
         <span className={late ? "text-destructive-strong" : "text-muted-foreground"}>
           {late ? "late, " : ""}by {formatDateTime(order.etaAt)}
         </span>
+      ) : null}
+      {order.overdue && order.overdue.length > 0 ? (
+        <Badge tone="destructive">{overdueText(order.overdue)}</Badge>
       ) : null}
     </span>
   );
@@ -169,6 +181,15 @@ export function OrderBoard() {
             label: "Cash from riders",
             icon: Wallet,
             onSelect: () => router.push("/online-orders/cod"),
+          },
+        ]
+      : []),
+    ...(can("order.manage") || can("report.cashier")
+      ? [
+          {
+            label: "Hand-ins and differences",
+            icon: ClipboardList,
+            onSelect: () => router.push("/online-orders/cod-deposits"),
           },
         ]
       : []),

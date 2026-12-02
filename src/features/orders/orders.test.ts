@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api";
 import { EMPTY_ADDRESS } from "@/features/store/address";
 import { orderTone } from "@/features/store/my-account";
 import {
+  overdueText,
   codDueFromError,
   rejectedBody,
   isLate,
@@ -14,7 +15,7 @@ import {
   slotText,
 } from "./api";
 import { orderKind } from "./board";
-import { deliveryOrder, heldTotal, type CodHeldRow } from "./deliveries";
+import { cashByRider, varianceText, deliveryOrder, heldTotal, type CodHeldRow } from "./deliveries";
 import { initialPick, isWeighed, pickBody, substituteProblem } from "./order-page";
 import {
   phoneOrderBody,
@@ -215,6 +216,41 @@ describe("picking", () => {
     expect(isWeighed("kg")).toBe(true);
     expect(isWeighed("L")).toBe(true);
     expect(isWeighed("pc")).toBe(false);
+  });
+});
+
+describe("riders' cash (ONL-32) and deadlines (ONL-33)", () => {
+  const row = (orderId: string, rider: string | null, cash: number) =>
+    ({
+      orderId,
+      number: orderId,
+      branchId: "b1",
+      assignedTo: rider ? { id: rider, name: rider === "r1" ? "Karim" : "Abul" } : null,
+      codCollectedPaisa: cash,
+      deliveredAt: null,
+    }) as const;
+
+  it("groups held cash by rider, a hand-in each", () => {
+    const groups = cashByRider([
+      row("o1", "r1", 5000),
+      row("o2", "r2", 3000),
+      row("o3", "r1", 2000),
+    ]);
+    expect(groups.map((group) => [group.name, group.rows.length, group.totalPaisa])).toEqual([
+      ["Abul", 1, 3000],
+      ["Karim", 2, 7000],
+    ]);
+  });
+
+  it("says a difference in words", () => {
+    expect(varianceText(0)).toBe("Exact");
+    expect(varianceText(-2000)).toBe("Short ৳20.00");
+    expect(varianceText(500)).toBe("Over ৳5.00");
+  });
+
+  it("names the missed guideline deadline", () => {
+    expect(overdueText(["handover"])).toBe("Past the handover deadline");
+    expect(overdueText(["handover", "delivery"])).toBe("Past the delivery deadline");
   });
 });
 

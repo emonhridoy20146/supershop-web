@@ -72,6 +72,7 @@ import {
   rejectedBody,
   type RefusedLine,
   isLate,
+  overdueText,
   whenText,
   useOrder,
   useOrderStep,
@@ -246,6 +247,24 @@ export function StaffOrderPage({ id }: { id: string }) {
               ]
             : []),
           { label: "Total", value: <Money value={paisa(data.totalPaisa)} /> },
+          ...(data.deliverBy && !["delivered", "cancelled", "returned"].includes(data.status)
+            ? [
+                {
+                  label: "Guideline",
+                  value: (
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {data.handoverBy && data.status !== "out_for_delivery"
+                        ? `hand over by ${formatDateTime(data.handoverBy)}, `
+                        : ""}
+                      deliver by {formatDateTime(data.deliverBy)}
+                      {data.overdue && data.overdue.length > 0 ? (
+                        <Badge tone="destructive">{overdueText(data.overdue)}</Badge>
+                      ) : null}
+                    </span>
+                  ),
+                },
+              ]
+            : []),
           ...(data.substitutionPreference
             ? [
                 {

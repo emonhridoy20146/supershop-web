@@ -172,6 +172,12 @@ export function whenText(
   return slotText(order, formatDay) ?? "As soon as ready";
 }
 
+/** ONL-33: the guideline deadlines an open order has missed, in words. */
+export function overdueText(overdue: readonly ("handover" | "delivery")[]): string {
+  if (overdue.includes("delivery")) return "Past the delivery deadline";
+  return "Past the handover deadline";
+}
+
 /** ONL-20: an open order past its expected time. */
 export function isLate(order: Pick<OrderDto, "status" | "etaAt">, now: Date = new Date()): boolean {
   return (
