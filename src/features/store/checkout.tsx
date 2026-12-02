@@ -30,16 +30,21 @@ import { useMe } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
+import {
+  addressBody,
+  AddressFields,
+  addressProblems,
+  EMPTY_ADDRESS,
+  type AddressInput,
+} from "./address";
 import { storeApi, storeKeys, useStoreAccount, useStoreSlots, useStoreZones } from "./api";
 import { BranchGate } from "./catalog";
 import { useStore } from "./store-state";
 
 export interface CheckoutForm {
   readonly fulfilment: OrderFulfilment;
-  readonly line: string;
-  readonly area: string;
-  readonly postcode: string;
-  readonly landmark: string;
+  /** ONL-35: where to deliver. */
+  readonly address: AddressInput;
   readonly slot: string;
   readonly paymentMethod: OrderPaymentMethod;
   readonly couponCodes: readonly string[];
@@ -60,16 +65,7 @@ export function checkoutBody(branchId: string, form: CheckoutForm) {
   return {
     branchId,
     fulfilment: form.fulfilment,
-    ...(form.fulfilment === "delivery"
-      ? {
-          address: {
-            line: form.line.trim(),
-            area: form.area.trim(),
-            ...(form.postcode.trim() ? { postcode: form.postcode.trim() } : {}),
-            ...(form.landmark.trim() ? { landmark: form.landmark.trim() } : {}),
-          },
-        }
-      : {}),
+    ...(form.fulfilment === "delivery" ? { address: addressBody(form.address) } : {}),
     ...(slotId && slotDate ? { slotId, slotDate } : {}),
     paymentMethod: form.paymentMethod,
     couponCodes: [...form.couponCodes],
@@ -82,10 +78,8 @@ export function checkoutBody(branchId: string, form: CheckoutForm) {
 /** What still has to be filled in before a quote can be asked for, or null. */
 export function formProblem(form: CheckoutForm): string | null {
   if (form.fulfilment === "delivery") {
-    if (!form.line.trim()) return "Enter the house and road";
-    if (!form.area.trim()) return "Enter the area";
-    if (form.postcode.trim() && !/^\d{4}$/.test(form.postcode.trim()))
-      return "A postcode has 4 digits";
+    const [first] = Object.values(addressProblems(form.address));
+    if (first) return first;
   }
   if (form.points.trim() && !/^\d+$/.test(form.points.trim())) return "Points are a whole number";
   return null;
@@ -177,10 +171,7 @@ function Checkout({ contactName }: { contactName: string }) {
   const canDeliver = (branch?.zones ?? 0) > 0;
   const [form, setForm] = useState<CheckoutForm>({
     fulfilment: canDeliver || !branch?.pickup ? "delivery" : "pickup",
-    line: "",
-    area: "",
-    postcode: "",
-    landmark: "",
+    address: EMPTY_ADDRESS,
     slot: "",
     paymentMethod: "cod",
     couponCodes: [],
@@ -304,54 +295,13 @@ function Checkout({ contactName }: { contactName: string }) {
               ))}
             </fieldset>
             {form.fulfilment === "delivery" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field id="address-line" label="House and road" className="sm:col-span-2" required>
-                  <Input
-                    id="address-line"
-                    autoComplete="street-address"
-                    value={form.line}
-                    onChange={(event) => set({ line: event.target.value })}
-                  />
-                </Field>
-                <Field
-                  id="address-area"
-                  label="Area"
-                  required
-                  hint={
-                    areas.length > 0 ? `We deliver to ${areas.slice(0, 6).join(", ")}…` : undefined
-                  }
-                >
-                  <Input
-                    id="address-area"
-                    list="delivery-areas"
-                    autoComplete="address-level3"
-                    value={form.area}
-                    onChange={(event) => set({ area: event.target.value })}
-                  />
-                </Field>
-                <datalist id="delivery-areas">
-                  {areas.map((area) => (
-                    <option key={area} value={area} />
-                  ))}
-                </datalist>
-                <Field id="address-postcode" label="Postcode (optional)">
-                  <Input
-                    id="address-postcode"
-                    inputMode="numeric"
-                    maxLength={4}
-                    autoComplete="postal-code"
-                    value={form.postcode}
-                    onChange={(event) => set({ postcode: event.target.value })}
-                  />
-                </Field>
-                <Field id="address-landmark" label="Landmark (optional)" className="sm:col-span-2">
-                  <Input
-                    id="address-landmark"
-                    value={form.landmark}
-                    onChange={(event) => set({ landmark: event.target.value })}
-                  />
-                </Field>
-              </div>
+              <AddressFields
+                prefix="address"
+                value={form.address}
+                onChange={(address) => set({ address })}
+                problem={() => undefined}
+                areas={areas}
+              />
             ) : null}
             <Field id="contact-name" label="Name for the order">
               <Input

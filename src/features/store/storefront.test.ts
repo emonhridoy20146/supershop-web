@@ -5,6 +5,7 @@ import type {
   StoreSlotDto,
 } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
+import { EMPTY_ADDRESS, type AddressInput } from "./address";
 import { ApiError } from "@/lib/api";
 import { itemOfEntry, unavailableLines } from "./cart-page";
 import { childCategories, rangeText, topCategories } from "./catalog";
@@ -51,10 +52,7 @@ const card: StoreProductCardDto = {
 
 const form: CheckoutForm = {
   fulfilment: "delivery",
-  line: "House 12, Road 3",
-  area: "Station Road",
-  postcode: "",
-  landmark: "",
+  address: { ...EMPTY_ADDRESS, line: "House 12, Road 3", area: "Station Road" },
   slot: "",
   paymentMethod: "cod",
   couponCodes: [],
@@ -176,7 +174,7 @@ describe("checkout", () => {
     expect(
       checkoutBody("b1", {
         ...form,
-        postcode: "5700",
+        address: { ...form.address, postcode: "5700", district: "Rajshahi", division: "Rajshahi" },
         slot: "s1|2026-12-03",
         couponCodes: ["EID10"],
         points: "200",
@@ -185,7 +183,13 @@ describe("checkout", () => {
     ).toEqual({
       branchId: "b1",
       fulfilment: "delivery",
-      address: { line: "House 12, Road 3", area: "Station Road", postcode: "5700" },
+      address: {
+        line: "House 12, Road 3",
+        area: "Station Road",
+        district: "Rajshahi",
+        division: "Rajshahi",
+        postcode: "5700",
+      },
       slotId: "s1",
       slotDate: "2026-12-03",
       paymentMethod: "cod",
@@ -201,10 +205,14 @@ describe("checkout", () => {
 
   it("asks for the address before a quote", () => {
     expect(formProblem(form)).toBeNull();
-    expect(formProblem({ ...form, line: " " })).toBe("Enter the house and road");
-    expect(formProblem({ ...form, area: "" })).toBe("Enter the area");
-    expect(formProblem({ ...form, postcode: "57" })).toBe("A postcode has 4 digits");
-    expect(formProblem({ ...form, fulfilment: "pickup", line: "", area: "" })).toBeNull();
+    const address = (patch: Partial<AddressInput>) => ({
+      ...form,
+      address: { ...form.address, ...patch },
+    });
+    expect(formProblem(address({ line: " " }))).toBe("Enter the house and road");
+    expect(formProblem(address({ area: "" }))).toBe("Enter the area");
+    expect(formProblem(address({ postcode: "57" }))).toBe("A postcode has 4 digits");
+    expect(formProblem({ ...address({ line: "", area: "" }), fulfilment: "pickup" })).toBeNull();
   });
 
   it("groups open slots by day", () => {

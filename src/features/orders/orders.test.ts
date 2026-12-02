@@ -1,5 +1,6 @@
 import type { CatalogSearchResultDto, OrderDto, OrderItemDto, Permission } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
+import { EMPTY_ADDRESS } from "@/features/store/address";
 import { orderTone } from "@/features/store/my-account";
 import { addressText, allPicked, orderActions, slotText } from "./api";
 import { orderKind } from "./board";
@@ -81,7 +82,7 @@ describe("order text", () => {
         postcode: "5700",
         landmark: "the mosque",
       }),
-    ).toBe("House 12, Road 3, Station Road 5700 (near the mosque)");
+    ).toBe("House 12, Road 3, Station Road, 5700 (near the mosque)");
     expect(addressText({ line: "", area: "Kachari Bazar" })).toBe("Kachari Bazar");
     expect(addressText(null)).toBeNull();
     expect(
@@ -167,10 +168,7 @@ describe("phone orders", () => {
     newName: "Karim",
     lines: [{ item: soap, qtyMilli: 2000 }],
     fulfilment: "pickup",
-    line: "",
-    area: "",
-    postcode: "",
-    landmark: "",
+    address: EMPTY_ADDRESS,
     slot: "",
     paymentMethod: "cod",
     coupons: " eid10, EID10 new20 ",

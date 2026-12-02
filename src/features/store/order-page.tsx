@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { storeApi, storeKeys, useStoreOrder } from "./api";
+import { addressLine } from "./address";
 import { useStore } from "./store-state";
 
 /** The steps an order goes through; a pickup is handed over at the shop (ONL-05). */
@@ -142,8 +143,7 @@ export function StoreOrderPage({ id }: { id: string }) {
           <CardContent className="flex flex-col gap-3 text-sm">
             {data.address ? (
               <p>
-                {data.address.line}, {data.address.area}
-                {data.address.postcode ? ` ${data.address.postcode}` : ""}
+                {addressLine({ ...data.address, landmark: undefined })}
                 {data.address.landmark ? (
                   <span className="block text-muted-foreground">Near {data.address.landmark}</span>
                 ) : null}

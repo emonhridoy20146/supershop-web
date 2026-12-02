@@ -8,6 +8,7 @@ import {
   type Permission,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { addressLine } from "@/features/store/address";
 import { api } from "@/lib/api";
 
 export const orderKeys = {
@@ -92,15 +93,9 @@ export function allPicked(items: readonly Pick<OrderItemDto, "status">[]): boole
   return items.length > 0 && items.every((item) => item.status !== "pending");
 }
 
-/** "House 12, Road 3, Station Road 5700 (near the mosque)". */
+/** One line for staff and the rider: house, area, upazila, district and postcode (ONL-35). */
 export function addressText(address: Readonly<Record<string, unknown>> | null): string | null {
-  if (!address) return null;
-  const text = (key: string) => (typeof address[key] === "string" ? String(address[key]) : "");
-  const main = [text("line"), [text("area"), text("postcode")].filter(Boolean).join(" ")]
-    .filter(Boolean)
-    .join(", ");
-  const landmark = text("landmark");
-  return landmark ? `${main} (near ${landmark})` : main || null;
+  return addressLine(address);
 }
 
 export const ORDER_STATUS_TONES: Readonly<

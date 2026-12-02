@@ -36,6 +36,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import {
+  addressBody,
+  AddressFields,
+  addressProblems,
+  EMPTY_ADDRESS,
+  type AddressInput,
+} from "@/features/store/address";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
@@ -56,10 +63,8 @@ export interface PhoneOrderForm {
   readonly newName: string;
   readonly lines: readonly PhoneOrderLine[];
   readonly fulfilment: OrderFulfilment;
-  readonly line: string;
-  readonly area: string;
-  readonly postcode: string;
-  readonly landmark: string;
+  /** ONL-35: where to deliver. */
+  readonly address: AddressInput;
   readonly slot: string;
   readonly paymentMethod: OrderPaymentMethod;
   readonly coupons: string;
@@ -78,12 +83,7 @@ export function phoneOrderProblems(form: PhoneOrderForm): Partial<Record<string,
   if (form.lines.length === 0) problems.lines = "Add at least one product";
   else if (form.lines.some((line) => !line.qtyMilli || line.qtyMilli <= 0))
     problems.lines = "Every product needs a quantity";
-  if (form.fulfilment === "delivery") {
-    if (!form.line.trim()) problems.line = "Enter the house and road";
-    if (!form.area.trim()) problems.area = "Enter the area";
-    if (form.postcode.trim() && !/^\d{4}$/.test(form.postcode.trim()))
-      problems.postcode = "A postcode has 4 digits";
-  }
+  if (form.fulfilment === "delivery") Object.assign(problems, addressProblems(form.address));
   if (form.points.trim() && !/^\d+$/.test(form.points.trim()))
     problems.points = "Points are a whole number";
   return problems;
@@ -113,16 +113,7 @@ export function phoneOrderBody(id: string, branchId: string, form: PhoneOrderFor
       qtyMilli: line.qtyMilli ?? 0,
     })),
     fulfilment: form.fulfilment,
-    ...(form.fulfilment === "delivery"
-      ? {
-          address: {
-            line: form.line.trim(),
-            area: form.area.trim(),
-            ...(form.postcode.trim() ? { postcode: form.postcode.trim() } : {}),
-            ...(form.landmark.trim() ? { landmark: form.landmark.trim() } : {}),
-          },
-        }
-      : {}),
+    ...(form.fulfilment === "delivery" ? { address: addressBody(form.address) } : {}),
     ...(slotId && slotDate ? { slotId, slotDate } : {}),
     paymentMethod: form.paymentMethod,
     couponCodes: [...new Set(coupons)],
@@ -156,10 +147,7 @@ export function PhoneOrderNew() {
     newName: "",
     lines: [],
     fulfilment: "delivery",
-    line: "",
-    area: "",
-    postcode: "",
-    landmark: "",
+    address: EMPTY_ADDRESS,
     slot: "",
     paymentMethod: "cod",
     coupons: "",
@@ -380,43 +368,12 @@ export function PhoneOrderNew() {
                 />
               </Field>
               {form.fulfilment === "delivery" ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field
-                    id="order-line"
-                    label="House and road"
-                    error={shown("line")}
-                    className="sm:col-span-2"
-                  >
-                    <Input
-                      id="order-line"
-                      value={form.line}
-                      onChange={(event) => set({ line: event.target.value })}
-                    />
-                  </Field>
-                  <Field id="order-area" label="Area" error={shown("area")}>
-                    <Input
-                      id="order-area"
-                      value={form.area}
-                      onChange={(event) => set({ area: event.target.value })}
-                    />
-                  </Field>
-                  <Field id="order-postcode" label="Postcode (optional)" error={shown("postcode")}>
-                    <Input
-                      id="order-postcode"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={form.postcode}
-                      onChange={(event) => set({ postcode: event.target.value })}
-                    />
-                  </Field>
-                  <Field id="order-landmark" label="Landmark (optional)" className="sm:col-span-2">
-                    <Input
-                      id="order-landmark"
-                      value={form.landmark}
-                      onChange={(event) => set({ landmark: event.target.value })}
-                    />
-                  </Field>
-                </div>
+                <AddressFields
+                  prefix="order"
+                  value={form.address}
+                  onChange={(address) => set({ address })}
+                  problem={(key) => shown(key)}
+                />
               ) : null}
               <Field id="order-slot" label="When">
                 <SelectControl
