@@ -60,15 +60,16 @@ function NotificationLine({
   compact = false,
 }: {
   notification: NotificationDto;
-  onOpen: (notification: NotificationDto) => void;
+  /** Absent when the line sits inside something that already opens it (a list card). */
+  onOpen?: (notification: NotificationDto) => void;
   compact?: boolean;
 }) {
   const Icon = GROUP_ICONS[notificationGroup(notification.type)];
   const unread = notification.readAt === null;
+  const Tag = onOpen ? "button" : "span";
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(notification)}
+    <Tag
+      {...(onOpen ? { type: "button" as const, onClick: () => onOpen(notification) } : {})}
       className={cn(
         "flex w-full items-start gap-3 rounded-md px-2 py-2.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
         unread && "bg-primary/5",
@@ -91,7 +92,7 @@ function NotificationLine({
       {unread ? (
         <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />
       ) : null}
-    </button>
+    </Tag>
   );
 }
 
@@ -235,16 +236,13 @@ export function NotificationCentre() {
       />
       <DataTable
         {...screen.tableProps}
+        // The row (Enter or a click) and the phone card open it; the line inside is plain.
+        onOpen={(entry) => openNotification(entry)}
         columns={[
           {
             id: "title",
             header: "Notification",
-            cell: ({ row }) => (
-              <NotificationLine
-                notification={row.original}
-                onOpen={(entry) => openNotification(entry)}
-              />
-            ),
+            cell: ({ row }) => <NotificationLine notification={row.original} />,
             meta: { label: "Notification", csv: (entry) => entry.title },
           },
           {
@@ -295,9 +293,8 @@ export function NotificationCentre() {
             extra={screen.savedViews}
           />
         }
-        renderCard={(entry) => (
-          <NotificationLine notification={entry} onOpen={(item) => openNotification(item)} />
-        )}
+        // The card is the list's own button, so the line inside is plain content.
+        renderCard={(entry) => <NotificationLine notification={entry} />}
         empty={
           <EmptyState
             icon={BellOff}
