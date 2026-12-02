@@ -61,8 +61,14 @@ export async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-/** A sellable product with stock at the first branch; returns its barcode. */
-export async function productWithStock(page: Page, options: { online?: boolean } = {}) {
+/**
+ * A sellable product with stock at the first branch; returns its barcode. `locationId` receives
+ * the goods into that location (default: the branch's receiving location).
+ */
+export async function productWithStock(
+  page: Page,
+  options: { online?: boolean; locationId?: string; qtyMilli?: number } = {},
+) {
   let branch: string | null = null;
   const api = apiOf(page, () => branch);
   const me = await api.get<{ branches: { id: string }[] }>("/auth/me");
@@ -106,12 +112,13 @@ export async function productWithStock(page: Page, options: { online?: boolean }
   const receipt = await api.post<{ id: string }>("/goods-receipts", {
     id: uuidv7(),
     supplierId: suppliers[0]?.id,
-    lines: [{ variantId, qtyMilli: 20_000, costPaisa: 4000 }],
+    ...(options.locationId ? { locationId: options.locationId } : {}),
+    lines: [{ variantId, qtyMilli: options.qtyMilli ?? 20_000, costPaisa: 4000 }],
   });
   await api.post(`/goods-receipts/${receipt.id}/post`, { acknowledgeWarnings: true });
   const barcode = product.variants[0]?.barcodes[0]?.code;
   if (!barcode) throw new Error("The product has no barcode");
-  return { api, name, barcode, variantId, branchId: branch };
+  return { api, name, barcode, variantId, branchId: branch, receiptId: receipt.id };
 }
 
 /** Opens the POS; opens a shift on the first counter when none is open. */
