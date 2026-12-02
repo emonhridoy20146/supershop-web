@@ -353,7 +353,7 @@ export function PhoneOrderNew() {
                             set({
                               lines: form.lines.map((entry, at) => {
                                 if (at !== index) return entry;
-                                const { substitution: _previous, ...rest } = entry;
+                                const rest = { item: entry.item, qtyMilli: entry.qtyMilli };
                                 return value
                                   ? { ...rest, substitution: value as SubstitutionPreference }
                                   : rest;
