@@ -3,6 +3,7 @@
 import {
   ArrowDownToLine,
   Bike,
+  ClipboardCheck,
   ClipboardList,
   House,
   LayoutDashboard,
@@ -23,6 +24,7 @@ const ICONS: Readonly<Record<string, typeof House>> = {
   "/m/putaway": ArrowDownToLine,
   "/m/pick": ClipboardList,
   "/m/receive": PackageCheck,
+  "/m/count": ClipboardCheck,
 };
 
 /** Registers the staff service worker for `/m/` (installable, last screens readable offline). */

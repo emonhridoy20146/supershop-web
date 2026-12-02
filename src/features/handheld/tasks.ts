@@ -10,7 +10,7 @@ export interface HandheldTask {
 }
 
 /**
- * The handheld screens that exist. Warehouse work (bin counts) joins
+ * The handheld screens that exist. More warehouse work joins
  * this list with its screens as the phase-6 warehouse API lands; no entry points to nothing.
  */
 export const HANDHELD_TASKS: readonly HandheldTask[] = [
@@ -37,6 +37,12 @@ export const HANDHELD_TASKS: readonly HandheldTask[] = [
     label: "Receive",
     description: "Count a shipment in by scanning, mark damage, and receive it.",
     anyOf: ["shipment.receive"],
+  },
+  {
+    href: "/m/count",
+    label: "Count",
+    description: "Count the bins of an open cycle count, place by place, and send it.",
+    anyOf: ["stock.count"],
   },
 ];
 
