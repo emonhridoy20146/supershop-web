@@ -3,6 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   BRANCH_FORMAT_LABELS,
+  BRANCH_TYPE_LABELS,
+  BRANCH_TYPES,
   BRANCH_FORMATS,
   BRANCH_SIZE_CLASS_LABELS,
   BRANCH_SIZE_CLASSES,
@@ -83,6 +85,8 @@ const branchFormSchema = z
     hoursSet: z.boolean(),
     hours: z.array(dayRowSchema),
     regionId: z.string(),
+    /** WMS-01: a shop with tills, or a warehouse (distribution centre) without. */
+    type: z.enum(BRANCH_TYPES),
     format: z.string(),
     sizeClass: z.string(),
     sellingAreaSqft: wholeNumber({ min: 1, max: 10_000_000, label: "the selling area" }),
@@ -168,6 +172,7 @@ function toFormValues(branch: BranchDto | null): BranchFormInput {
           })
         : defaultHours(),
     regionId: branch?.region?.id ?? "",
+    type: branch?.type ?? "store",
     format: branch?.format ?? "",
     sizeClass: branch?.sizeClass ?? "",
     sellingAreaSqft: branch?.sellingAreaSqft ? String(branch.sellingAreaSqft) : "",
@@ -199,6 +204,7 @@ function toBody(values: BranchFormOutput) {
       ? [...toOpeningHours(values.hours)].sort((a, b) => a.day - b.day)
       : [],
     regionId: values.regionId === "" ? null : values.regionId,
+    type: values.type,
     format: values.format === "" ? null : values.format,
     sizeClass: values.sizeClass === "" ? null : values.sizeClass,
     sellingAreaSqft: values.sellingAreaSqft,
@@ -238,6 +244,7 @@ const FORM_FIELDS = [
   "phone",
   "email",
   "regionId",
+  "type",
   "format",
   "sizeClass",
   "sellingAreaSqft",
@@ -732,6 +739,29 @@ export function BranchForm({ branch, canEdit }: { branch: BranchDto | null; canE
           title="Profile"
           description="Groups the branch for prices, reports and access."
         >
+          <Field
+            id="branch-type"
+            label="Kind of branch"
+            hint="A warehouse keeps and ships stock: it has no counters, so no POS sales or shifts."
+            error={errors.type?.message}
+          >
+            <Controller
+              control={form.control}
+              name="type"
+              render={({ field }) => (
+                <SelectControl
+                  id="branch-type"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={BRANCH_TYPES.map((value) => ({
+                    value,
+                    label: BRANCH_TYPE_LABELS[value],
+                  }))}
+                  placeholder="Kind of branch"
+                />
+              )}
+            />
+          </Field>
           {select(
             "regionId",
             "Region",

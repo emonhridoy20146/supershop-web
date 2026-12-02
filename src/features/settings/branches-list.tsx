@@ -63,6 +63,11 @@ const columns: ColumnDef<BranchDto>[] = [
         >
           {row.original.name}
         </Link>
+        {row.original.type === "warehouse" ? (
+          <Badge tone="info" className="w-fit">
+            Warehouse
+          </Badge>
+        ) : null}
         {row.original.address ? (
           <span className="truncate text-xs text-muted-foreground">{row.original.address}</span>
         ) : null}
@@ -183,6 +188,11 @@ export function BranchesList() {
               </span>
               <StatusBadge status={branch.isActive ? "active" : "inactive"} />
             </div>
+            {branch.type === "warehouse" ? (
+              <Badge tone="info" className="w-fit">
+                Warehouse
+              </Badge>
+            ) : null}
             <span className="text-sm text-muted-foreground">
               {branch.terminalCount} terminal{branch.terminalCount === 1 ? "" : "s"}
               {branch.region ? ` · ${branch.region.name}` : ""}
