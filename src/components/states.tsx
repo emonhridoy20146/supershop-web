@@ -14,12 +14,15 @@ export function EmptyState({
   description,
   action,
   className,
+  as: Title = "p",
 }: {
   icon?: LucideIcon;
   title: string;
   description?: ReactNode;
   action?: ReactNode;
   className?: string;
+  /** "h1" when the empty state is the whole page (a public link that no longer opens). */
+  as?: "p" | "h1" | "h2";
 }) {
   return (
     <div className={cn("flex flex-col items-center gap-3 px-4 py-12 text-center", className)}>
@@ -27,7 +30,7 @@ export function EmptyState({
         <Icon className="size-6" aria-hidden />
       </span>
       <div className="flex max-w-sm flex-col gap-1">
-        <p className="font-medium">{title}</p>
+        <Title className="font-medium">{title}</Title>
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
       {action}

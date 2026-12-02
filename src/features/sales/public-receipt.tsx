@@ -27,6 +27,7 @@ export function PublicReceipt({ token }: { token: string }) {
         receipt.error instanceof ApiError && receipt.error.status === 404 ? (
           <EmptyState
             icon={ReceiptText}
+            as="h1"
             title="This receipt link does not open"
             description="It may have lapsed or been withdrawn. Ask the shop for a printed copy."
           />
