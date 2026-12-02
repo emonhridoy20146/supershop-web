@@ -236,6 +236,7 @@ test("phase 5: a phone order becomes a sale, is delivered and its cash lands in 
     lines: { variant: { id: string }; qtyMilli: number; vatPaisa: number; vatRateBp: number }[];
     charges: { type: string; amountPaisa: number; vatPaisa: number }[];
     totals: { vatPaisa: number; totalPaisa: number };
+    vatBreakdown: { vatRateBp: number; vatPaisa: number }[];
   }>(`/sales/${packed.sale.id}`);
   const lineVat = vatFromInclusive(PRICE * 2, VAT_BP);
   const feeVat = vatFromInclusive(FEE, feeVatBp);
@@ -251,6 +252,8 @@ test("phase 5: a phone order becomes a sale, is delivered and its cash lands in 
     expect.objectContaining({ type: "delivery", amountPaisa: FEE, vatPaisa: feeVat }),
   ]);
   expect(sale.totals).toMatchObject({ vatPaisa: lineVat + feeVat, totalPaisa: PRICE * 2 + FEE });
+  // The VAT rows on the invoice add up to its VAT, the delivery's rate included (VAT-22).
+  expect(sale.vatBreakdown.reduce((total, row) => total + row.vatPaisa, 0)).toBe(lineVat + feeVat);
   const stockAfter = await api.get<{ onHandMilli: number }>(`/stock/variants/${variantId}`);
   expect(stockAfter.onHandMilli).toBe(stockBefore.onHandMilli - QTY);
   expect(packed.codDuePaisa).toBe(PRICE * 2 + FEE);

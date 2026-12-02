@@ -44,6 +44,7 @@ import {
   type AddressInput,
 } from "./address";
 import { storeApi, storeKeys, useStoreAccount, useStoreSlots, useStoreZones } from "./api";
+import { deliveryLabel } from "@/features/orders/api";
 import { BranchGate } from "./catalog";
 import { useStore } from "./store-state";
 
@@ -671,7 +672,11 @@ function Review({
     ["Offers and coupons", quote.discountPaisa, true],
     ...(pickup
       ? []
-      : ([["Delivery", quote.deliveryFeePaisa, false]] as [string, number, boolean][])),
+      : ([[deliveryLabel(quote.deliveryVatPaisa), quote.deliveryFeePaisa, false]] as [
+          string,
+          number,
+          boolean,
+        ][])),
     ["Points", quote.pointsValuePaisa, true],
   ];
   return (

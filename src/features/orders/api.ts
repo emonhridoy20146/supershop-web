@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  formatBDT,
   ORDER_TRANSITIONS,
+  paisa,
   type OrderDto,
   type OrderItemDto,
   type OrderReturnReason,
@@ -170,6 +172,13 @@ export function whenText(
   if (order.fulfilment === "delivery" && order.speed === "next_day")
     return order.slotDate ? `Next day, ${formatDay(order.slotDate)}` : "Next day";
   return slotText(order, formatDay) ?? "As soon as ready";
+}
+
+/** VAT-22: the delivery line as a label, with the VAT its fee includes when there is any. */
+export function deliveryLabel(deliveryVatPaisa: number | undefined): string {
+  return deliveryVatPaisa && deliveryVatPaisa > 0
+    ? `Delivery (VAT ${formatBDT(paisa(deliveryVatPaisa))} incl.)`
+    : "Delivery";
 }
 
 /** ONL-33: the guideline deadlines an open order has missed, in words. */

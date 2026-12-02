@@ -26,6 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { storeApi, storeKeys, useStoreOrder } from "./api";
+import { deliveryLabel } from "@/features/orders/api";
 import { addressLine } from "./address";
 import { useStore } from "./store-state";
 
@@ -203,7 +204,7 @@ export function StoreOrderPage({ id }: { id: string }) {
               ) : null}
               {data.fulfilment === "delivery" ? (
                 <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">Delivery</dt>
+                  <dt className="text-muted-foreground">{deliveryLabel(data.deliveryVatPaisa)}</dt>
                   <dd className="tabular-nums">
                     <Money value={paisa(data.deliveryFeePaisa)} />
                   </dd>

@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api";
 import { EMPTY_ADDRESS } from "@/features/store/address";
 import { orderTone } from "@/features/store/my-account";
 import {
+  deliveryLabel,
   overdueText,
   codDueFromError,
   rejectedBody,
@@ -246,6 +247,12 @@ describe("riders' cash (ONL-32) and deadlines (ONL-33)", () => {
     expect(varianceText(0)).toBe("Exact");
     expect(varianceText(-2000)).toBe("Short ৳20.00");
     expect(varianceText(500)).toBe("Over ৳5.00");
+  });
+
+  it("labels the delivery with the VAT its fee includes (VAT-22)", () => {
+    expect(deliveryLabel(391)).toBe("Delivery (VAT ৳3.91 incl.)");
+    expect(deliveryLabel(0)).toBe("Delivery");
+    expect(deliveryLabel(undefined)).toBe("Delivery");
   });
 
   it("names the missed guideline deadline", () => {
