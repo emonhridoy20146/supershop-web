@@ -21,7 +21,7 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
+import { FileWarning, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -974,7 +974,18 @@ export function PurchaseReturnPage({ id }: { id: string }) {
                   onSelect: () => setConfirming("delete"),
                 },
               ]
-            : []
+            : !draft && can("claim.manage")
+              ? [
+                  {
+                    label: "Raise a claim",
+                    icon: FileWarning,
+                    onSelect: () =>
+                      router.push(
+                        `/purchasing/claims/new?supplier=${data.supplier.id}&refType=purchase_return&refId=${data.id}`,
+                      ),
+                  },
+                ]
+              : []
         }
         tabs={[
           {

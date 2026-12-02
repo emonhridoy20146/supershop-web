@@ -3,7 +3,10 @@
 import {
   CalendarClock,
   ClipboardList,
+  FileMinus2,
   FileQuestion,
+  FileWarning,
+  Percent,
   ListChecks,
   Tags,
   HandCoins,
@@ -54,6 +57,24 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Price lists",
     icon: Tags,
     anyOf: ["price_list.manage", "price_list.approve"],
+  },
+  {
+    href: "/purchasing/rebates",
+    label: "Rebates",
+    icon: Percent,
+    anyOf: ["rebate.view"],
+  },
+  {
+    href: "/purchasing/claims",
+    label: "Claims",
+    icon: FileWarning,
+    anyOf: ["claim.manage"],
+  },
+  {
+    href: "/purchasing/debit-notes",
+    label: "Debit notes",
+    icon: FileMinus2,
+    anyOf: ["claim.manage", "rebate.view"],
   },
   {
     href: "/purchasing/payments",

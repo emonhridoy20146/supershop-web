@@ -14,6 +14,11 @@ export const procurementKeys = {
     ["procurement", kind, "one", id] as const,
   comparison: (rfqId: string) => ["procurement", "rfqs", "comparison", rfqId] as const,
   toOrder: ["procurement", "requisitions", "to-order"] as const,
+  terms: (supplierId: string) => ["procurement", "terms", supplierId] as const,
+  trade: (kind: "rebates" | "claims" | "debit-notes", query: object) =>
+    ["procurement", kind, query] as const,
+  tradeOne: (kind: "claims" | "debit-notes", id: string) =>
+    ["procurement", kind, "one", id] as const,
 };
 
 /** Every procurement write: purchase orders may appear from it, so purchasing refreshes too. */

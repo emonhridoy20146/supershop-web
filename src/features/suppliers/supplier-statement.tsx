@@ -36,7 +36,15 @@ const TYPE_LABELS: Readonly<Record<SupplierLedgerType, string>> = {
   payment: "Payment",
   advance: "Advance",
   adjustment: "Adjustment",
+  debit_note: "Debit note",
 };
+
+/** What a line that lowers what we owe did: "paid", "returned" or "debited". */
+export function debitVerb(type: SupplierLedgerType): string {
+  if (type === "return") return "returned";
+  if (type === "debit_note") return "debited";
+  return "paid";
+}
 
 function describe(entry: SupplierLedgerEntryDto): string {
   return entry.ref?.number
@@ -210,7 +218,8 @@ export function SupplierStatementTab({ supplierId }: { supplierId: string }) {
                         <Money value={paisa(entry.creditPaisa)} className="font-medium" />
                       ) : (
                         <span className="whitespace-nowrap font-medium tabular-nums text-success-strong">
-                          paid <Money value={paisa(entry.debitPaisa)} className="text-inherit" />
+                          {debitVerb(entry.type)}{" "}
+                          <Money value={paisa(entry.debitPaisa)} className="text-inherit" />
                         </span>
                       )}
                     </div>

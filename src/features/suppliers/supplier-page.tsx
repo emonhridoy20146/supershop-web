@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
 import { useSession } from "@/features/auth/session";
+import { SupplierTermsTab } from "@/features/procurement/terms";
 import { errorMessage } from "@/features/settings/common";
 import { useSupplier, useSupplierMutation } from "./api";
 import { SupplierAccountsTab } from "./supplier-accounts";
@@ -22,7 +23,10 @@ import { termsLabel } from "./suppliers-list";
 
 const crumbs = [{ label: "Suppliers", href: "/suppliers" }];
 
-/** PUR-01, PUR-02, PAY-10: one supplier — details, payout accounts, products and statement. */
+/**
+ * PUR-01, PUR-02, PAY-10, SRM-03: one supplier — details, payout accounts, products, trade terms
+ * and statement.
+ */
 export function SupplierPage({ id }: { id: string }) {
   const supplier = useSupplier(id);
   const mutation = useSupplierMutation();
@@ -97,6 +101,15 @@ export function SupplierPage({ id }: { id: string }) {
             label: "Products",
             content: <SupplierProductsTab supplierId={data.id} canManage={canManage} />,
           },
+          ...(can("supplier_terms.manage") || can("rebate.view")
+            ? [
+                {
+                  value: "terms",
+                  label: "Trade terms",
+                  content: <SupplierTermsTab supplier={data} />,
+                },
+              ]
+            : []),
           {
             value: "statement",
             label: "Statement",

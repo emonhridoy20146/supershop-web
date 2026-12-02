@@ -28,6 +28,7 @@ import {
   Printer,
   Send,
   ShieldCheck,
+  FileWarning,
   Trash2,
   Undo2,
   X,
@@ -1302,6 +1303,18 @@ export function GoodsReceiptPage({ id }: { id: string }) {
             label: "Quality check",
             icon: ShieldCheck,
             onSelect: () => router.push(`/warehouse/quality/receipts/${data.id}`),
+          },
+        ]
+      : []),
+    ...(!draft && can("claim.manage")
+      ? [
+          {
+            label: "Raise a claim",
+            icon: FileWarning,
+            onSelect: () =>
+              router.push(
+                `/purchasing/claims/new?supplier=${data.supplier.id}&refType=goods_receipt&refId=${data.id}`,
+              ),
           },
         ]
       : []),
