@@ -30,6 +30,13 @@ export const warehouseKeys = {
   zones: (branchId: string) => ["warehouse", "zones", branchId] as const,
   quality: (query: object) => ["warehouse", "quality", query] as const,
   receiptQuality: (receiptId: string) => ["warehouse", "receipt-quality", receiptId] as const,
+  replenishments: (query: object) => ["warehouse", "replenishments", query] as const,
+  replenishment: (id: string) => ["warehouse", "replenishment", id] as const,
+  pickLists: (query: object) => ["warehouse", "pick-lists", query] as const,
+  pickList: (id: string) => ["warehouse", "pick-list", id] as const,
+  vehicles: (query: object) => ["warehouse", "vehicles", query] as const,
+  shipments: (query: object) => ["warehouse", "shipments", query] as const,
+  shipment: (id: string) => ["warehouse", "shipment", id] as const,
 };
 
 /** Every warehouse write: bins and put-away change what the stock screens show too. */

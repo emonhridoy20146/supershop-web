@@ -113,6 +113,7 @@ type Kind =
   | "methods"
   | "accounts"
   | "image"
+  | "warehouse"
   | "images"
   | "qrImages";
 
@@ -125,6 +126,34 @@ const LONG_TEXT: ReadonlySet<string> = new Set([
   "online.deliveryTerms",
 ]);
 
+/** WMS-04: the warehouse (DC) a branch is refilled from; none leaves replenishment by hand. */
+function WarehouseSelect({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  const branches = useAllBranches("active");
+  return (
+    <SelectControl
+      id={id}
+      value={value}
+      onChange={onChange}
+      placeholder={branches.isPending ? "Loading…" : "None"}
+      noneLabel="None"
+      disabled={disabled}
+      options={(branches.data ?? [])
+        .filter((branch) => branch.type === "warehouse")
+        .map((branch) => ({ value: branch.id, label: `${branch.code} · ${branch.name}` }))}
+    />
+  );
+}
+
 /** How a setting is edited, from its key and default value. */
 export function kindOf(key: string, value: unknown): Kind {
   if (typeof value === "boolean") return "boolean";
@@ -132,6 +161,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "payments.accounts") return "accounts";
   if (key === "payments.qrImages") return "qrImages";
   if (key === "display.logoFileId") return "image";
+  if (key === "inventory.replenishFromWarehouseId") return "warehouse";
   if (key === "display.idleImageFileIds") return "images";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
@@ -203,6 +233,7 @@ export function parseSettingInput(
     if (!/^\d+$/.test(text.trim())) return { error: "Enter a whole number" };
     value = Number(text);
   } else if (kind === "choice") value = NUMERIC_CHOICES.has(key) ? Number(text) : text;
+  else if (kind === "warehouse") value = text;
   else value = text.trim();
   const definition = SETTING_DEFINITIONS[key as keyof typeof SETTING_DEFINITIONS];
   const parsed = definition.schema.safeParse(value);
@@ -236,6 +267,7 @@ function show(setting: SettingDto, value: unknown) {
   }
   if (kind === "longtext") return String(value) || "(empty)";
   if (kind === "image") return value ? "A picture" : "None";
+  if (kind === "warehouse") return value ? "A warehouse" : "None";
   if (kind === "images" || kind === "qrImages") {
     const count = (value as unknown[]).length;
     return count === 0 ? "None" : `${count} picture${count === 1 ? "" : "s"}`;
@@ -436,6 +468,18 @@ function SettingRow({
                 disabled={!editable}
                 className="md:w-40"
               />
+            ) : kind === "warehouse" ? (
+              <div className="w-full md:w-56">
+                <WarehouseSelect
+                  id={id}
+                  value={text}
+                  onChange={(value) => {
+                    setError(null);
+                    setText(value);
+                  }}
+                  disabled={!editable}
+                />
+              </div>
             ) : kind === "choice" ? (
               <div className="w-full md:w-56">
                 <SelectControl

@@ -7,6 +7,7 @@ describe("kindOf", () => {
     expect(kindOf("loyalty.enabled", false)).toBe("boolean");
     expect(kindOf("sales.cashRoundingStepPaisa", 100)).toBe("choice");
     expect(kindOf("pos.scaleBarcodeValue", "weight")).toBe("choice");
+    expect(kindOf("inventory.replenishFromWarehouseId", "")).toBe("warehouse");
     expect(kindOf("loyalty.earnUnitPaisa", 10000)).toBe("money");
     expect(kindOf("credit.overrideCeilingBp", 1000)).toBe("percent");
     expect(kindOf("loyalty.pointsPerUnit", 1)).toBe("number");
