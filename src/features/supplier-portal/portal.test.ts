@@ -13,6 +13,7 @@ describe("portal navigation", () => {
       "Returns",
       "Payments",
       "Statement",
+      "Consignment",
       "Documents",
     ]);
     expect(portalNav(true).at(-1)?.href).toBe("/supplier/products");

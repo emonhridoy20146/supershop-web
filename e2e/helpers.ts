@@ -67,7 +67,7 @@ export async function signIn(page: Page) {
  */
 export async function productWithStock(
   page: Page,
-  options: { online?: boolean; locationId?: string; qtyMilli?: number } = {},
+  options: { online?: boolean; locationId?: string; qtyMilli?: number; supplierId?: string } = {},
 ) {
   let branch: string | null = null;
   const api = apiOf(page, () => branch);
@@ -115,7 +115,7 @@ export async function productWithStock(
   );
   const receipt = await api.post<{ id: string }>("/goods-receipts", {
     id: uuidv7(),
-    supplierId: suppliers[0]?.id,
+    supplierId: options.supplierId ?? suppliers[0]?.id,
     ...(options.locationId ? { locationId: options.locationId } : {}),
     lines: [{ variantId, qtyMilli: options.qtyMilli ?? 20_000, costPaisa: 4000 }],
   });

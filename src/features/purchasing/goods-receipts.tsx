@@ -358,6 +358,7 @@ function GoodsReceiptForm({
   const [orderId, setOrderId] = useState(current?.purchaseOrder?.id ?? order?.id ?? "");
   const linkedOrder = usePurchaseOrder(orderId || null);
   const supplierDetail = useSupplier(supplier?.id ?? "none", supplier !== null);
+  const consignment = supplierDetail.data?.isConsignment === true;
   const openOrders = useOpenOrders(supplier?.id ?? null);
   const [invoiceNo, setInvoiceNo] = useState(current?.supplierInvoiceNo ?? "");
   const [invoiceDate, setInvoiceDate] = useState(current?.supplierInvoiceDate ?? "");
@@ -439,16 +440,17 @@ function GoodsReceiptForm({
     const header = {
       supplierInvoiceNo: invoiceNo.trim() || null,
       supplierInvoiceDate: invoiceDate || null,
-      mushakNo: mushakNo.trim() || null,
-      mushakDate: mushakDate || null,
-      mushakVatPaisa: mushakVat,
-      mushakBin: mushakBin.trim() || null,
+      // Consignment goods carry no VAT invoice (SRM-09).
+      mushakNo: consignment ? null : mushakNo.trim() || null,
+      mushakDate: consignment ? null : mushakDate || null,
+      mushakVatPaisa: consignment ? null : mushakVat,
+      mushakBin: consignment ? null : mushakBin.trim() || null,
       businessDate,
       locationId: locationId || null,
       discountPaisa: discount ?? 0,
       chargesPaisa: charges ?? 0,
       notes: notes.trim() || null,
-      lines: lines.map(receiptLineBody),
+      lines: lines.map((line) => receiptLineBody(consignment ? { ...line, vat: paisa(0) } : line)),
     };
     mutation.mutate(
       current
@@ -622,6 +624,7 @@ function GoodsReceiptForm({
       </FormSection>
       <section className="flex flex-col gap-3" aria-label="Items received">
         <ReceiptLinesEditor
+          noVat={consignment}
           lines={lines}
           onChange={(next) => {
             touch();
@@ -677,75 +680,83 @@ function GoodsReceiptForm({
           </p>
         </div>
       </FormSection>
-      <FormSection
-        title="VAT invoice (Mushak-6.3)"
-        description="Input VAT is reclaimed only with the Mushak number and a valid supplier BIN; without them it stays in the cost."
-      >
-        <Field id="grn-mushak-no" label="Mushak-6.3 no." error={errors.mushakNo}>
-          <Input
-            id="grn-mushak-no"
-            value={mushakNo}
-            onChange={(event) => {
-              touch();
-              setMushakNo(event.target.value);
-            }}
-            maxLength={40}
-          />
-        </Field>
-        <Field id="grn-mushak-date" label="Mushak date" error={errors.mushakDate}>
-          <Input
-            id="grn-mushak-date"
-            type="date"
-            max={today}
-            value={mushakDate}
-            onChange={(event) => {
-              touch();
-              setMushakDate(event.target.value);
-            }}
-          />
-        </Field>
-        <Field
-          id="grn-mushak-vat"
-          label="VAT stated on it"
-          hint="Should equal the VAT of the lines"
-          error={errors.mushakVatPaisa}
+      {consignment ? (
+        <Alert tone="info" title="Consignment goods">
+          {supplier?.name} supplies on consignment: the goods stay theirs until sold, so this
+          receipt is not a bill and carries no VAT. What is sold is settled from Purchases →
+          Consignment.
+        </Alert>
+      ) : (
+        <FormSection
+          title="VAT invoice (Mushak-6.3)"
+          description="Input VAT is reclaimed only with the Mushak number and a valid supplier BIN; without them it stays in the cost."
         >
-          <MoneyInput
+          <Field id="grn-mushak-no" label="Mushak-6.3 no." error={errors.mushakNo}>
+            <Input
+              id="grn-mushak-no"
+              value={mushakNo}
+              onChange={(event) => {
+                touch();
+                setMushakNo(event.target.value);
+              }}
+              maxLength={40}
+            />
+          </Field>
+          <Field id="grn-mushak-date" label="Mushak date" error={errors.mushakDate}>
+            <Input
+              id="grn-mushak-date"
+              type="date"
+              max={today}
+              value={mushakDate}
+              onChange={(event) => {
+                touch();
+                setMushakDate(event.target.value);
+              }}
+            />
+          </Field>
+          <Field
             id="grn-mushak-vat"
-            value={mushakVat}
-            onChange={(value) => {
-              touch();
-              setMushakVat(value);
-            }}
-          />
-        </Field>
-        <Field
-          id="grn-mushak-bin"
-          label="Supplier BIN printed on it"
-          hint={
-            supplier
-              ? supplierBin
-                ? `On record: ${supplierBin}. Leave blank to use it.`
-                : "This supplier has no BIN on record."
-              : undefined
-          }
-          error={errors.mushakBin}
-        >
-          <Input
+            label="VAT stated on it"
+            hint="Should equal the VAT of the lines"
+            error={errors.mushakVatPaisa}
+          >
+            <MoneyInput
+              id="grn-mushak-vat"
+              value={mushakVat}
+              onChange={(value) => {
+                touch();
+                setMushakVat(value);
+              }}
+            />
+          </Field>
+          <Field
             id="grn-mushak-bin"
-            inputMode="numeric"
-            value={mushakBin}
-            onChange={(event) => {
-              touch();
-              clearError("mushakBin");
-              setMushakBin(event.target.value);
-            }}
-            placeholder={supplierBin ?? ""}
-            maxLength={17}
-            aria-invalid={errors.mushakBin ? true : undefined}
-          />
-        </Field>
-      </FormSection>
+            label="Supplier BIN printed on it"
+            hint={
+              supplier
+                ? supplierBin
+                  ? `On record: ${supplierBin}. Leave blank to use it.`
+                  : "This supplier has no BIN on record."
+                : undefined
+            }
+            error={errors.mushakBin}
+          >
+            <Input
+              id="grn-mushak-bin"
+              inputMode="numeric"
+              value={mushakBin}
+              onChange={(event) => {
+                touch();
+                clearError("mushakBin");
+                setMushakBin(event.target.value);
+              }}
+              placeholder={supplierBin ?? ""}
+              maxLength={17}
+              aria-invalid={errors.mushakBin ? true : undefined}
+            />
+          </Field>
+        </FormSection>
+      )}
       <FormSection title="Notes">
         <Field id="grn-notes" label="Notes" className="md:col-span-2">
           <Textarea
@@ -1351,7 +1362,12 @@ export function GoodsReceiptPage({ id }: { id: string }) {
           data.number ? <span className="font-mono">{data.number}</span> : "Draft goods receipt"
         }
         breadcrumbs={[...crumbs, { label: receiptNumber(data) }]}
-        status={<ReceiptStatusBadge status={data.status} />}
+        status={
+          <>
+            <ReceiptStatusBadge status={data.status} />
+            {data.consignment ? <Badge tone="info">Consignment · not a bill</Badge> : null}
+          </>
+        }
         facts={[
           {
             label: "Supplier",

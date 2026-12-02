@@ -7,6 +7,7 @@ import {
   paisa,
   uuidv7,
   type AsnDto,
+  type ConsignmentSettlementDto,
   type CreateAsnBody,
   type MilliQty,
   type Paisa,
@@ -15,7 +16,7 @@ import {
   type SupplierDocumentDto,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, FileBadge2, FileUp, Pencil, Plus, Send, Truck, X } from "lucide-react";
+import { Check, FileBadge2, FileUp, PackageOpen, Pencil, Plus, Send, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -53,6 +54,7 @@ import {
   type AsnLineDraft,
   type OrderLineRef,
 } from "@/features/procurement/collaboration-model";
+import { ConsignmentLines, settlementPeriod } from "@/features/procurement/consignment";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
@@ -872,6 +874,81 @@ export function PortalDocuments() {
           );
         }}
       />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// SRM-09: consignment settlements, read-only
+
+export function PortalConsignment() {
+  const [page, setPage] = useState(1);
+  const query = usePortalList<ConsignmentSettlementDto>("consignment-settlements", { page });
+  return (
+    <>
+      <Title
+        title="Consignment"
+        description="When you supply on consignment, the shop settles what it sold each period; the amount then appears on your statement and is paid like a bill."
+      />
+      <PortalList
+        caption="Consignment settlements"
+        query={query}
+        page={page}
+        onPage={setPage}
+        href={(row) => `/supplier/consignment/${row.id}`}
+        columns={[
+          { header: "Settlement", cell: (row) => <span className="font-mono">{row.number}</span> },
+          { header: "Period", cell: (row) => settlementPeriod(row.periodFrom, row.periodTo) },
+          { header: "Branch", cell: (row) => row.branch.name },
+          {
+            header: "Amount",
+            align: "right",
+            cell: (row) => <Money value={paisa(row.amountPaisa)} />,
+          },
+        ]}
+        card={(row) => (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-mono font-medium">{row.number}</span>
+              <span className="font-semibold tabular-nums">
+                <Money value={paisa(row.amountPaisa)} />
+              </span>
+            </div>
+            <span className="text-sm text-muted-foreground">
+              {settlementPeriod(row.periodFrom, row.periodTo)} · {row.branch.name}
+            </span>
+          </>
+        )}
+        empty={{
+          icon: PackageOpen,
+          title: "No consignment settlements",
+          description:
+            "Settlements appear here when the shop sells goods you supply on consignment.",
+        }}
+      />
+    </>
+  );
+}
+
+export function PortalConsignmentPage({ id }: { id: string }) {
+  const settlement = usePortalDocument<ConsignmentSettlementDto>("consignment-settlements", id);
+  if (settlement.isPending) return <PageSkeleton rows={4} />;
+  if (settlement.isError)
+    return <ErrorState error={settlement.error} onRetry={() => void settlement.refetch()} />;
+  const data = settlement.data;
+  return (
+    <>
+      <Title
+        title={`Settlement ${data.number}`}
+        back={{ href: "/supplier/consignment", label: "Consignment" }}
+      />
+      <p className="text-sm text-muted-foreground">
+        Goods of yours sold at {data.branch.name},{" "}
+        {settlementPeriod(data.periodFrom, data.periodTo).toLowerCase()}, at your cost. The amount
+        is on your statement and is paid like a bill.
+      </p>
+      {data.note ? <p className="text-sm">Note: {data.note}</p> : null}
+      <ConsignmentLines lines={data.lines} totalPaisa={data.amountPaisa} />
     </>
   );
 }

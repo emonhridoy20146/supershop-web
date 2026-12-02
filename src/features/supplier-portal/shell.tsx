@@ -6,6 +6,7 @@ import {
   FileBadge2,
   LayoutDashboard,
   LogOut,
+  PackageOpen,
   PackageSearch,
   ReceiptText,
   Truck,
@@ -39,6 +40,7 @@ export function portalNav(showStock: boolean): PortalNavItem[] {
     { href: "/supplier/returns", label: "Returns", icon: Undo2 },
     { href: "/supplier/payments", label: "Payments", icon: Wallet },
     { href: "/supplier/statement", label: "Statement", icon: BookText },
+    { href: "/supplier/consignment", label: "Consignment", icon: PackageOpen },
     { href: "/supplier/documents", label: "Documents", icon: FileBadge2 },
     ...(showStock ? [{ href: "/supplier/products", label: "Products", icon: PackageSearch }] : []),
   ];

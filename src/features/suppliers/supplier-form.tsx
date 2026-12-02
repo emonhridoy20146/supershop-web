@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/page-header";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { isStale, ViewOnlyNotice } from "@/features/settings/common";
+import { useSession } from "@/features/auth/session";
 import { SwitchRow } from "@/features/settings/form-controls";
 import { blankToNull, changedValues, wholeNumber } from "@/features/settings/form-values";
 import { ApiError } from "@/lib/api";
@@ -47,6 +48,7 @@ const formSchema = z.object({
   paymentTermsDays: wholeNumber({ min: 0, max: 365, label: "the credit days" }),
   notes: blankToNull(textSchema(2000)),
   portalShowStock: z.boolean(),
+  isConsignment: z.boolean(),
   openingBalancePaisa: z.number().int().nullable(),
   openingBalanceDate: blankToNull(businessDateSchema),
 });
@@ -67,6 +69,7 @@ const FIELDS = [
   "paymentTermsDays",
   "notes",
   "portalShowStock",
+  "isConsignment",
   "openingBalancePaisa",
   "openingBalanceDate",
 ] as const;
@@ -86,6 +89,7 @@ function defaults(supplier: SupplierDto | null): FormInput {
     paymentTermsDays: String(supplier?.paymentTermsDays ?? 0),
     notes: supplier?.notes ?? "",
     portalShowStock: supplier?.portalShowStock ?? false,
+    isConsignment: supplier?.isConsignment ?? false,
     openingBalancePaisa: null,
     openingBalanceDate: businessDateOf(new Date()),
   };
@@ -100,6 +104,7 @@ export function SupplierForm({
   canEdit?: boolean;
 }) {
   const router = useRouter();
+  const { can } = useSession();
   const mutation = useSupplierMutation();
   const current = supplier ?? null;
   const [id] = useState(() => uuidv7());
@@ -117,8 +122,20 @@ export function SupplierForm({
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     if (moneyError) return;
-    const { code, openingBalancePaisa, openingBalanceDate, paymentTermsDays, ...rest } = values;
-    const master = { ...rest, paymentTermsDays: paymentTermsDays ?? 0 };
+    const {
+      code,
+      openingBalancePaisa,
+      openingBalanceDate,
+      paymentTermsDays,
+      isConsignment,
+      ...rest
+    } = values;
+    // The consignment mark needs its own permission: send it only when it is set or changed.
+    const master = {
+      ...rest,
+      paymentTermsDays: paymentTermsDays ?? 0,
+      ...(isConsignment || current?.isConsignment ? { isConsignment } : {}),
+    };
     try {
       if (current) {
         const changes = changedValues(master, { ...current });
@@ -340,6 +357,21 @@ export function SupplierForm({
               checked={field.value}
               onCheckedChange={field.onChange}
               disabled={!canEdit}
+              className="self-start"
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="isConsignment"
+          render={({ field }) => (
+            <SwitchRow
+              id="supplier-consignment"
+              label="Supplies on consignment"
+              description="Its goods stay the supplier's until sold: receipts are not bills and carry no VAT, and what is sold is settled periodically."
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={!canEdit || !can("consignment.manage")}
               className="self-start"
             />
           )}

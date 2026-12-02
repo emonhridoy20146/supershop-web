@@ -10,6 +10,7 @@ import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/features/auth/session";
 import { SupplierDocumentsTab } from "@/features/procurement/collaboration";
 import { SupplierTermsTab } from "@/features/procurement/terms";
@@ -55,7 +56,12 @@ export function SupplierPage({ id }: { id: string }) {
       <DocumentPage
         title={data.name}
         breadcrumbs={[...crumbs, { label: data.code }]}
-        status={<StatusBadge status={data.isActive ? "active" : "inactive"} />}
+        status={
+          <>
+            <StatusBadge status={data.isActive ? "active" : "inactive"} />
+            {data.isConsignment ? <Badge tone="info">Consignment</Badge> : null}
+          </>
+        }
         facts={[
           { label: "Code", value: <span className="font-mono">{data.code}</span> },
           { label: "Terms", value: termsLabel(data.paymentTermsDays) },

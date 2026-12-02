@@ -80,6 +80,7 @@ export const PORTAL_LEDGER_TYPES: Readonly<Record<SupplierLedgerType, string>> =
   advance: "Advance",
   adjustment: "Adjustment",
   debit_note: "Debit note",
+  consignment: "Consignment sales",
 };
 
 /** What is still unpaid on a bill: total less paid and returned (never below zero). */

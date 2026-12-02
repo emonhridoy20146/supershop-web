@@ -37,6 +37,7 @@ const TYPE_LABELS: Readonly<Record<SupplierLedgerType, string>> = {
   advance: "Advance",
   adjustment: "Adjustment",
   debit_note: "Debit note",
+  consignment: "Consignment sales",
 };
 
 /** What a line that lowers what we owe did: "paid", "returned" or "debited". */

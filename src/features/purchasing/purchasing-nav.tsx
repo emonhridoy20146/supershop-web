@@ -12,6 +12,7 @@ import {
   Truck,
   HandCoins,
   PackageCheck,
+  PackageOpen,
   PackageSearch,
   Undo2,
 } from "lucide-react";
@@ -82,6 +83,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Debit notes",
     icon: FileMinus2,
     anyOf: ["claim.manage", "rebate.view"],
+  },
+  {
+    href: "/purchasing/consignment",
+    label: "Consignment",
+    icon: PackageOpen,
+    anyOf: ["consignment.manage"],
   },
   {
     href: "/purchasing/payments",

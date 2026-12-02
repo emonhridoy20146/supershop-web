@@ -237,6 +237,7 @@ function LineCard({
   errors,
   onError,
   disabled,
+  noVat,
 }: {
   line: ReceiptLine;
   onChange: (line: ReceiptLine) => void;
@@ -245,6 +246,7 @@ function LineCard({
   errors: Readonly<Record<string, string>>;
   onError: (key: string, message: string) => void;
   disabled?: boolean;
+  noVat?: boolean;
 }) {
   const base = useId();
   const id = (field: string) => `${base}-${field}`;
@@ -358,16 +360,18 @@ function LineCard({
             disabled={disabled}
           />
         </Small>
-        <Small id={id("vat")} label="VAT in the line" error={err("vatPaisa")}>
-          <MoneyInput
-            id={id("vat")}
-            aria-invalid={err("vatPaisa") ? true : undefined}
-            value={line.vat}
-            onChange={(vat) => set("vatPaisa", { vat })}
-            onInputError={(message) => onError(`vatPaisa-${line.key}`, message ?? "")}
-            disabled={disabled}
-          />
-        </Small>
+        {noVat ? null : (
+          <Small id={id("vat")} label="VAT in the line" error={err("vatPaisa")}>
+            <MoneyInput
+              id={id("vat")}
+              aria-invalid={err("vatPaisa") ? true : undefined}
+              value={line.vat}
+              onChange={(vat) => set("vatPaisa", { vat })}
+              onInputError={(message) => onError(`vatPaisa-${line.key}`, message ?? "")}
+              disabled={disabled}
+            />
+          </Small>
+        )}
         <Small id={id("mrp")} label="MRP on the pack" error={err("mrpPaisa")}>
           <MoneyInput
             id={id("mrp")}
@@ -459,6 +463,7 @@ export function ReceiptLinesEditor({
   onError,
   onlyLinked,
   disabled,
+  noVat,
 }: {
   lines: readonly ReceiptLine[];
   onChange: (lines: ReceiptLine[]) => void;
@@ -467,6 +472,8 @@ export function ReceiptLinesEditor({
   /** Against an order: whether a product not on it is linked to nothing (shown as such). */
   onlyLinked?: boolean;
   disabled?: boolean;
+  /** Consignment goods come without VAT (SRM-09): the line VAT field is not offered. */
+  noVat?: boolean;
 }) {
   const [lastScan, setLastScan] = useState<string | null>(null);
 
@@ -555,6 +562,7 @@ export function ReceiptLinesEditor({
               <LineCard
                 key={line.key}
                 line={line}
+                noVat={noVat}
                 onChange={(next) =>
                   onChange(lines.map((entry) => (entry.key === line.key ? next : entry)))
                 }

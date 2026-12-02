@@ -40,6 +40,7 @@ import { QtyInput } from "@/components/qty-input";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -922,7 +923,12 @@ export function PurchaseReturnPage({ id }: { id: string }) {
           data.number ? <span className="font-mono">{data.number}</span> : "Draft purchase return"
         }
         breadcrumbs={[...crumbs, { label: returnNumber(data) }]}
-        status={<ReturnStatusBadge status={data.status} />}
+        status={
+          <>
+            <ReturnStatusBadge status={data.status} />
+            {data.consignment ? <Badge tone="info">Consignment</Badge> : null}
+          </>
+        }
         facts={[
           {
             label: "Supplier",

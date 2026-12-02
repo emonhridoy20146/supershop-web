@@ -260,6 +260,7 @@ export const NAVIGATION: readonly NavSection[] = [
           "price_list.approve",
           "rebate.view",
           "claim.manage",
+          "consignment.manage",
         ],
         primary: true,
         keywords: [
@@ -277,6 +278,8 @@ export const NAVIGATION: readonly NavSection[] = [
           "debit note",
           "asn",
           "shipping notice",
+          "consignment",
+          "sale or return",
           "dispatch",
           "goods receipt",
           "grn",
