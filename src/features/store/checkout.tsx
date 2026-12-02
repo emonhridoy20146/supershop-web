@@ -590,6 +590,13 @@ function Checkout({ contactName }: { contactName: string }) {
             <CheckCircle2 aria-hidden />
             {place.isPending ? "Placing your order…" : "Place order"}
           </Button>
+          <p className="text-xs text-muted-foreground">
+            Placing the order accepts the shop&apos;s{" "}
+            <Link href="/policies" className="underline hover:text-foreground">
+              return, refund and delivery terms
+            </Link>
+            .
+          </p>
           <Button variant="ghost" asChild>
             <Link href="/cart">Back to the cart</Link>
           </Button>

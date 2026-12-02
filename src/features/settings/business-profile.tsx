@@ -58,6 +58,7 @@ const businessFormSchema = z.object({
   tradeLicenceNo: blankToNull(textSchema(50)),
   bin: blankToNull(binSchema),
   tin: blankToNull(tinSchema),
+  dbid: blankToNull(textSchema(50)),
   vatRegistered: z.boolean(),
   defaultVatRate: z.string().transform((value, ctx) => {
     try {
@@ -82,6 +83,7 @@ function toFormValues(business: BusinessDto): BusinessFormInput {
     tradeLicenceNo: business.tradeLicenceNo ?? "",
     bin: business.bin ?? "",
     tin: business.tin ?? "",
+    dbid: business.dbid ?? "",
     vatRegistered: business.vatRegistered,
     defaultVatRate: formatPercent(business.defaultVatRateBp, { symbol: false }),
     logo: business.logo,
@@ -98,6 +100,7 @@ const TEXT_FIELDS = [
   "tradeLicenceNo",
   "bin",
   "tin",
+  "dbid",
 ] as const;
 
 function LogoField({
@@ -215,6 +218,7 @@ function BusinessForm({ business, canEdit }: { business: BusinessDto; canEdit: b
       bin: values.bin,
       tin: values.tin,
       tradeLicenceNo: values.tradeLicenceNo,
+      dbid: values.dbid,
       vatRegistered: values.vatRegistered,
       defaultVatRateBp: values.defaultVatRate,
     };
@@ -340,11 +344,14 @@ function BusinessForm({ business, canEdit }: { business: BusinessDto; canEdit: b
       </FormSection>
       <FormSection
         title="Registration"
-        description="Printed on VAT invoices (Mushak-6.3). Branches with their own VAT registration set their BIN on the branch."
+        description="Printed on VAT invoices (Mushak-6.3) and shown on the storefront (ONL-34). Branches with their own VAT registration set their BIN on the branch."
       >
         {text("tradeLicenceNo", "Trade licence number")}
         {text("bin", "BIN", { inputMode: "numeric", hint: "9 digits, or 13 with the unit suffix" })}
         {text("tin", "e-TIN", { inputMode: "numeric", hint: "12 digits" })}
+        {text("dbid", "DBID", {
+          hint: "Digital Business Identity for selling online; shown on the storefront",
+        })}
       </FormSection>
       <FormSection
         title="VAT"

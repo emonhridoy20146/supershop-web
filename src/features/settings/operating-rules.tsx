@@ -116,6 +116,15 @@ type Kind =
   | "images"
   | "qrImages";
 
+/** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
+const LONG_TEXT: ReadonlySet<string> = new Set([
+  "receipt.headerText",
+  "receipt.footerText",
+  "online.refundPolicy",
+  "online.returnPolicy",
+  "online.deliveryTerms",
+]);
+
 /** How a setting is edited, from its key and default value. */
 export function kindOf(key: string, value: unknown): Kind {
   if (typeof value === "boolean") return "boolean";
@@ -124,7 +133,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "payments.qrImages") return "qrImages";
   if (key === "display.logoFileId") return "image";
   if (key === "display.idleImageFileIds") return "images";
-  if (key === "receipt.headerText" || key === "receipt.footerText") return "longtext";
+  if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
   if (key.endsWith("Paisa")) return "money";
   if (key.endsWith("Bp")) return "percent";

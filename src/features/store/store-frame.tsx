@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { useMe } from "@/features/auth/api";
+import { legalFacts } from "./policies";
 import { useStoreInfo } from "./api";
 import { StoreHeader } from "./store-header";
 import { StoreProvider, useStore } from "./store-state";
@@ -74,12 +76,22 @@ function HeaderFallback() {
 function Footer() {
   const shop = useShop();
   const contact = [shop.info?.address, shop.info?.phone, shop.info?.email].filter(Boolean);
+  const legal = shop.info?.legal;
+  const facts = legal ? legalFacts(legal) : [];
   return (
     <footer className="border-t bg-background">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-4 py-4 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">{shop.name}</p>
+        <p className="font-medium text-foreground">{legal?.legalName ?? shop.name}</p>
         {contact.length > 0 ? <p>{contact.join(" · ")}</p> : null}
+        {facts.length > 0 ? (
+          <p>{facts.map((fact) => `${fact.label} ${fact.value}`).join(" · ")}</p>
+        ) : null}
         <p>Prices in taka (৳), VAT included.</p>
+        <p>
+          <Link href="/policies" className="underline hover:text-foreground">
+            Returns, refunds and delivery terms
+          </Link>
+        </p>
       </div>
     </footer>
   );

@@ -14,9 +14,7 @@ describe("public statement", () => {
   });
 
   it("lists only the ages that hold money, youngest first", () => {
-    expect(
-      ageingRows({ d0to7: 0, d8to15: 5000, d16to30: 0, d31to60: 0, over60: 12000 }),
-    ).toEqual([
+    expect(ageingRows({ d0to7: 0, d8to15: 5000, d16to30: 0, d31to60: 0, over60: 12000 })).toEqual([
       { bucket: "d8to15", label: "8–15 days", amountPaisa: 5000 },
       { bucket: "over60", label: "Over 60 days", amountPaisa: 12000 },
     ]);
