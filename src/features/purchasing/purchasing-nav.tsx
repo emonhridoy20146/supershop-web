@@ -3,6 +3,7 @@
 import {
   CalendarClock,
   ClipboardList,
+  Container,
   FileMinus2,
   FileQuestion,
   FileWarning,
@@ -53,6 +54,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Goods receipts",
     icon: PackageCheck,
     anyOf: ["grn.view"],
+  },
+  {
+    href: "/purchasing/landed-costs",
+    label: "Landed costs",
+    icon: Container,
+    anyOf: ["landed_cost.manage"],
   },
   {
     href: "/purchasing/returns",

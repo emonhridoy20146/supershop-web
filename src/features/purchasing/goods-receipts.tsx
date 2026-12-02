@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   FileWarning,
   Trash2,
+  Truck,
   Undo2,
   X,
 } from "lucide-react";
@@ -75,6 +76,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { ReceiptLandedCosts } from "@/features/finance/landed-costs";
 import { useFractionUnits, useLocations } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/stock-list";
 import { parseSerials, serialCountProblem } from "@/features/serials/model";
@@ -1317,6 +1319,15 @@ export function GoodsReceiptPage({ id }: { id: string }) {
           },
         ]
       : []),
+    ...(!draft && can("landed_cost.manage")
+      ? [
+          {
+            label: "Add landed cost",
+            icon: Truck,
+            onSelect: () => router.push(`/purchasing/landed-costs/new?receipt=${data.id}`),
+          },
+        ]
+      : []),
     ...(!draft && can("claim.manage")
       ? [
           {
@@ -1553,6 +1564,7 @@ export function GoodsReceiptPage({ id }: { id: string }) {
                   </dl>
                 ) : null}
                 <MushakCard receipt={data} />
+                {draft ? null : <ReceiptLandedCosts receiptId={data.id} />}
                 {data.notes ? (
                   <p className="text-sm text-muted-foreground">Notes: {data.notes}</p>
                 ) : null}

@@ -261,6 +261,7 @@ export const NAVIGATION: readonly NavSection[] = [
           "rebate.view",
           "claim.manage",
           "consignment.manage",
+          "landed_cost.manage",
         ],
         primary: true,
         keywords: [
@@ -279,6 +280,9 @@ export const NAVIGATION: readonly NavSection[] = [
           "asn",
           "shipping notice",
           "consignment",
+          "landed cost",
+          "freight",
+          "customs",
           "sale or return",
           "dispatch",
           "goods receipt",
