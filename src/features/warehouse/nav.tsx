@@ -1,11 +1,17 @@
 "use client";
 
-import { Grid3x3 } from "lucide-react";
+import { ArrowDownToLine, Grid3x3 } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
 const TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
   { href: "/warehouse/bins", label: "Bins", icon: Grid3x3, anyOf: ["warehouse.view"] },
+  {
+    href: "/warehouse/putaway",
+    label: "Put-away",
+    icon: ArrowDownToLine,
+    anyOf: ["warehouse.view"],
+  },
 ];
 
 /** The warehouse's sections (WMS-01…03, 09); more join as the phase-6 warehouse API lands. */

@@ -76,7 +76,7 @@ export function BinFill({ bin }: { bin: Pick<BinDto, "capacityMilli" | "usedMill
   );
 }
 
-function LocationSelect({
+export function LocationSelect({
   id,
   value,
   onChange,

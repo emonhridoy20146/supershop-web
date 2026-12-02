@@ -1,15 +1,22 @@
 "use client";
 
 import {
+  formatQty,
   generatedBinCode,
+  milliQty,
+  type BatchRefDto,
   type BinDto,
   type GenerateBinsBody,
+  type LineVariantDto,
+  type PutawayTaskDto,
   type PutawaySuggestionReason,
   type QualityResult,
 } from "@supershop/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { inventoryKeys } from "@/features/inventory/api";
+import { itemName } from "@/features/inventory/stock-list";
 import { api } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 
 export const warehouseKeys = {
   all: ["warehouse"] as const,
@@ -117,3 +124,58 @@ export const QUALITY_RESULT_LABELS: Readonly<Record<QualityResult, string>> = {
   reject: "Rejected (to damaged)",
   quarantine: "Quarantined",
 };
+
+/** What one stock line is: product, batch and expiry. */
+export function stockLineText(line: {
+  variant: LineVariantDto;
+  batch: BatchRefDto | null;
+}): string {
+  const batch = line.batch
+    ? ` · batch ${line.batch.batchNo ?? "—"}${line.batch.expiryDate ? `, exp ${formatDate(line.batch.expiryDate)}` : ""}`
+    : "";
+  return `${itemName(line.variant)}${batch}`;
+}
+
+/** WMS-03: where a put-away task's goods came from. */
+export function putawaySource(task: Pick<PutawayTaskDto, "goodsReceipt" | "refType">): string {
+  if (task.goodsReceipt)
+    return `Receipt ${task.goodsReceipt.number ?? "(draft)"}, line ${task.goodsReceipt.lineNo}`;
+  if (task.refType === "quality_release") return "Released from quarantine";
+  if (task.refType === "manual") return "Found at the dock";
+  return "Left over from an earlier put-away";
+}
+
+/** "A-01-02-3, already holds this product (room for 40)" */
+export function suggestionText(task: Pick<PutawayTaskDto, "suggestedBin" | "suggestionReason">) {
+  const bin = task.suggestedBin;
+  if (!bin) return null;
+  const reason = task.suggestionReason ? `, ${SUGGESTION_LABELS[task.suggestionReason]}` : "";
+  const room = bin.freeMilli === null ? "" : ` (room for ${formatQty(milliQty(bin.freeMilli))})`;
+  return `${bin.code}${reason}${room}`;
+}
+
+type ZoneRuleInput = { categoryId: string; zone: string };
+
+/** Rows of the zone form whose category and zone are filled in, as the API takes them. */
+export function zoneRulesBody(rows: readonly ZoneRuleInput[]) {
+  return {
+    rules: rows
+      .filter((row) => row.categoryId && row.zone.trim())
+      .map((row) => ({ categoryId: row.categoryId, zone: row.zone.trim().toUpperCase() })),
+  };
+}
+
+/** Problems of the zone form by row index: a bad zone code, or a category given twice. */
+export function zoneRuleProblems(rows: readonly ZoneRuleInput[]): Record<number, string> {
+  const problems: Record<number, string> = {};
+  const seen = new Set<string>();
+  rows.forEach((row, index) => {
+    const zone = row.zone.trim();
+    if (!row.categoryId && !zone) return;
+    if (!row.categoryId) problems[index] = "Choose the category";
+    else if (seen.has(row.categoryId)) problems[index] = "This category already has a zone";
+    else if (!/^[A-Za-z0-9]{1,6}$/.test(zone)) problems[index] = "Zone: 1–6 letters or digits";
+    seen.add(row.categoryId);
+  });
+  return problems;
+}

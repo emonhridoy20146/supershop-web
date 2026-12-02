@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { binFillBp, binPlace, layoutBody, layoutPreview } from "./api";
+import {
+  binFillBp,
+  binPlace,
+  layoutBody,
+  layoutPreview,
+  putawaySource,
+  suggestionText,
+  zoneRuleProblems,
+  zoneRulesBody,
+} from "./api";
 
 describe("bins (WMS-02)", () => {
   it("says where a bin is", () => {
@@ -56,5 +65,56 @@ describe("bins (WMS-02)", () => {
     expect(layoutBody({ ...form, aisles: ["0", "2"] })).toBeNull();
     expect(layoutBody({ ...form, shelves: ["x", "2"] })).toBeNull();
     expect(layoutBody({ ...form, locationId: "" })).toBeNull();
+  });
+});
+
+describe("put-away (WMS-03)", () => {
+  it("says where a task's goods came from", () => {
+    expect(
+      putawaySource({ goodsReceipt: { id: "g", number: "GRN-0007", lineNo: 2 }, refType: null }),
+    ).toBe("Receipt GRN-0007, line 2");
+    expect(putawaySource({ goodsReceipt: null, refType: "quality_release" })).toBe(
+      "Released from quarantine",
+    );
+    expect(putawaySource({ goodsReceipt: null, refType: "manual" })).toBe("Found at the dock");
+  });
+
+  it("explains the suggested bin and its room", () => {
+    const bin = { id: "b", code: "A-01-02-3", zone: "A" };
+    expect(
+      suggestionText({
+        suggestedBin: { ...bin, freeMilli: 40_000 },
+        suggestionReason: "same_product",
+      }),
+    ).toBe("A-01-02-3, already holds this product (room for 40)");
+    expect(
+      suggestionText({ suggestedBin: { ...bin, freeMilli: null }, suggestionReason: "empty_bin" }),
+    ).toBe("A-01-02-3, an empty bin with room");
+    expect(suggestionText({ suggestedBin: null, suggestionReason: null })).toBeNull();
+  });
+
+  it("sends only filled zone rows, in capitals", () => {
+    expect(
+      zoneRulesBody([
+        { categoryId: "c1", zone: " cold " },
+        { categoryId: "", zone: "" },
+      ]),
+    ).toEqual({ rules: [{ categoryId: "c1", zone: "COLD" }] });
+  });
+
+  it("flags a repeated category and a bad zone code", () => {
+    expect(
+      zoneRuleProblems([
+        { categoryId: "c1", zone: "A" },
+        { categoryId: "c1", zone: "B" },
+        { categoryId: "c2", zone: "TOO-LONG" },
+        { categoryId: "", zone: "C" },
+        { categoryId: "", zone: "" },
+      ]),
+    ).toEqual({
+      1: "This category already has a zone",
+      2: "Zone: 1–6 letters or digits",
+      3: "Choose the category",
+    });
   });
 });

@@ -36,17 +36,8 @@ import { itemName } from "@/features/inventory/stock-list";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
-import { formatDate } from "@/lib/format";
-import { binPlace, useWarehouseMutation, warehouseKeys } from "./api";
+import { binPlace, stockLineText, useWarehouseMutation, warehouseKeys } from "./api";
 import { BinFill } from "./bins";
-
-/** What one stock line is: product, batch and expiry. */
-function lineText(line: Pick<BinStockLineDto, "variant" | "batch">): string {
-  const batch = line.batch
-    ? ` · batch ${line.batch.batchNo ?? "—"}${line.batch.expiryDate ? `, exp ${formatDate(line.batch.expiryDate)}` : ""}`
-    : "";
-  return `${itemName(line.variant)}${batch}`;
-}
 
 /** A move's target: another bin of the location, or back to the location's dock (no bin). */
 type Target = { kind: "bin"; bin: BinDto } | { kind: "dock" };
@@ -124,7 +115,7 @@ function MoveForm({
           {direction === "in" ? `Into ${bin.code}` : `Move out of ${bin.code}`}
         </DialogTitle>
         <DialogDescription>
-          {lineText(line)}: {formatQty(milliQty(available))} {line.variant.unitCode}{" "}
+          {stockLineText(line)}: {formatQty(milliQty(available))} {line.variant.unitCode}{" "}
           {direction === "in" ? "waiting at the dock" : "in this bin"}. Branch stock does not
           change.
         </DialogDescription>
@@ -369,7 +360,7 @@ export function BinPage({ id }: { id: string }) {
                           className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6"
                         >
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="font-medium">{lineText(line)}</span>
+                            <span className="font-medium">{stockLineText(line)}</span>
                             <span className="font-mono text-xs text-muted-foreground">
                               {line.variant.sku}
                             </span>
@@ -419,7 +410,7 @@ export function BinPage({ id }: { id: string }) {
                               className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6"
                             >
                               <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="font-medium">{lineText(line)}</span>
+                                <span className="font-medium">{stockLineText(line)}</span>
                                 <span className="text-xs text-muted-foreground">
                                   {formatQty(milliQty(line.unbinnedMilli))} {line.variant.unitCode}{" "}
                                   in no bin
