@@ -5,6 +5,7 @@ import {
   formatBdPhone,
   paisa,
   uuidv7,
+  type CodHeldDto,
   type CodSettlementDto,
   type OrderDto,
 } from "@supershop/shared";
@@ -28,15 +29,8 @@ import { addressText, orderKeys, slotText, useOrderStep } from "./api";
 import { OrderStatusBadge } from "./board";
 import { DeliverForm } from "./order-page";
 
-/** Cash a rider still holds for delivered cash-on-delivery orders (GET /orders/cod-held). */
-export interface CodHeldRow {
-  readonly orderId: string;
-  readonly number: string;
-  readonly branchId: string;
-  readonly assignedTo: { readonly id: string; readonly name: string } | null;
-  readonly codCollectedPaisa: number;
-  readonly deliveredAt: string | null;
-}
+/** Cash a rider still holds for delivered cash-on-delivery orders. */
+export type CodHeldRow = CodHeldDto;
 
 /** The orders a rider has, the ones to take out first. */
 export function deliveryOrder(orders: readonly OrderDto[]): OrderDto[] {

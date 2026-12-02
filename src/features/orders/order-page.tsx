@@ -11,6 +11,7 @@ import {
   type MilliQty,
   type OrderDto,
   type OrderItemDto,
+  type OrderRiderDto,
   type Paisa,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -625,11 +626,6 @@ function Progress({ order }: { order: OrderDto }) {
   );
 }
 
-interface RiderOption {
-  readonly id: string;
-  readonly name: string;
-}
-
 /** ONL-08: who takes it out; the API accepts only branch staff who may deliver. */
 function AssignForm({ order, onDone }: { order: OrderDto; onDone: () => void }) {
   const step = useOrderStep(order.id);
@@ -637,9 +633,7 @@ function AssignForm({ order, onDone }: { order: OrderDto; onDone: () => void }) 
   const riders = useQuery({
     queryKey: ["orders", "riders", order.branch.id],
     queryFn: () =>
-      api.get<RiderOption[]>("/users", {
-        query: { branchId: order.branch.id, status: "active", pageSize: 100 },
-      }),
+      api.get<OrderRiderDto[]>("/orders/riders", { query: { branchId: order.branch.id } }),
   });
   return (
     <form
@@ -669,13 +663,27 @@ function AssignForm({ order, onDone }: { order: OrderDto; onDone: () => void }) 
           {errorMessage(riders.error)}
         </Alert>
       ) : (
-        <Field id="rider" label="Rider" hint="Staff of this branch who may deliver orders.">
+        <Field
+          id="rider"
+          label="Rider"
+          hint={
+            riders.data && riders.data.length === 0
+              ? "Nobody at this branch may deliver yet: give a staff member the Delivery role."
+              : "Staff of this branch who may deliver orders."
+          }
+        >
           <SelectControl
             id="rider"
             value={rider}
             onChange={setRider}
             placeholder={riders.isPending ? "Loading…" : "Choose a person"}
-            options={(riders.data ?? []).map((user) => ({ value: user.id, label: user.name }))}
+            options={(riders.data ?? []).map((user) => ({
+              value: user.id,
+              label:
+                user.outForDelivery > 0
+                  ? `${user.name} (${user.outForDelivery} out now)`
+                  : user.name,
+            }))}
             disabled={riders.isPending}
           />
         </Field>
