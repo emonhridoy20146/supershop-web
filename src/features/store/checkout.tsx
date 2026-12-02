@@ -2,12 +2,14 @@
 
 import {
   checkoutQuoteBodySchema,
+  formatBDT,
   paisa,
   uuidv7,
   type CheckoutProblem,
   type OrderFulfilment,
   type OrderPaymentMethod,
   type StoreOrderDto,
+  type StoreAccountDto,
   type StoreQuoteDto,
   type StoreSlotDto,
 } from "@supershop/shared";
@@ -28,7 +30,7 @@ import { useMe } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
-import { storeApi, storeKeys, useStoreSlots, useStoreZones } from "./api";
+import { storeApi, storeKeys, useStoreAccount, useStoreSlots, useStoreZones } from "./api";
 import { BranchGate } from "./catalog";
 import { useStore } from "./store-state";
 
@@ -102,6 +104,28 @@ export function slotsByDay(
   return [...days].map(([date, entries]) => ({ date, slots: entries }));
 }
 
+/** Why the points typed cannot be used, or null: within the balance, in whole steps. */
+export function pointsProblem(
+  text: string,
+  points: Pick<StoreAccountDto["points"], "balance" | "minRedeemPoints">,
+): string | null {
+  if (!text.trim()) return null;
+  const wanted = Number(text);
+  if (!Number.isSafeInteger(wanted) || wanted < 0) return "Points are a whole number";
+  if (wanted > points.balance) return `You have ${points.balance} points`;
+  if (points.minRedeemPoints > 0 && wanted % points.minRedeemPoints !== 0)
+    return `Use points in steps of ${points.minRedeemPoints}`;
+  return null;
+}
+
+/** Why paying on account is not offered, or null when it is. */
+export function creditBlock(credit: StoreAccountDto["credit"]): string | null {
+  if (!credit) return "For customers with a credit account at the shop";
+  if (credit.onHold) return "Your account is on hold";
+  if (credit.availablePaisa <= 0) return "Your credit limit is used up";
+  return null;
+}
+
 /** The problems with the order from a refused checkout (422 CHECKOUT_BLOCKED). */
 export function blockedProblems(error: unknown): { code: CheckoutProblem; message: string }[] {
   if (!(error instanceof ApiError) || error.status !== 422) return [];
@@ -168,7 +192,12 @@ function Checkout({ contactName }: { contactName: string }) {
   const [orderId, setOrderId] = useState(() => uuidv7());
   const set = (patch: Partial<CheckoutForm>) => setForm((current) => ({ ...current, ...patch }));
 
-  const problem = formProblem(form);
+  const account = useStoreAccount(true);
+  const points = account.data?.points ?? null;
+  const usesPoints = points !== null && points.enabled && points.balance >= points.minRedeemPoints;
+  const creditOff = account.data ? creditBlock(account.data.credit) : null;
+  const pointsError = points ? pointsProblem(form.points, points) : null;
+  const problem = formProblem(form) ?? pointsError;
   const body = useMemo(() => (branch ? checkoutBody(branch.id, form) : null), [branch, form]);
   const settledBody = useDebounced(body, 400);
   const valid =
@@ -391,34 +420,41 @@ function Checkout({ contactName }: { contactName: string }) {
           <CardContent className="flex flex-col gap-4">
             <fieldset className="grid gap-2 sm:grid-cols-2">
               <legend className="sr-only">How you pay</legend>
-              {(
-                [
-                  form.fulfilment === "pickup"
-                    ? {
-                        value: "cod" as const,
-                        label: "Pay at the shop",
-                        note: "Cash when you collect",
-                      }
-                    : {
-                        value: "cod" as const,
-                        label: "Cash on delivery",
-                        note: "Pay when it arrives",
-                      },
-                  {
-                    value: "credit",
-                    label: "On my account (baki)",
-                    note: "For approved customers",
-                  },
-                ] as const
-              ).map((option) => (
+              {[
+                form.fulfilment === "pickup"
+                  ? {
+                      value: "cod" as const,
+                      label: "Pay at the shop",
+                      note: "Cash when you collect",
+                    }
+                  : {
+                      value: "cod" as const,
+                      label: "Cash on delivery",
+                      note: "Pay when it arrives",
+                    },
+                {
+                  value: "credit" as const,
+                  label: "On my account (baki)",
+                  note:
+                    creditOff ??
+                    (account.data?.credit
+                      ? `${formatBDT(paisa(account.data.credit.availablePaisa))} available`
+                      : "For approved customers"),
+                  off: creditOff !== null,
+                },
+              ].map((option) => (
                 <label
                   key={option.value}
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
+                    "off" in option && option.off && "cursor-not-allowed opacity-60",
+                  )}
                 >
                   <input
                     type="radio"
                     name="payment"
                     value={option.value}
+                    disabled={"off" in option && option.off}
                     checked={form.paymentMethod === option.value}
                     onChange={() => set({ paymentMethod: option.value })}
                     className="mt-1 accent-primary"
@@ -487,18 +523,21 @@ function Checkout({ contactName }: { contactName: string }) {
                   </ul>
                 ) : null}
               </div>
-              <Field
-                id="points"
-                label="Points to use (optional)"
-                hint="Your points pay part of the bill."
-              >
-                <Input
+              {usesPoints && points ? (
+                <Field
                   id="points"
-                  inputMode="numeric"
-                  value={form.points}
-                  onChange={(event) => set({ points: event.target.value.replace(/\D/g, "") })}
-                />
-              </Field>
+                  label="Points to use (optional)"
+                  hint={`You have ${points.balance} points; use them ${points.minRedeemPoints} at a time.`}
+                  error={pointsError ?? undefined}
+                >
+                  <Input
+                    id="points"
+                    inputMode="numeric"
+                    value={form.points}
+                    onChange={(event) => set({ points: event.target.value.replace(/\D/g, "") })}
+                  />
+                </Field>
+              ) : null}
             </div>
             <Field id="note" label="Note for the shop (optional)">
               <Textarea

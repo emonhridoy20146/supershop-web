@@ -10,6 +10,8 @@ import { itemOfEntry, unavailableLines } from "./cart-page";
 import { childCategories, rangeText, topCategories } from "./catalog";
 import {
   blockedProblems,
+  creditBlock,
+  pointsProblem,
   checkoutBody,
   formProblem,
   slotKey,
@@ -251,5 +253,28 @@ describe("order progress", () => {
     expect(orderSteps("pickup")).not.toContain("out_for_delivery");
     expect(stepIndex("out_for_delivery", "delivery")).toBe(4);
     expect(stepIndex("cancelled", "delivery")).toBe(-1);
+  });
+});
+
+describe("points and credit at checkout", () => {
+  it("keeps points within the balance and in whole steps", () => {
+    const points = { balance: 250, minRedeemPoints: 50 };
+    expect(pointsProblem("", points)).toBeNull();
+    expect(pointsProblem("200", points)).toBeNull();
+    expect(pointsProblem("300", points)).toBe("You have 250 points");
+    expect(pointsProblem("120", points)).toBe("Use points in steps of 50");
+  });
+
+  it("offers paying on account only when the account allows it", () => {
+    expect(creditBlock(null)).toMatch(/credit account/);
+    const open = {
+      onHold: false,
+      limitPaisa: 500_000,
+      balancePaisa: 100_000,
+      availablePaisa: 400_000,
+    };
+    expect(creditBlock(open)).toBeNull();
+    expect(creditBlock({ ...open, onHold: true })).toBe("Your account is on hold");
+    expect(creditBlock({ ...open, availablePaisa: 0 })).toBe("Your credit limit is used up");
   });
 });

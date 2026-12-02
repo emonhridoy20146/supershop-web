@@ -11,7 +11,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { SelectControl } from "@/features/settings/form-controls";
-import { STORE_PAGE_SIZE, useStoreCategories, useStoreProduct, useStoreProducts } from "./api";
+import {
+  STORE_PAGE_SIZE,
+  useStoreBanners,
+  useStoreCategories,
+  useStoreFeatured,
+  useStoreProduct,
+  useStoreProducts,
+} from "./api";
 import { CartBar, CategoryNav, ProductGrid } from "./browse";
 import { itemOfCard, itemOfProduct, savingLabel } from "./model";
 import { ProductCard, QtyStepper } from "./product-card";
@@ -200,6 +207,12 @@ function Browse({ categoryId }: { categoryId: string | null }) {
           allHref={parent ? `/c/${parent.id}` : "/"}
         />
       )}
+      {!categoryId && !params.q && params.page === 1 ? (
+        <>
+          <HomeBanners />
+          <Featured />
+        </>
+      ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="text-xl font-semibold break-words sm:text-2xl">{title}</h1>
@@ -464,5 +477,81 @@ function ProductDetail({ slug }: { slug: string }) {
       </div>
       <CartBar count={store.count} totalPaisa={store.subtotalPaisa} href="/cart" />
     </div>
+  );
+}
+
+/** ONL-13: the home page's banners, side by side and swiped on a phone. */
+function HomeBanners() {
+  const banners = useStoreBanners();
+  const list = banners.data ?? [];
+  if (list.length === 0) return null;
+  return (
+    <section aria-label="Offers" className="-mx-4 overflow-x-auto px-4">
+      <ul className="flex snap-x snap-mandatory gap-3">
+        {list.map((banner) => {
+          const picture = (
+            <span className="relative block aspect-[2/1] w-[85vw] max-w-3xl overflow-hidden rounded-lg border bg-muted sm:aspect-[3/1]">
+              <Image
+                src={banner.imageUrl}
+                alt={banner.title}
+                fill
+                unoptimized
+                sizes="(min-width: 768px) 768px, 85vw"
+                className="object-cover"
+              />
+            </span>
+          );
+          return (
+            <li key={banner.id} className="shrink-0 snap-start">
+              {banner.link ? (
+                <a
+                  href={banner.link}
+                  {...(banner.link.startsWith("https://")
+                    ? { target: "_blank", rel: "noopener noreferrer" }
+                    : {})}
+                  className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {picture}
+                </a>
+              ) : (
+                picture
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** ONL-13: products the shop puts forward, in a row that scrolls sideways. */
+function Featured() {
+  const store = useStore();
+  const featured = useStoreFeatured(store.branch?.id ?? null);
+  const cards = featured.data ?? [];
+  if (cards.length === 0) return null;
+  return (
+    <section aria-labelledby="featured" className="flex flex-col gap-2">
+      <h2 id="featured" className="text-lg font-semibold">
+        Featured
+      </h2>
+      <div className="-mx-4 overflow-x-auto px-4 pb-1">
+        <ul className="flex gap-3">
+          {cards.map((card) => {
+            const item = itemOfCard(card);
+            return (
+              <li key={card.productId} className="w-40 shrink-0 sm:w-48">
+                <ProductCard
+                  item={item}
+                  href={`/p/${card.slug}`}
+                  qtyMilli={store.qtyOf(item.variantId)}
+                  onChange={(qty) => store.setQty(item, qty)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
   );
 }

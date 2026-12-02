@@ -1,14 +1,20 @@
 "use client";
 
-import { formatBdPhone, ORDER_STATUS_LABELS, paisa, type OrderStatus } from "@supershop/shared";
+import {
+  formatBdPhone,
+  ORDER_STATUS_LABELS,
+  paisa,
+  pointsWorthPaisa,
+  type OrderStatus,
+} from "@supershop/shared";
 import { ChevronRight, LogOut, Package, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Money } from "@/components/money";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime } from "@/lib/format";
-import { useMyOrders } from "./api";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { useMyOrders, useStoreAccount } from "./api";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -70,6 +76,7 @@ export function MyAccount() {
           </dl>
         </CardContent>
       </Card>
+      <Balances />
       <MyOrders />
       <Button
         variant="outline"
@@ -180,5 +187,74 @@ function MyOrders() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** CUS-03, ONL-11: the customer's points and, for an approved credit customer, the account. */
+function Balances() {
+  const account = useStoreAccount(true);
+  if (account.isPending) return <PageSkeleton rows={2} />;
+  if (account.isError)
+    return <ErrorState error={account.error} onRetry={() => void account.refetch()} />;
+  const { points, credit } = account.data;
+  if (!points.enabled && !credit) return null;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {points.enabled ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Points</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-1 text-sm">
+            <p>
+              <span className="text-2xl font-semibold tabular-nums">{points.balance}</span> points
+              {points.redeemValuePaisa > 0 && points.balance > 0 ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  (worth{" "}
+                  <Money value={paisa(pointsWorthPaisa(points.balance, points.redeemValuePaisa))} />
+                  )
+                </span>
+              ) : null}
+            </p>
+            {points.expiringSoon > 0 && points.nextExpiryOn ? (
+              <p className="text-warning-strong">
+                {points.expiringSoon} expire on {formatDate(points.nextExpiryOn)}
+              </p>
+            ) : null}
+            <p className="text-muted-foreground">
+              Use them at checkout, {points.minRedeemPoints} at a time.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+      {credit ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Credit account (baki)</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-1 text-sm">
+            <p>
+              You owe{" "}
+              <span className="text-2xl font-semibold tabular-nums">
+                <Money value={paisa(credit.balancePaisa)} />
+              </span>
+            </p>
+            <p className="text-muted-foreground">
+              {credit.onHold ? (
+                <span className="text-warning-strong">
+                  On hold: pay what is due before ordering on account.
+                </span>
+              ) : (
+                <>
+                  <Money value={paisa(credit.availablePaisa)} /> available of{" "}
+                  <Money value={paisa(credit.limitPaisa)} />
+                </>
+              )}
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
   );
 }

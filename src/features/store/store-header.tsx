@@ -1,6 +1,7 @@
 "use client";
 
 import { Search, ShoppingCart, Store, UserRound } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,8 @@ export function firstName(name: string): string {
 
 export interface StoreHeaderProps {
   readonly shopName: string;
+  /** The shop's logo; the store icon without one. */
+  readonly logoUrl?: string | null;
   readonly homeHref: string;
   /** The signed-in customer's name; null shows "Sign in". */
   readonly customerName: string | null;
@@ -35,6 +38,7 @@ export interface StoreHeaderProps {
 /** The storefront's header: shop, account, cart, and the search box kept in view (05 §10). */
 export function StoreHeader({
   shopName,
+  logoUrl = null,
   homeHref,
   customerName,
   accountHref,
@@ -50,9 +54,20 @@ export function StoreHeader({
           href={homeHref}
           className="flex min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <span className="grid size-8 shrink-0 place-content-center rounded-lg bg-primary text-primary-foreground">
-            <Store className="size-4" aria-hidden />
-          </span>
+          {logoUrl ? (
+            <Image
+              src={logoUrl}
+              alt=""
+              width={32}
+              height={32}
+              unoptimized
+              className="size-8 shrink-0 rounded-lg object-contain"
+            />
+          ) : (
+            <span className="grid size-8 shrink-0 place-content-center rounded-lg bg-primary text-primary-foreground">
+              <Store className="size-4" aria-hidden />
+            </span>
+          )}
           <span className="truncate">{shopName}</span>
         </Link>
         <div className="ml-auto flex items-center gap-1">

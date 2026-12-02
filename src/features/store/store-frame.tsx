@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { useMe } from "@/features/auth/api";
+import { useStoreInfo } from "./api";
 import { StoreHeader } from "./store-header";
 import { StoreProvider, useStore } from "./store-state";
 
@@ -22,9 +23,15 @@ export function StoreFrame({ children }: { children: ReactNode }) {
 }
 
 /** The shop's name: from the signed-in session; the public API does not give it yet. */
-function useShopName() {
+/** The shop's name and logo: public details first, the session's as a fallback. */
+function useShop() {
+  const info = useStoreInfo();
   const me = useMe();
-  return me.data?.business.name ?? "SuperShop";
+  return {
+    name: info.data?.name ?? me.data?.business.name ?? "SuperShop",
+    logoUrl: info.data?.logoUrl ?? me.data?.business.logoUrl ?? null,
+    info: info.data ?? null,
+  };
 }
 
 function Header() {
@@ -32,13 +39,14 @@ function Header() {
   const pathname = usePathname();
   const params = useSearchParams();
   const store = useStore();
-  const shopName = useShopName();
+  const shop = useShop();
   const query = params.get("q") ?? "";
   return (
     <StoreHeader
       // A new search box when the search in the address changes (back and forward).
       key={`${pathname}?${query}`}
-      shopName={shopName}
+      shopName={shop.name}
+      logoUrl={shop.logoUrl}
       homeHref="/"
       customerName={store.customer?.name ?? null}
       accountHref={store.customer ? "/my-account" : "/sign-in"}
@@ -64,12 +72,15 @@ function HeaderFallback() {
 }
 
 function Footer() {
-  const shopName = useShopName();
+  const shop = useShop();
+  const contact = [shop.info?.address, shop.info?.phone, shop.info?.email].filter(Boolean);
   return (
     <footer className="border-t bg-background">
-      <p className="mx-auto w-full max-w-6xl px-4 py-4 text-xs text-muted-foreground">
-        {shopName} · prices in taka (৳), VAT included
-      </p>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-4 py-4 text-xs text-muted-foreground">
+        <p className="font-medium text-foreground">{shop.name}</p>
+        {contact.length > 0 ? <p>{contact.join(" · ")}</p> : null}
+        <p>Prices in taka (৳), VAT included.</p>
+      </div>
     </footer>
   );
 }

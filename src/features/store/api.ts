@@ -1,6 +1,9 @@
 "use client";
 
 import type {
+  StoreAccountDto,
+  StoreBannerDto,
+  StoreInfoDto,
   StoreBranchDto,
   StoreCartDto,
   StoreCategoryDto,
@@ -35,6 +38,48 @@ export function useStoreBranches() {
     queryKey: storeKeys.branches,
     queryFn: () => api.get<StoreBranchDto[]>("/store/branches", NO_BRANCH),
     staleTime: 5 * 60_000,
+  });
+}
+
+/** The shop's public name, logo and contact details. */
+export function useStoreInfo() {
+  return useQuery({
+    queryKey: ["store", "info"] as const,
+    queryFn: () => api.get<StoreInfoDto>("/store/info", NO_BRANCH),
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** ONL-13: the banners shown now on the storefront home. */
+export function useStoreBanners() {
+  return useQuery({
+    queryKey: ["store", "banners"] as const,
+    queryFn: () =>
+      api.get<StoreBannerDto[]>("/store/banners", {
+        ...NO_BRANCH,
+        query: { placement: "store_home" },
+      }),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** ONL-13: the featured products, in the order set, that the branch sells online. */
+export function useStoreFeatured(branchId: string | null) {
+  return useQuery({
+    queryKey: ["store", "featured", branchId ?? ""] as const,
+    queryFn: () =>
+      api.get<StoreProductCardDto[]>("/store/featured", { ...NO_BRANCH, query: { branchId } }),
+    enabled: branchId !== null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** The signed-in customer's points and credit (ONL-11). */
+export function useStoreAccount(enabled: boolean) {
+  return useQuery({
+    queryKey: ["store", "account"] as const,
+    queryFn: () => api.get<StoreAccountDto>("/store/account", NO_BRANCH),
+    enabled,
   });
 }
 
