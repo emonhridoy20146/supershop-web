@@ -10,8 +10,10 @@ test.skip(({ isMobile }) => isMobile, "POS flows run at counter size");
 
 async function headerAction(page: Page, name: string) {
   const button = page.getByRole("button", { name, exact: true });
+  const more = page.getByRole("button", { name: "More actions" });
+  await expect(button.or(more)).toBeVisible();
   if (await button.isVisible()) return button.click();
-  await page.getByRole("button", { name: "More actions" }).click();
+  await more.click();
   await page.getByRole("menuitem", { name }).click();
 }
 
