@@ -10,7 +10,7 @@ import {
   type OrderDto,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Bike, PackageOpen, Phone, Plus, Store, Wallet } from "lucide-react";
+import { Bike, PackageOpen, Phone, Plus, Settings2, Store, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DataTable } from "@/components/data-table/data-table";
@@ -133,6 +133,18 @@ export function OrderBoard() {
             label: "My deliveries",
             icon: Bike,
             onSelect: () => router.push("/online-orders/deliveries"),
+          },
+        ]
+      : []),
+    ...(can("delivery_zone.manage") || can("storefront.manage")
+      ? [
+          {
+            label: "Shop set-up",
+            icon: Settings2,
+            onSelect: () =>
+              router.push(
+                can("delivery_zone.manage") ? "/online-orders/zones" : "/online-orders/banners",
+              ),
           },
         ]
       : []),
