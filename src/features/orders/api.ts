@@ -4,12 +4,13 @@ import {
   ORDER_TRANSITIONS,
   type OrderDto,
   type OrderItemDto,
+  type OrderReturnReason,
   type OrderStatus,
   type Permission,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addressLine } from "@/features/store/address";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 
 export const orderKeys = {
   all: ["orders"] as const,
@@ -50,14 +51,15 @@ export type OrderAction =
   | "dispatch"
   | "deliver"
   | "cancel"
-  | "return";
+  | "return"
+  | "request-return";
 
 /**
  * What the user may do with the order now: the moves `ORDER_TRANSITIONS` allows from its status,
  * those their permissions cover (the API checks both again).
  */
 export function orderActions(
-  order: Pick<OrderDto, "status" | "fulfilment" | "assignedTo" | "items">,
+  order: Pick<OrderDto, "status" | "fulfilment" | "assignedTo" | "items" | "returnRequest">,
   can: (permission: Permission) => boolean,
 ): OrderAction[] {
   const next: readonly OrderStatus[] = ORDER_TRANSITIONS[order.status];
@@ -83,9 +85,48 @@ export function orderActions(
     (order.status === "out_for_delivery" || order.fulfilment === "pickup")
   )
     actions.push("deliver");
+  // ONL-31: the rider cannot deliver and asks for the order to be taken back.
+  if (order.status === "out_for_delivery" && can("order.deliver") && !order.returnRequest)
+    actions.push("request-return");
   if (next.includes("cancelled") && can("order.manage")) actions.push("cancel");
   if (next.includes("returned") && can("order.manage")) actions.push("return");
   return actions;
+}
+
+/** ONL-31: one product refused at the door, as the deliver dialog holds it. */
+export interface RefusedLine {
+  readonly qtyMilli: number | null;
+  readonly reason: OrderReturnReason;
+}
+
+/** The `rejected` lines of the deliver body: the product that went out, the amount refused. */
+export function rejectedBody(
+  items: readonly Pick<OrderItemDto, "id" | "variant" | "substitute">[],
+  refused: Readonly<Record<string, RefusedLine>>,
+) {
+  return items.flatMap((item) => {
+    const line = refused[item.id];
+    if (!line || !line.qtyMilli || line.qtyMilli <= 0) return [];
+    return [
+      {
+        variantId: item.substitute?.id ?? item.variant.id,
+        qtyMilli: line.qtyMilli,
+        reason: line.reason,
+      },
+    ];
+  });
+}
+
+/** The cash due the API worked out, from a COD_MISMATCH refusal; null for any other error. */
+export function codDueFromError(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.rule !== "COD_MISMATCH") return null;
+  const details = error.details;
+  return typeof details === "object" &&
+    details !== null &&
+    "codDuePaisa" in details &&
+    typeof details.codDuePaisa === "number"
+    ? details.codDuePaisa
+    : null;
 }
 
 /** Packing needs every line decided (picked, short, substituted or removed). */

@@ -4,6 +4,8 @@ import {
   formatBdPhone,
   formatQty,
   milliQty,
+  ORDER_RETURN_REASON_LABELS,
+  ORDER_RETURN_REASONS,
   ORDER_SOURCE_LABELS,
   ORDER_STATUS_LABELS,
   SUBSTITUTION_PREFERENCE_LABELS,
@@ -12,6 +14,7 @@ import {
   type MilliQty,
   type OrderDto,
   type OrderItemDto,
+  type OrderReturnReason,
   type OrderRiderDto,
   type Paisa,
 } from "@supershop/shared";
@@ -56,6 +59,7 @@ import { useSession } from "@/features/auth/session";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
+import { Textarea } from "@/components/ui/textarea";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -63,7 +67,10 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import {
   addressText,
   allPicked,
+  codDueFromError,
   orderActions,
+  rejectedBody,
+  type RefusedLine,
   isLate,
   whenText,
   useOrder,
@@ -143,6 +150,7 @@ const ACTION_LABELS: Readonly<Record<OrderAction, string>> = {
   deliver: "Mark delivered",
   cancel: "Cancel order",
   return: "Return order",
+  "request-return": "Ask to bring it back",
 };
 
 const ACTION_ICONS = {
@@ -155,6 +163,7 @@ const ACTION_ICONS = {
   deliver: HandCoins,
   cancel: XCircle,
   return: Undo2,
+  "request-return": Undo2,
 } as const;
 
 /** ONL-05…10: one online order — its lines, customer, delivery, cash and every step taken. */
@@ -162,7 +171,9 @@ export function StaffOrderPage({ id }: { id: string }) {
   const { can } = useSession();
   const order = useOrder(id);
   const step = useOrderStep(id);
-  const [dialog, setDialog] = useState<"assign" | "deliver" | "cancel" | "return" | null>(null);
+  const [dialog, setDialog] = useState<
+    "assign" | "deliver" | "cancel" | "return" | "request-return" | null
+  >(null);
   const crumbs = [{ label: "Online orders", href: "/online-orders" }];
 
   if (order.isPending) return <PageSkeleton rows={6} />;
@@ -188,12 +199,13 @@ export function StaffOrderPage({ id }: { id: string }) {
     deliver: () => setDialog("deliver"),
     cancel: () => setDialog("cancel"),
     return: () => setDialog("return"),
+    "request-return": () => setDialog("request-return"),
   };
   // The next step forward is the main button; the rest go to the header's actions. Once a rider
   // is assigned, sending the order out is the next step and changing the rider a side action.
   const forward = actions.includes("dispatch")
     ? "dispatch"
-    : actions.find((action) => !["cancel", "return", "pick"].includes(action));
+    : actions.find((action) => !["cancel", "return", "pick", "request-return"].includes(action));
   const others: HeaderAction[] = actions
     .filter((action) => action !== forward && action !== "pick")
     .map((action) => ({
@@ -260,12 +272,16 @@ export function StaffOrderPage({ id }: { id: string }) {
           {
             value: "items",
             label: "Items",
-            content:
-              data.status === "picking" && can("order.pick") ? (
-                <PickForm key={data.events.length} order={data} />
-              ) : (
-                <ItemList order={data} />
-              ),
+            content: (
+              <div className="flex flex-col gap-4">
+                <ReturnRequestNotice order={data} />
+                {data.status === "picking" && can("order.pick") ? (
+                  <PickForm key={data.events.length} order={data} />
+                ) : (
+                  <ItemList order={data} />
+                )}
+              </div>
+            ),
           },
           {
             value: "customer",
@@ -312,12 +328,111 @@ export function StaffOrderPage({ id }: { id: string }) {
         open={dialog === "return"}
         onOpenChange={(open) => setDialog(open ? "return" : null)}
         pending={step.isPending}
-        onReturn={(reason, restock) => {
-          run("return", { reason, restock }, `Order ${data.number} returned`);
+        onReturn={(reason, restock, reasonCode) => {
+          run("return", { reason, restock, reasonCode }, `Order ${data.number} returned`);
           setDialog(null);
         }}
       />
+      <Dialog
+        open={dialog === "request-return"}
+        onOpenChange={(open) => setDialog(open ? "request-return" : null)}
+      >
+        <DialogContent>
+          {dialog === "request-return" ? (
+            <RequestReturnForm order={data} onDone={() => setDialog(null)} />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </>
+  );
+}
+
+/** ONL-31: the rider cannot deliver and asks the branch to take the order back, with a reason. */
+export function RequestReturnForm({ order, onDone }: { order: OrderDto; onDone: () => void }) {
+  const step = useOrderStep(order.id);
+  const [reason, setReason] = useState<OrderReturnReason | "">("");
+  const [note, setNote] = useState("");
+  const [tried, setTried] = useState(false);
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setTried(true);
+        if (!reason) return;
+        step.mutate(
+          {
+            step: "return-request",
+            body: { reason, ...(note.trim() ? { note: note.trim() } : {}) },
+          },
+          {
+            onSuccess: () => {
+              toast.success(`The branch is told to take back ${order.number}`);
+              onDone();
+            },
+          },
+        );
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Bring {order.number} back?</DialogTitle>
+        <DialogDescription>
+          The branch is told why. Keep the goods and the cash; the branch returns the order when you
+          are back.
+        </DialogDescription>
+      </DialogHeader>
+      <Field
+        id="request-reason"
+        label="Why"
+        required
+        error={tried && !reason ? "Choose why" : undefined}
+      >
+        <SelectControl
+          id="request-reason"
+          value={reason}
+          onChange={(value) => setReason(value as OrderReturnReason)}
+          placeholder="Choose why"
+          invalid={tried && !reason}
+          options={ORDER_RETURN_REASONS.map((value) => ({
+            value,
+            label: ORDER_RETURN_REASON_LABELS[value],
+          }))}
+        />
+      </Field>
+      <Field id="request-note" label="Note (optional)">
+        <Textarea
+          id="request-note"
+          rows={2}
+          maxLength={300}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </Field>
+      <FormError message={step.error ? errorMessage(step.error) : null} />
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={step.isPending} aria-busy={step.isPending}>
+          <Undo2 aria-hidden />
+          Ask to bring it back
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** ONL-31: the rider's request, shown to the branch until the order is returned or delivered. */
+function ReturnRequestNotice({ order }: { order: OrderDto }) {
+  const request = order.returnRequest;
+  if (!request || order.status !== "out_for_delivery") return null;
+  return (
+    <Alert tone="warning" title="The rider asked to bring this order back">
+      {ORDER_RETURN_REASON_LABELS[request.reason]}
+      {request.note ? `: “${request.note}”` : ""} — {request.by?.name ?? "rider"},{" "}
+      {formatDateTime(request.at)}. Return the order when the goods are back.
+    </Alert>
   );
 }
 
@@ -384,6 +499,8 @@ function Totals({ order }: { order: OrderDto }) {
       ? ([["Delivery", order.deliveryFeePaisa, false]] as [string, number, boolean][])
       : []),
     ["Points", order.pointsValuePaisa, true],
+    // ONL-31: goods refused at the door came back from the sale.
+    ["Refused at the door", order.rejectedPaisa ?? 0, true],
   ];
   return (
     <dl className="flex flex-col gap-1 border-t px-4 py-3 text-sm sm:px-6">
@@ -784,7 +901,19 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
   const cod = order.paymentMethod === "cod";
   const [amount, setAmount] = useState<Paisa | null>(cod ? paisa(order.codDuePaisa) : paisa(0));
   const [tried, setTried] = useState(false);
-  const wrong = cod && amount !== order.codDuePaisa;
+  const [refusing, setRefusing] = useState(false);
+  const [refused, setRefused] = useState<Record<string, RefusedLine>>({});
+  // The API works the cash out again with refused goods; it says the new amount when it differs.
+  const [newDue, setNewDue] = useState<number | null>(null);
+  const rejected = refusing ? rejectedBody(order.items, refused) : [];
+  const due = newDue ?? order.codDuePaisa;
+  const wrong = cod && rejected.length === 0 && amount !== order.codDuePaisa;
+  const items = order.items.filter((item) => item.status !== "removed");
+  const setLine = (itemId: string, patch: Partial<RefusedLine>) =>
+    setRefused((current) => {
+      const before = current[itemId] ?? { qtyMilli: null, reason: "customer_refused" as const };
+      return { ...current, [itemId]: { ...before, ...patch } };
+    });
   return (
     <form
       className="flex flex-col gap-4"
@@ -793,11 +922,21 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
         setTried(true);
         if (wrong || amount === null) return;
         step.mutate(
-          { step: "deliver", body: { codCollectedPaisa: amount } },
+          {
+            step: "deliver",
+            body: { codCollectedPaisa: amount, ...(rejected.length > 0 ? { rejected } : {}) },
+          },
           {
             onSuccess: (next) => {
               toast.success(`Order ${next.number} delivered`);
               onDone();
+            },
+            onError: (error) => {
+              const recalculated = codDueFromError(error);
+              if (recalculated !== null && rejected.length > 0) {
+                setNewDue(recalculated);
+                setAmount(paisa(recalculated));
+              }
             },
           },
         );
@@ -810,13 +949,70 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
         <DialogDescription>
           {cod ? (
             <>
-              Collect <Money value={paisa(order.codDuePaisa)} /> in cash.
+              Collect <Money value={paisa(due)} /> in cash
+              {newDue !== null ? " now that some goods came back" : ""}.
             </>
           ) : (
             "Paid on the customer's credit account: nothing to collect."
           )}
         </DialogDescription>
       </DialogHeader>
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox
+          checked={refusing}
+          onCheckedChange={(value) => {
+            setRefusing(value === true);
+            setNewDue(null);
+            if (cod) setAmount(paisa(order.codDuePaisa));
+          }}
+        />
+        The customer did not take everything
+      </label>
+      {refusing ? (
+        <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+          <legend className="px-1 text-sm font-medium">Coming back</legend>
+          {items.map((item) => {
+            const sent = item.pickedMilli ?? item.qtyMilli;
+            const line = refused[item.id];
+            return (
+              <div key={item.id} className="grid gap-2 sm:grid-cols-[1fr_8rem_12rem] sm:items-end">
+                <span className="flex min-w-0 flex-col text-sm">
+                  <span className="font-medium break-words">
+                    {item.substitute?.name ?? item.variant.productName}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    Sent {formatQty(milliQty(sent))} {item.variant.unitCode}
+                  </span>
+                </span>
+                <QtyInput
+                  aria-label={`Refused of ${item.substitute?.name ?? item.variant.productName}`}
+                  value={line?.qtyMilli ? milliQty(line.qtyMilli) : null}
+                  onChange={(value: MilliQty | null) => {
+                    setNewDue(null);
+                    setLine(item.id, { qtyMilli: value === null ? null : Math.min(value, sent) });
+                  }}
+                  unit={item.variant.unitCode}
+                  allowsFraction={isWeighed(item.variant.unitCode)}
+                />
+                <SelectControl
+                  id={`refused-reason-${item.id}`}
+                  ariaLabel={`Why ${item.substitute?.name ?? item.variant.productName} came back`}
+                  value={line?.reason ?? "customer_refused"}
+                  onChange={(value) => setLine(item.id, { reason: value as OrderReturnReason })}
+                  placeholder="Why"
+                  options={ORDER_RETURN_REASONS.map((value) => ({
+                    value,
+                    label: ORDER_RETURN_REASON_LABELS[value],
+                  }))}
+                />
+              </div>
+            );
+          })}
+          <p className="text-xs text-muted-foreground">
+            The refused goods are returned from the sale and the cash due is worked out again.
+          </p>
+        </fieldset>
+      ) : null}
       {cod ? (
         <Field
           id="cod-collected"
@@ -826,7 +1022,14 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
           <MoneyInput id="cod-collected" value={amount} onChange={setAmount} />
         </Field>
       ) : null}
-      <FormError message={step.error ? errorMessage(step.error) : null} />
+      {newDue !== null ? (
+        <Alert tone="info" title="Cash due worked out again">
+          With these goods coming back, collect <Money value={paisa(newDue)} />. Check the cash and
+          press Delivered again.
+        </Alert>
+      ) : (
+        <FormError message={step.error ? errorMessage(step.error) : null} />
+      )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
@@ -851,9 +1054,12 @@ function ReturnDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pending: boolean;
-  onReturn: (reason: string, restock: boolean) => void;
+  onReturn: (reason: string, restock: boolean, reasonCode: OrderReturnReason) => void;
 }) {
   const [restock, setRestock] = useState(true);
+  const [reasonCode, setReasonCode] = useState<OrderReturnReason>(
+    order.returnRequest?.reason ?? "customer_refused",
+  );
   return (
     <ConfirmDialog
       open={open}
@@ -868,8 +1074,20 @@ function ReturnDialog({
       destructive
       requireReason
       pending={pending}
-      onConfirm={(reason) => onReturn(reason, restock)}
+      onConfirm={(reason) => onReturn(reason, restock, reasonCode)}
     >
+      <Field id="return-reason-code" label="Reason">
+        <SelectControl
+          id="return-reason-code"
+          value={reasonCode}
+          onChange={(value) => setReasonCode(value as OrderReturnReason)}
+          placeholder="Reason"
+          options={ORDER_RETURN_REASONS.map((value) => ({
+            value,
+            label: ORDER_RETURN_REASON_LABELS[value],
+          }))}
+        />
+      </Field>
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={restock} onCheckedChange={(value) => setRestock(value === true)} />
         The goods go back on the shelf (untick for damaged goods)

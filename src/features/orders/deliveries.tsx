@@ -3,6 +3,7 @@
 import {
   addPaisa,
   formatBdPhone,
+  ORDER_RETURN_REASON_LABELS,
   paisa,
   uuidv7,
   type CodHeldDto,
@@ -10,7 +11,7 @@ import {
   type OrderDto,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bike, HandCoins, MapPin, Phone, Truck, Wallet } from "lucide-react";
+import { Bike, HandCoins, MapPin, Phone, Truck, Undo2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -27,7 +28,7 @@ import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { addressText, isLate, orderKeys, useOrderStep, whenText } from "./api";
 import { OrderStatusBadge } from "./board";
-import { DeliverForm } from "./order-page";
+import { DeliverForm, RequestReturnForm } from "./order-page";
 
 /** Cash a rider still holds for delivered cash-on-delivery orders. */
 export type CodHeldRow = CodHeldDto;
@@ -63,6 +64,7 @@ export function MyDeliveries() {
     refetchInterval: 30_000,
   });
   const [delivering, setDelivering] = useState<OrderDto | null>(null);
+  const [bringingBack, setBringingBack] = useState<OrderDto | null>(null);
   return (
     <>
       <PageHeader
@@ -86,7 +88,12 @@ export function MyDeliveries() {
       ) : (
         <ul className="flex flex-col gap-3">
           {deliveryOrder(orders.data.data).map((order) => (
-            <DeliveryCard key={order.id} order={order} onDeliver={() => setDelivering(order)} />
+            <DeliveryCard
+              key={order.id}
+              order={order}
+              onDeliver={() => setDelivering(order)}
+              onBringBack={() => setBringingBack(order)}
+            />
           ))}
         </ul>
       )}
@@ -104,11 +111,33 @@ export function MyDeliveries() {
           ) : null}
         </DialogContent>
       </Dialog>
+      <Dialog
+        open={bringingBack !== null}
+        onOpenChange={(open) => (open ? null : setBringingBack(null))}
+      >
+        <DialogContent>
+          {bringingBack ? (
+            <RequestReturnForm
+              key={bringingBack.id}
+              order={bringingBack}
+              onDone={() => setBringingBack(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
 
-function DeliveryCard({ order, onDeliver }: { order: OrderDto; onDeliver: () => void }) {
+function DeliveryCard({
+  order,
+  onDeliver,
+  onBringBack,
+}: {
+  order: OrderDto;
+  onDeliver: () => void;
+  onBringBack: () => void;
+}) {
   const step = useOrderStep(order.id);
   const address = addressText(order.address);
   return (
@@ -184,6 +213,18 @@ function DeliveryCard({ order, onDeliver }: { order: OrderDto; onDeliver: () => 
                 Delivered
               </Button>
             )}
+            {order.status === "out_for_delivery" ? (
+              order.returnRequest ? (
+                <p className="self-center text-sm text-muted-foreground">
+                  Asked to bring back: {ORDER_RETURN_REASON_LABELS[order.returnRequest.reason]}
+                </p>
+              ) : (
+                <Button size="lg" variant="outline" onClick={onBringBack}>
+                  <Undo2 aria-hidden />
+                  Can&apos;t deliver
+                </Button>
+              )
+            ) : null}
           </div>
         </CardContent>
       </Card>

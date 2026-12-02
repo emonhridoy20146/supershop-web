@@ -1,8 +1,18 @@
 import type { CatalogSearchResultDto, OrderDto, OrderItemDto, Permission } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
+import { ApiError } from "@/lib/api";
 import { EMPTY_ADDRESS } from "@/features/store/address";
 import { orderTone } from "@/features/store/my-account";
-import { isLate, whenText, addressText, allPicked, orderActions, slotText } from "./api";
+import {
+  codDueFromError,
+  rejectedBody,
+  isLate,
+  whenText,
+  addressText,
+  allPicked,
+  orderActions,
+  slotText,
+} from "./api";
 import { orderKind } from "./board";
 import { deliveryOrder, heldTotal, type CodHeldRow } from "./deliveries";
 import { initialPick, isWeighed, pickBody, substituteProblem } from "./order-page";
@@ -33,7 +43,12 @@ const only =
     allowed.includes(permission);
 
 describe("order actions", () => {
-  const base = { fulfilment: "delivery" as const, assignedTo: null, items: [item("a", "pending")] };
+  const base = {
+    fulfilment: "delivery" as const,
+    assignedTo: null,
+    items: [item("a", "pending")],
+    returnRequest: null,
+  };
 
   it("follows the workflow and the user's permissions", () => {
     expect(orderActions({ ...base, status: "placed" }, everyone)).toEqual(["confirm", "cancel"]);
@@ -53,8 +68,16 @@ describe("order actions", () => {
     ).toEqual(["dispatch"]);
     expect(orderActions({ ...base, status: "out_for_delivery" }, everyone)).toEqual([
       "deliver",
+      "request-return",
       "return",
     ]);
+    // ONL-31: once asked, the rider waits for the branch to take it back.
+    const asked = {
+      ...base,
+      status: "out_for_delivery" as const,
+      returnRequest: { reason: "not_at_home" as const, note: null, at: "x", by: null },
+    };
+    expect(orderActions(asked, only("order.deliver"))).toEqual(["deliver"]);
     expect(orderActions({ ...base, status: "delivered" }, everyone)).toEqual(["return"]);
     expect(orderActions({ ...base, status: "cancelled" }, everyone)).toEqual([]);
   });
@@ -64,6 +87,39 @@ describe("order actions", () => {
       "deliver",
       "return",
     ]);
+  });
+
+  it("lists the goods refused at the door (ONL-31)", () => {
+    const sent = [
+      item("a", "picked", 2000),
+      { ...item("b", "substituted", 1000), substitute: { id: "v-sub", sku: "P9", name: "Soap 2" } },
+    ];
+    expect(
+      rejectedBody(sent, {
+        a: { qtyMilli: 1000, reason: "damaged" },
+        b: { qtyMilli: 1000, reason: "wrong_item" },
+      }),
+    ).toEqual([
+      { variantId: "v-a", qtyMilli: 1000, reason: "damaged" },
+      { variantId: "v-sub", qtyMilli: 1000, reason: "wrong_item" },
+    ]);
+    expect(rejectedBody(sent, { a: { qtyMilli: null, reason: "damaged" } })).toEqual([]);
+  });
+
+  it("reads the new cash due from a mismatch refusal", () => {
+    const mismatch = new ApiError(
+      422,
+      "BUSINESS_RULE",
+      "The cash to collect is ৳50.00",
+      {
+        rule: "COD_MISMATCH",
+        codDuePaisa: 5000,
+        codCollectedPaisa: 9000,
+      },
+      null,
+    );
+    expect(codDueFromError(mismatch)).toBe(5000);
+    expect(codDueFromError(new Error("network"))).toBeNull();
   });
 
   it("packs only when every line is decided", () => {
