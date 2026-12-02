@@ -1,11 +1,34 @@
-import type { ComponentProps } from "react";
+"use client";
+
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
-/** Real table semantics (05 §12); the wrapper scrolls horizontally, never the page (05 §5). */
+/**
+ * Real table semantics (05 §12); the wrapper scrolls horizontally, never the page (05 §5). While
+ * it scrolls it is a labelled, focusable region, so keyboard users can scroll it too (WCAG 2.1.1).
+ */
 export function Table({ className, ...props }: ComponentProps<"table">) {
+  const wrapper = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLTableElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const element = wrapper.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() =>
+      setScrolls(element.scrollWidth > element.clientWidth + 1),
+    );
+    observer.observe(element);
+    if (table.current) observer.observe(table.current);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className="relative w-full overflow-x-auto">
+    <div
+      ref={wrapper}
+      className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+      {...(scrolls ? { role: "region", tabIndex: 0, "aria-label": "Table, scrolls sideways" } : {})}
+    >
       <table
+        ref={table}
         className={cn("w-full caption-bottom border-collapse text-sm", className)}
         {...props}
       />

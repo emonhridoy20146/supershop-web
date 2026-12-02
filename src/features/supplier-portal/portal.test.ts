@@ -8,10 +8,12 @@ describe("portal navigation", () => {
     expect(portalNav(false).map((item) => item.label)).toEqual([
       "Overview",
       "Orders",
+      "Deliveries",
       "Bills",
       "Returns",
       "Payments",
       "Statement",
+      "Documents",
     ]);
     expect(portalNav(true).at(-1)?.href).toBe("/supplier/products");
   });

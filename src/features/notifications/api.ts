@@ -62,7 +62,13 @@ export function notificationGroup(
 ): "stock" | "purchasing" | "pricing" | "pos" | "credit" | "system" {
   if (type.startsWith("stock.")) return "stock";
   if (type.startsWith("credit.")) return "credit";
-  if (type.startsWith("purchasing.")) return "purchasing";
+  if (
+    type.startsWith("purchasing.") ||
+    type.startsWith("purchase_order.") ||
+    type.startsWith("asn.") ||
+    type.startsWith("supplier_document.")
+  )
+    return "purchasing";
   if (type.startsWith("pricing.")) return "pricing";
   if (type.startsWith("pos.")) return "pos";
   return "system";
@@ -75,6 +81,12 @@ export const NOTIFICATION_TYPE_LABELS: Readonly<Record<string, string>> = {
   "stock.near_expiry": "Near expiry",
   "stock.expired": "Expired",
   "purchasing.reorder": "Reorder",
+  "purchase_order.confirmed": "Order confirmed",
+  "purchase_order.declined": "Order declined",
+  "purchase_order.changes_proposed": "Order changes proposed",
+  "asn.submitted": "Shipping notice",
+  "supplier_document.expiring": "Document expiring",
+  "supplier_document.expired": "Document expired",
   "pricing.markdown": "Markdown",
   "pos.signal": "Counter signal",
   "credit.auto_hold": "Credit held",

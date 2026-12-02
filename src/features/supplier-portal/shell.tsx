@@ -3,6 +3,7 @@
 import {
   BookText,
   ClipboardList,
+  FileBadge2,
   LayoutDashboard,
   LogOut,
   PackageSearch,
@@ -33,10 +34,12 @@ export function portalNav(showStock: boolean): PortalNavItem[] {
   return [
     { href: "/supplier", label: "Overview", icon: LayoutDashboard },
     { href: "/supplier/orders", label: "Orders", icon: ClipboardList },
+    { href: "/supplier/deliveries", label: "Deliveries", icon: Truck },
     { href: "/supplier/bills", label: "Bills", icon: ReceiptText },
     { href: "/supplier/returns", label: "Returns", icon: Undo2 },
     { href: "/supplier/payments", label: "Payments", icon: Wallet },
     { href: "/supplier/statement", label: "Statement", icon: BookText },
+    { href: "/supplier/documents", label: "Documents", icon: FileBadge2 },
     ...(showStock ? [{ href: "/supplier/products", label: "Products", icon: PackageSearch }] : []),
   ];
 }

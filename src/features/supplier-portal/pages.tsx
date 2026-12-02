@@ -57,8 +57,9 @@ import {
   usePortalDocument,
   usePortalList,
 } from "./api";
+import { PortalOrderAnswer } from "./collaboration";
 
-function Title({
+export function Title({
   title,
   description,
   back,
@@ -84,14 +85,14 @@ function Title({
   );
 }
 
-interface Column<T> {
+export interface Column<T> {
   readonly header: string;
   readonly cell: (row: T) => ReactNode;
   readonly align?: "right";
 }
 
 /** A list as a table from 768 px and as cards below, with paging and all four states. */
-function PortalList<T>({
+export function PortalList<T>({
   caption,
   query,
   page,
@@ -464,6 +465,7 @@ export function PortalOrderPage({ id }: { id: string }) {
       {data.cancelReason ? (
         <p className="rounded-md border p-3 text-sm">Cancelled: {data.cancelReason}</p>
       ) : null}
+      <PortalOrderAnswer order={data} />
       <LineCard
         rows={data.lines.map((line) => ({
           key: String(line.lineNo),

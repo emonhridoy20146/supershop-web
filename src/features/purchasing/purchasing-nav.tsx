@@ -9,6 +9,7 @@ import {
   Percent,
   ListChecks,
   Tags,
+  Truck,
   HandCoins,
   PackageCheck,
   PackageSearch,
@@ -39,6 +40,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Reorder suggestions",
     icon: PackageSearch,
     anyOf: ["po.view"],
+  },
+  {
+    href: "/purchasing/asns",
+    label: "Shipping notices",
+    icon: Truck,
+    anyOf: ["grn.view"],
   },
   {
     href: "/purchasing/receipts",

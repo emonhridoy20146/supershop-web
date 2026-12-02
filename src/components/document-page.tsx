@@ -1,15 +1,18 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ActivityTimeline } from "@/components/activity-timeline";
 import { PageHeader, type HeaderAction } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+/** The address does not change under a page without a navigation, which re-renders it. */
+const noSubscription = () => () => undefined;
+
 /**
  * The document page pattern (05 §6a): header with title, status and key facts and actions;
  * tabs for the parts of the record; the activity timeline on the right from 1280 px and as a
- * tab below that.
+ * tab below that. A `?tab=<value>` in the address opens that tab (links from notifications).
  */
 export function DocumentPage({
   title,
@@ -31,6 +34,14 @@ export function DocumentPage({
   timeline?: { entityType: string; entityId: string };
 }) {
   const first = tabs[0]?.value ?? "details";
+  const search = useSyncExternalStore(
+    noSubscription,
+    () => window.location.search,
+    () => "",
+  );
+  const wanted = new URLSearchParams(search).get("tab");
+  const [picked, setPicked] = useState<string | null>(null);
+  const tab = picked ?? (wanted && tabs.some((entry) => entry.value === wanted) ? wanted : first);
   return (
     <>
       <PageHeader
@@ -52,7 +63,7 @@ export function DocumentPage({
         }
       />
       <div className="grid gap-6 xl:grid-cols-3">
-        <Tabs defaultValue={first} className="min-w-0 xl:col-span-2">
+        <Tabs value={tab} onValueChange={setPicked} className="min-w-0 xl:col-span-2">
           <TabsList>
             {tabs.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value}>

@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
 import { useSession } from "@/features/auth/session";
+import { SupplierDocumentsTab } from "@/features/procurement/collaboration";
 import { SupplierTermsTab } from "@/features/procurement/terms";
 import { errorMessage } from "@/features/settings/common";
 import { useSupplier, useSupplierMutation } from "./api";
@@ -110,6 +111,11 @@ export function SupplierPage({ id }: { id: string }) {
                 },
               ]
             : []),
+          {
+            value: "documents",
+            label: "Documents",
+            content: <SupplierDocumentsTab supplierId={data.id} />,
+          },
           {
             value: "statement",
             label: "Statement",

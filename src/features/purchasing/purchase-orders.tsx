@@ -71,6 +71,7 @@ import { useSession } from "@/features/auth/session";
 import { useFractionUnits } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/stock-list";
 import { errorMessage, isStale } from "@/features/settings/common";
+import { OrderAsns, SupplierAnswerAlert } from "@/features/procurement/collaboration";
 import { useListScreen } from "@/features/settings/list-screen";
 import { ApiError, api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -1088,6 +1089,7 @@ export function PurchaseOrderPage({ id }: { id: string }) {
                     {data.closedBy ? ` · ${data.closedBy.name}` : ""}
                   </Alert>
                 ) : null}
+                <SupplierAnswerAlert order={data} />
                 {open && shareActive ? (
                   <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                     <Link2 className="size-4" aria-hidden />
@@ -1188,6 +1190,7 @@ export function PurchaseOrderPage({ id }: { id: string }) {
                 {data.notes ? (
                   <p className="text-sm text-muted-foreground">Notes: {data.notes}</p>
                 ) : null}
+                {data.status === "draft" ? null : <OrderAsns orderId={data.id} />}
                 <ol
                   className="flex flex-col gap-1 text-sm text-muted-foreground"
                   aria-label="Progress"

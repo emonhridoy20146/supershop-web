@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 
 /** Shared steps for the end-to-end tests: sign-in, API set-up through the browser's session. */
 export const username = process.env.E2E_USERNAME ?? "owner";
@@ -153,4 +153,68 @@ export async function openCounter(page: Page) {
 /** Fails fast without the seeded owner's password. */
 export function requirePassword() {
   if (!password) throw new Error("Set E2E_PASSWORD to the seeded owner's password");
+}
+
+/** The purchaser's procurement permissions (Playwright cannot load the shared package). */
+const PURCHASER_PERMISSIONS = [
+  "notification.view",
+  "dashboard.view",
+  "branch.view",
+  "product.view",
+  "cost.view",
+  "stock.view",
+  "supplier.view",
+  "supplier.manage",
+  "po.view",
+  "po.create",
+  "po.cancel",
+  "po.share",
+  "grn.view",
+  "purchase_return.view",
+  "requisition.create",
+  "requisition.approve",
+  "rfq.manage",
+  "rfq.award",
+  "price_list.manage",
+  "report.purchase",
+];
+
+/** A purchaser at the first branch, signed in in a browser of their own. */
+export async function purchaser(browser: Browser, page: Page, branchId: string) {
+  const owner = apiOf(page, () => null);
+  const roles = await owner.get<{ id: string; key: string }[]>("/roles?pageSize=100");
+  // A database seeded before the purchaser role existed gets a custom role with its permissions.
+  const role =
+    roles.find((entry) => entry.key === "purchaser") ??
+    (await owner.post<{ id: string }>("/roles", {
+      id: uuidv7(),
+      name: `E2E purchaser ${Date.now().toString(36)}`,
+      permissions: PURCHASER_PERMISSIONS,
+    }));
+  const username = `e2ebuyer${Date.now().toString(36)}`;
+  const password = `Buyer-${Date.now()}!x`;
+  await owner.post("/users", {
+    id: uuidv7(),
+    name: "E2E Purchaser",
+    username,
+    roleIds: [role.id],
+    branchIds: [branchId],
+    password,
+  });
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await other.goto("/login");
+  await other.getByLabel("Phone number or username").fill(username);
+  await other.getByLabel("Password", { exact: true }).fill(password);
+  await other.getByRole("button", { name: "Sign in" }).click();
+  await expect(other).toHaveURL(/\/dashboard$|\/change-password/, { timeout: 60_000 });
+  if (other.url().includes("change-password")) {
+    const next = `${password}2`;
+    await other.getByLabel(/Temporary password|Current password/).fill(password);
+    await other.getByLabel("New password", { exact: true }).fill(next);
+    await other.getByLabel(/Repeat/).fill(next);
+    await other.getByRole("button", { name: /Change password/ }).click();
+    await expect(other).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+  }
+  return other;
 }
