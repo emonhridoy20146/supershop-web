@@ -1,0 +1,633 @@
+"use client";
+
+import {
+  checkoutQuoteBodySchema,
+  paisa,
+  uuidv7,
+  type CheckoutProblem,
+  type OrderFulfilment,
+  type OrderPaymentMethod,
+  type StoreOrderDto,
+  type StoreQuoteDto,
+  type StoreSlotDto,
+} from "@supershop/shared";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, LogIn, ShoppingCart, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { Field, FormError } from "@/components/form/field";
+import { Money } from "@/components/money";
+import { EmptyState, PageSkeleton } from "@/components/states";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useMe } from "@/features/auth/api";
+import { ApiError } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/format";
+import { storeApi, storeKeys, useStoreSlots, useStoreZones } from "./api";
+import { BranchGate } from "./catalog";
+import { useStore } from "./store-state";
+
+export interface CheckoutForm {
+  readonly fulfilment: OrderFulfilment;
+  readonly line: string;
+  readonly area: string;
+  readonly postcode: string;
+  readonly landmark: string;
+  readonly slot: string;
+  readonly paymentMethod: OrderPaymentMethod;
+  readonly couponCodes: readonly string[];
+  readonly points: string;
+  readonly note: string;
+  readonly contactName: string;
+}
+
+/** `slotId|date` as the slot radio keeps it. */
+export function slotKey(slot: Pick<StoreSlotDto, "slotId" | "date">): string {
+  return `${slot.slotId}|${slot.date}`;
+}
+
+/** The API body for the quote and the order from what the shopper filled in. */
+export function checkoutBody(branchId: string, form: CheckoutForm) {
+  const [slotId, slotDate] = form.slot ? form.slot.split("|") : [];
+  const points = Number(form.points);
+  return {
+    branchId,
+    fulfilment: form.fulfilment,
+    ...(form.fulfilment === "delivery"
+      ? {
+          address: {
+            line: form.line.trim(),
+            area: form.area.trim(),
+            ...(form.postcode.trim() ? { postcode: form.postcode.trim() } : {}),
+            ...(form.landmark.trim() ? { landmark: form.landmark.trim() } : {}),
+          },
+        }
+      : {}),
+    ...(slotId && slotDate ? { slotId, slotDate } : {}),
+    paymentMethod: form.paymentMethod,
+    couponCodes: [...form.couponCodes],
+    pointsToRedeem: Number.isSafeInteger(points) && points > 0 ? points : 0,
+    ...(form.note.trim() ? { note: form.note.trim() } : {}),
+    ...(form.contactName.trim() ? { contactName: form.contactName.trim() } : {}),
+  };
+}
+
+/** What still has to be filled in before a quote can be asked for, or null. */
+export function formProblem(form: CheckoutForm): string | null {
+  if (form.fulfilment === "delivery") {
+    if (!form.line.trim()) return "Enter the house and road";
+    if (!form.area.trim()) return "Enter the area";
+    if (form.postcode.trim() && !/^\d{4}$/.test(form.postcode.trim()))
+      return "A postcode has 4 digits";
+  }
+  if (form.points.trim() && !/^\d+$/.test(form.points.trim())) return "Points are a whole number";
+  return null;
+}
+
+/** Slots by day, the order the API gives them; full or closed ones are left out. */
+export function slotsByDay(
+  slots: readonly StoreSlotDto[],
+  now: Date = new Date(),
+): { date: string; slots: StoreSlotDto[] }[] {
+  const days = new Map<string, StoreSlotDto[]>();
+  for (const slot of slots) {
+    if (slot.remaining <= 0 || new Date(slot.closesAt) <= now) continue;
+    days.set(slot.date, [...(days.get(slot.date) ?? []), slot]);
+  }
+  return [...days].map(([date, entries]) => ({ date, slots: entries }));
+}
+
+/** The problems with the order from a refused checkout (422 CHECKOUT_BLOCKED). */
+export function blockedProblems(error: unknown): { code: CheckoutProblem; message: string }[] {
+  if (!(error instanceof ApiError) || error.status !== 422) return [];
+  const details = error.details as { problems?: { code: CheckoutProblem; message: string }[] };
+  return Array.isArray(details?.problems) ? details.problems : [];
+}
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+
+/** ONL-02, ONL-11, PRC-07: one-page checkout — address, slot, payment, then the review. */
+export function StoreCheckout() {
+  const me = useMe();
+  if (me.isPending) return <PageSkeleton rows={5} />;
+  const customer = me.data?.user.type === "customer" ? (me.data.customer ?? null) : null;
+  if (!customer)
+    return (
+      <EmptyState
+        icon={LogIn}
+        title="Sign in to order"
+        description="Ordering needs your mobile number, so we can tell you about the delivery."
+        action={
+          <Button asChild>
+            <Link href="/sign-in?next=/checkout">Sign in</Link>
+          </Button>
+        }
+      />
+    );
+  return (
+    <BranchGate>
+      <Checkout contactName={customer.name} />
+    </BranchGate>
+  );
+}
+
+function Checkout({ contactName }: { contactName: string }) {
+  const store = useStore();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const branch = store.branch;
+  const zones = useStoreZones(branch?.id ?? null);
+  const slots = useStoreSlots(branch?.id ?? null);
+  const canDeliver = (branch?.zones ?? 0) > 0;
+  const [form, setForm] = useState<CheckoutForm>({
+    fulfilment: canDeliver || !branch?.pickup ? "delivery" : "pickup",
+    line: "",
+    area: "",
+    postcode: "",
+    landmark: "",
+    slot: "",
+    paymentMethod: "cod",
+    couponCodes: [],
+    points: "",
+    note: "",
+    contactName,
+  });
+  const [coupon, setCoupon] = useState("");
+  const [orderId, setOrderId] = useState(() => uuidv7());
+  const set = (patch: Partial<CheckoutForm>) => setForm((current) => ({ ...current, ...patch }));
+
+  const problem = formProblem(form);
+  const body = useMemo(() => (branch ? checkoutBody(branch.id, form) : null), [branch, form]);
+  const settledBody = useDebounced(body, 400);
+  const valid =
+    settledBody !== null &&
+    problem === null &&
+    checkoutQuoteBodySchema.safeParse(settledBody).success;
+  const quote = useQuery({
+    queryKey: storeKeys.quote(settledBody ?? {}),
+    queryFn: () => storeApi.quote(settledBody ?? {}),
+    enabled: valid && store.count > 0,
+    placeholderData: keepPreviousData,
+  });
+  const place = useMutation({
+    mutationFn: () => storeApi.checkout({ id: orderId, ...body }),
+    onSuccess: (order: StoreOrderDto) => {
+      // The server emptied the cart with the order.
+      store.clear();
+      queryClient.removeQueries({ queryKey: ["store", "quote"] });
+      router.push(`/orders/${order.id}`);
+    },
+    onError: () => setOrderId(uuidv7()),
+  });
+
+  const areas = useMemo(
+    () => [...new Set((zones.data ?? []).flatMap((zone) => zone.areas))].sort(),
+    [zones.data],
+  );
+  const days = slotsByDay(slots.data ?? []);
+  const refused = blockedProblems(place.error);
+  const shown: StoreQuoteDto | undefined = quote.data;
+
+  if (store.count === 0)
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold">Checkout</h1>
+        <EmptyState
+          icon={ShoppingCart}
+          title="Your cart is empty"
+          description="Add products before checking out."
+          action={
+            <Button asChild>
+              <Link href="/">Start shopping</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+
+  return (
+    <form
+      noValidate
+      className="grid gap-4 lg:grid-cols-[1fr_22rem] lg:items-start"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (shown?.canPlace) place.mutate();
+      }}
+    >
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold">Checkout</h1>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">1. How you get it</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <fieldset className="grid gap-2 sm:grid-cols-2">
+              <legend className="sr-only">Delivery or pickup</legend>
+              {(
+                [
+                  {
+                    value: "delivery",
+                    label: "Home delivery",
+                    note: canDeliver ? "To your door" : "Not offered by this shop yet",
+                    off: !canDeliver,
+                  },
+                  {
+                    value: "pickup",
+                    label: "Pick up at the shop",
+                    note: branch?.pickup ? (branch.address ?? branch.name) : "Not offered here",
+                    off: !branch?.pickup,
+                  },
+                ] as const
+              ).map((option) => (
+                <label
+                  key={option.value}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
+                    option.off && "cursor-not-allowed opacity-60",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="fulfilment"
+                    value={option.value}
+                    checked={form.fulfilment === option.value}
+                    disabled={option.off}
+                    onChange={() => set({ fulfilment: option.value })}
+                    className="mt-1 accent-primary"
+                  />
+                  <span className="flex flex-col">
+                    <span className="font-medium">{option.label}</span>
+                    <span className="text-xs text-muted-foreground">{option.note}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            {form.fulfilment === "delivery" ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field id="address-line" label="House and road" className="sm:col-span-2" required>
+                  <Input
+                    id="address-line"
+                    autoComplete="street-address"
+                    value={form.line}
+                    onChange={(event) => set({ line: event.target.value })}
+                  />
+                </Field>
+                <Field
+                  id="address-area"
+                  label="Area"
+                  required
+                  hint={
+                    areas.length > 0 ? `We deliver to ${areas.slice(0, 6).join(", ")}…` : undefined
+                  }
+                >
+                  <Input
+                    id="address-area"
+                    list="delivery-areas"
+                    autoComplete="address-level3"
+                    value={form.area}
+                    onChange={(event) => set({ area: event.target.value })}
+                  />
+                </Field>
+                <datalist id="delivery-areas">
+                  {areas.map((area) => (
+                    <option key={area} value={area} />
+                  ))}
+                </datalist>
+                <Field id="address-postcode" label="Postcode (optional)">
+                  <Input
+                    id="address-postcode"
+                    inputMode="numeric"
+                    maxLength={4}
+                    autoComplete="postal-code"
+                    value={form.postcode}
+                    onChange={(event) => set({ postcode: event.target.value })}
+                  />
+                </Field>
+                <Field id="address-landmark" label="Landmark (optional)" className="sm:col-span-2">
+                  <Input
+                    id="address-landmark"
+                    value={form.landmark}
+                    onChange={(event) => set({ landmark: event.target.value })}
+                  />
+                </Field>
+              </div>
+            ) : null}
+            <Field id="contact-name" label="Name for the order">
+              <Input
+                id="contact-name"
+                autoComplete="name"
+                value={form.contactName}
+                onChange={(event) => set({ contactName: event.target.value })}
+              />
+            </Field>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">2. When</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {slots.isPending ? (
+              <PageSkeleton rows={2} />
+            ) : days.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {(slots.data ?? []).length === 0
+                  ? "This shop has no fixed times: we bring it as soon as it is ready."
+                  : "Every time for the next days is full or closed. Please try again later."}
+              </p>
+            ) : (
+              <fieldset className="flex flex-col gap-3">
+                <legend className="sr-only">Delivery time</legend>
+                {days.map((day) => (
+                  <div key={day.date} className="flex flex-col gap-2">
+                    <span className="text-sm font-medium">{formatDate(day.date)}</span>
+                    <div className="flex flex-wrap gap-2">
+                      {day.slots.map((slot) => (
+                        <label
+                          key={slotKey(slot)}
+                          className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                        >
+                          <input
+                            type="radio"
+                            name="slot"
+                            value={slotKey(slot)}
+                            checked={form.slot === slotKey(slot)}
+                            onChange={() => set({ slot: slotKey(slot) })}
+                            className="accent-primary"
+                          />
+                          {slot.startTime}–{slot.endTime}
+                          {slot.remaining <= 3 ? (
+                            <span className="text-xs text-warning-strong">
+                              {slot.remaining} left
+                            </span>
+                          ) : null}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">3. Payment</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <fieldset className="grid gap-2 sm:grid-cols-2">
+              <legend className="sr-only">How you pay</legend>
+              {(
+                [
+                  form.fulfilment === "pickup"
+                    ? {
+                        value: "cod" as const,
+                        label: "Pay at the shop",
+                        note: "Cash when you collect",
+                      }
+                    : {
+                        value: "cod" as const,
+                        label: "Cash on delivery",
+                        note: "Pay when it arrives",
+                      },
+                  {
+                    value: "credit",
+                    label: "On my account (baki)",
+                    note: "For approved customers",
+                  },
+                ] as const
+              ).map((option) => (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                >
+                  <input
+                    type="radio"
+                    name="payment"
+                    value={option.value}
+                    checked={form.paymentMethod === option.value}
+                    onChange={() => set({ paymentMethod: option.value })}
+                    className="mt-1 accent-primary"
+                  />
+                  <span className="flex flex-col">
+                    <span className="font-medium">{option.label}</span>
+                    <span className="text-xs text-muted-foreground">{option.note}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="coupon" className="text-sm font-medium">
+                  Coupon code
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    id="coupon"
+                    autoCapitalize="characters"
+                    value={coupon}
+                    onChange={(event) => setCoupon(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      event.preventDefault();
+                      const code = coupon.trim().toUpperCase();
+                      if (code && !form.couponCodes.includes(code) && form.couponCodes.length < 5)
+                        set({ couponCodes: [...form.couponCodes, code] });
+                      setCoupon("");
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!coupon.trim() || form.couponCodes.length >= 5}
+                    onClick={() => {
+                      const code = coupon.trim().toUpperCase();
+                      if (!form.couponCodes.includes(code))
+                        set({ couponCodes: [...form.couponCodes, code] });
+                      setCoupon("");
+                    }}
+                  >
+                    Apply
+                  </Button>
+                </div>
+                {form.couponCodes.length > 0 ? (
+                  <ul className="flex flex-wrap gap-2" aria-label="Coupons">
+                    {form.couponCodes.map((code) => (
+                      <li
+                        key={code}
+                        className="flex items-center gap-1 rounded-full border bg-muted px-2 py-0.5 font-mono text-xs"
+                      >
+                        {code}
+                        <button
+                          type="button"
+                          aria-label={`Remove coupon ${code}`}
+                          className="rounded-full p-0.5 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                          onClick={() =>
+                            set({ couponCodes: form.couponCodes.filter((entry) => entry !== code) })
+                          }
+                        >
+                          <X className="size-3" aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+              <Field
+                id="points"
+                label="Points to use (optional)"
+                hint="Your points pay part of the bill."
+              >
+                <Input
+                  id="points"
+                  inputMode="numeric"
+                  value={form.points}
+                  onChange={(event) => set({ points: event.target.value.replace(/\D/g, "") })}
+                />
+              </Field>
+            </div>
+            <Field id="note" label="Note for the shop (optional)">
+              <Textarea
+                id="note"
+                rows={2}
+                maxLength={300}
+                value={form.note}
+                onChange={(event) => set({ note: event.target.value })}
+              />
+            </Field>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="lg:sticky lg:top-20">
+        <CardHeader>
+          <CardTitle className="text-base">4. Review</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {problem ? (
+            <p className="text-sm text-muted-foreground">{problem} to see your total.</p>
+          ) : quote.isPending && !shown ? (
+            <PageSkeleton rows={3} />
+          ) : quote.isError && !shown ? (
+            <FormError message={quote.error.message} />
+          ) : shown ? (
+            <Review
+              quote={shown}
+              refreshing={quote.isFetching}
+              pickup={form.fulfilment === "pickup"}
+            />
+          ) : null}
+          {refused.length > 0 ? (
+            <Alert tone="destructive" title="The order could not be placed">
+              <ul className="list-disc pl-4">
+                {refused.map((entry) => (
+                  <li key={`${entry.code}-${entry.message}`}>{entry.message}</li>
+                ))}
+              </ul>
+            </Alert>
+          ) : place.error ? (
+            <FormError message={place.error.message} />
+          ) : null}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={!shown?.canPlace || problem !== null || place.isPending || quote.isFetching}
+            aria-busy={place.isPending}
+          >
+            <CheckCircle2 aria-hidden />
+            {place.isPending ? "Placing your order…" : "Place order"}
+          </Button>
+          <Button variant="ghost" asChild>
+            <Link href="/cart">Back to the cart</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    </form>
+  );
+}
+
+function Review({
+  quote,
+  refreshing,
+  pickup,
+}: {
+  quote: StoreQuoteDto;
+  refreshing: boolean;
+  pickup: boolean;
+}) {
+  const rows: [string, number, boolean][] = [
+    ["Items", quote.subtotalPaisa, false],
+    ["Offers and coupons", quote.discountPaisa, true],
+    ...(pickup
+      ? []
+      : ([["Delivery", quote.deliveryFeePaisa, false]] as [string, number, boolean][])),
+    ["Points", quote.pointsValuePaisa, true],
+  ];
+  return (
+    <div className={cn("flex flex-col gap-3", refreshing && "opacity-70")} aria-busy={refreshing}>
+      {quote.problems.length > 0 ? (
+        <Alert tone="warning" title="Before you order">
+          <ul className="list-disc pl-4">
+            {quote.problems.map((entry) => (
+              <li key={`${entry.code}-${entry.variantId ?? ""}`}>{entry.message}</li>
+            ))}
+          </ul>
+        </Alert>
+      ) : null}
+      <ul className="flex flex-col gap-1 text-sm">
+        {quote.lines.map((line) => (
+          <li key={line.variantId} className="flex justify-between gap-2">
+            <span className="min-w-0 break-words text-muted-foreground">{line.name}</span>
+            <span className="tabular-nums">
+              <Money value={paisa(line.netPaisa)} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <dl className="flex flex-col gap-1 border-t pt-3 text-sm">
+        {rows
+          .filter(([, amount, discount]) => !discount || amount > 0)
+          .map(([label, amount, discount]) => (
+            <div key={label} className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className={cn("tabular-nums", discount && "text-success-strong")}>
+                {discount ? "−" : ""}
+                <Money value={paisa(amount)} />
+              </dd>
+            </div>
+          ))}
+        <div className="flex justify-between gap-2 border-t pt-2 text-base font-semibold">
+          <dt>Total</dt>
+          <dd className="tabular-nums">
+            <Money value={paisa(quote.totalPaisa)} />
+          </dd>
+        </div>
+        <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+          <dt>VAT included</dt>
+          <dd className="tabular-nums">
+            <Money value={paisa(quote.vatPaisa)} />
+          </dd>
+        </div>
+      </dl>
+      {quote.pointsEarned > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          You earn {quote.pointsEarned} point{quote.pointsEarned === 1 ? "" : "s"} with this order.
+        </p>
+      ) : null}
+    </div>
+  );
+}

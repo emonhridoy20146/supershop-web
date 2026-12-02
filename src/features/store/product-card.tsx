@@ -23,6 +23,12 @@ export function QtyStepper({
   onChange: (qtyMilli: number) => void;
 }) {
   const step = qtyStep(item.saleType);
+  if (item.blockedReason)
+    return (
+      <Button variant="outline" disabled className="w-full" title={item.blockedReason}>
+        Not sold online here
+      </Button>
+    );
   if (item.stock === "out")
     return (
       <Button variant="outline" disabled className="w-full">
@@ -116,14 +122,14 @@ export function ProductCard({
         ) : null}
       </Link>
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h3 id={titleId} className="line-clamp-2 text-sm leading-snug font-medium">
+        <h2 id={titleId} className="line-clamp-2 text-sm leading-snug font-medium">
           <Link
             href={href}
             className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
             {item.name}
           </Link>
-        </h3>
+        </h2>
         <p className="text-xs text-muted-foreground">
           {item.unitLabel}
           {item.stock === "low" ? (

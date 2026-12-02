@@ -6,11 +6,14 @@ import { NextResponse, type NextRequest } from "next/server";
  * 2. Optimistic sign-in redirects on the presence of the session cookie. This is UX only; the
  *    API checks the session on every call and the app returns to sign-in on any 401.
  */
-const PUBLIC_PATHS = new Set(["/login", "/sign-in"]);
+const PUBLIC_PATHS = new Set(["/", "/login", "/sign-in", "/cart"]);
 /** The storefront's own pages: signing in to them is the customer's SMS code (AUTH-04). */
-export const CUSTOMER_PATHS = ["/my-account"];
-/** Public pages whose unguessable token is the credential (06 §3): customer receipt links. */
-const PUBLIC_PREFIXES = ["/r/"];
+export const CUSTOMER_PATHS = ["/my-account", "/checkout", "/orders"];
+/**
+ * Public by prefix (06 §3): receipt links (`/r/`, the unguessable token is the credential) and the
+ * storefront's category and product pages (`/c/`, `/p/`).
+ */
+const PUBLIC_PREFIXES = ["/r/", "/c/", "/p/"];
 const isDevelopment = process.env.NODE_ENV === "development";
 
 function contentSecurityPolicy(nonce: string): string {
@@ -34,9 +37,6 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const hasSession = request.cookies.has("sid");
 
-  if (pathname === "/") {
-    return NextResponse.redirect(new URL(hasSession ? "/dashboard" : "/login", request.url));
-  }
   const isPublic =
     PUBLIC_PATHS.has(pathname) || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   if (!hasSession && !isPublic) {

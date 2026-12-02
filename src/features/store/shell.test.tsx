@@ -18,6 +18,7 @@ const rice: StoreItem = {
   imageUrl: null,
   stock: "in_stock",
   maxQtyMilli: 3000,
+  blockedReason: null,
 };
 
 function Card({ item = rice, onChange }: { item?: StoreItem; onChange?: (qty: number) => void }) {

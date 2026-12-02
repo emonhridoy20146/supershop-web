@@ -5,6 +5,9 @@ import {
   paisa,
   savingBelowMrpBp,
   type SaleType,
+  type StoreProductCardDto,
+  type StoreProductDto,
+  type StoreVariantDto,
 } from "@supershop/shared";
 
 /**
@@ -25,6 +28,8 @@ export interface StoreItem {
   readonly stock: "in_stock" | "low" | "out";
   /** The most one order may take, or null for no limit shown. */
   readonly maxQtyMilli: number | null;
+  /** Why it cannot be bought at this branch (tobacco rules); null when it can. */
+  readonly blockedReason: string | null;
 }
 
 export interface StoreCategory {
@@ -66,4 +71,49 @@ export function savingLabel(pricePaisa: number, mrpPaisa: number | null): string
   // Under 1 % is not worth a badge.
   if (bp < 100) return null;
   return `${formatPercentBp(bp - (bp % 100))}% off`;
+}
+
+/** "1 kg", "500 ml" or "pc" as a shopper reads it. */
+export function unitLabel(variant: Pick<StoreVariantDto, "unitCode" | "saleType">): string {
+  if (variant.saleType === "weight") return "per kg";
+  if (variant.saleType === "volume") return "per litre";
+  return variant.unitCode === "pc" ? "per piece" : `per ${variant.unitCode}`;
+}
+
+/** One SKU of a product as a card or the product page shows it. */
+export function storeItemOf(
+  product: { slug: string; name: string; imageUrl: string | null },
+  variant: StoreVariantDto,
+  variantCount = 1,
+): StoreItem {
+  return {
+    variantId: variant.id,
+    slug: product.slug,
+    name: variantCount > 1 ? `${product.name} — ${variant.name}` : product.name,
+    unitLabel: unitLabel(variant),
+    saleType: variant.saleType,
+    pricePaisa: variant.pricePaisa,
+    mrpPaisa: variant.mrpPaisa,
+    imageUrl: product.imageUrl,
+    stock: variant.stock.state,
+    maxQtyMilli:
+      variant.stock.state === "out"
+        ? 0
+        : variant.stock.state === "low"
+          ? variant.stock.availableMilli
+          : null,
+    blockedReason: variant.blockedReason,
+  };
+}
+
+export function itemOfCard(card: StoreProductCardDto): StoreItem {
+  return { ...storeItemOf(card, card.variant), name: card.name };
+}
+
+export function itemOfProduct(product: StoreProductDto, variant: StoreVariantDto): StoreItem {
+  return storeItemOf(
+    { slug: product.slug, name: product.name, imageUrl: product.images[0] ?? null },
+    variant,
+    product.variants.length,
+  );
 }

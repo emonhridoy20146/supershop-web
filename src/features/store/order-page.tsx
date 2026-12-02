@@ -1,0 +1,207 @@
+"use client";
+
+import {
+  formatQty,
+  milliQty,
+  ORDER_STATUS_LABELS,
+  paisa,
+  type OrderFulfilment,
+  type OrderStatus,
+} from "@supershop/shared";
+import { Check, PackageCheck } from "lucide-react";
+import Link from "next/link";
+import { Money } from "@/components/money";
+import { ErrorState, PageSkeleton } from "@/components/states";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/cn";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { useStoreOrder } from "./api";
+
+/** The steps an order goes through; a pickup is handed over at the shop (ONL-05). */
+export function orderSteps(fulfilment: OrderFulfilment): readonly OrderStatus[] {
+  return fulfilment === "pickup"
+    ? ["placed", "confirmed", "picking", "packed", "delivered"]
+    : ["placed", "confirmed", "picking", "packed", "out_for_delivery", "delivered"];
+}
+
+/** How far along the steps the order is: the index of its step, or -1 when it stopped. */
+export function stepIndex(status: OrderStatus, fulfilment: OrderFulfilment): number {
+  return orderSteps(fulfilment).indexOf(status);
+}
+
+function stepLabel(status: OrderStatus, fulfilment: OrderFulfilment): string {
+  if (status === "delivered" && fulfilment === "pickup") return "Collected";
+  if (status === "packed" && fulfilment === "pickup") return "Ready to collect";
+  return ORDER_STATUS_LABELS[status];
+}
+
+/** ONL-02: the customer's order — where it is, what is in it, and what it costs. */
+export function StoreOrderPage({ id }: { id: string }) {
+  const order = useStoreOrder(id);
+  if (order.isPending) return <PageSkeleton rows={5} />;
+  if (order.isError) return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
+  const data = order.data;
+  const steps = orderSteps(data.fulfilment);
+  const current = stepIndex(data.status, data.fulfilment);
+  const stopped = current < 0;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <p className="flex items-center gap-2 text-sm font-medium text-success-strong">
+          <PackageCheck className="size-4" aria-hidden />
+          Order {data.number}
+        </p>
+        <h1 className="text-2xl font-semibold">
+          {stopped
+            ? ORDER_STATUS_LABELS[data.status]
+            : data.status === "placed"
+              ? "Thank you, your order is placed"
+              : stepLabel(data.status, data.fulfilment)}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Placed {formatDateTime(data.placedAt)} at {data.branch.name}. We send an SMS as it moves.
+        </p>
+      </div>
+
+      {stopped ? (
+        <Alert
+          tone="warning"
+          title={
+            data.status === "cancelled" ? "This order was cancelled" : "This order was returned"
+          }
+        >
+          Nothing is owed for it. Call the shop if you have a question.
+        </Alert>
+      ) : (
+        <ol className="flex flex-col gap-0 sm:flex-row sm:gap-2" aria-label="Order progress">
+          {steps.map((step, index) => {
+            const done = index <= current;
+            return (
+              <li
+                key={step}
+                aria-current={index === current ? "step" : undefined}
+                className="flex flex-1 items-center gap-2 py-1 sm:flex-col sm:items-start"
+              >
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-content-center rounded-full border text-xs",
+                    done ? "border-primary bg-primary text-primary-foreground" : "bg-background",
+                  )}
+                  aria-hidden
+                >
+                  {done ? <Check className="size-3.5" /> : index + 1}
+                </span>
+                <span className={cn("text-sm", done ? "font-medium" : "text-muted-foreground")}>
+                  {stepLabel(step, data.fulfilment)}
+                  <span className="sr-only">{done ? " (done)" : ""}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Items</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y">
+              {data.items.map((item) => (
+                <li key={item.variantId} className="flex justify-between gap-3 px-6 py-3 text-sm">
+                  <span className="min-w-0 break-words">
+                    {item.name}{" "}
+                    <span className="text-muted-foreground">
+                      × {formatQty(milliQty(item.qtyMilli))}
+                    </span>
+                  </span>
+                  <span className="tabular-nums">
+                    <Money value={paisa(item.lineTotalPaisa)} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              {data.fulfilment === "pickup" ? "Pickup" : "Delivery"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            {data.address ? (
+              <p>
+                {data.address.line}, {data.address.area}
+                {data.address.postcode ? ` ${data.address.postcode}` : ""}
+                {data.address.landmark ? (
+                  <span className="block text-muted-foreground">Near {data.address.landmark}</span>
+                ) : null}
+              </p>
+            ) : (
+              <p>At {data.branch.name}</p>
+            )}
+            {data.slotDate ? (
+              <p>
+                {formatDate(data.slotDate)}
+                {data.slot ? `, ${data.slot.startTime}–${data.slot.endTime}` : ""}
+              </p>
+            ) : null}
+            <p>
+              {data.paymentMethod === "credit"
+                ? "On your account (baki)"
+                : data.fulfilment === "pickup"
+                  ? "Pay at the shop when you collect"
+                  : "Cash on delivery"}
+            </p>
+            {data.note ? <p className="text-muted-foreground">“{data.note}”</p> : null}
+            <dl className="flex flex-col gap-1 border-t pt-3">
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">Items</dt>
+                <dd className="tabular-nums">
+                  <Money value={paisa(data.subtotalPaisa)} />
+                </dd>
+              </div>
+              {data.discountPaisa > 0 ? (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">Offers and coupons</dt>
+                  <dd className="text-success-strong tabular-nums">
+                    −<Money value={paisa(data.discountPaisa)} />
+                  </dd>
+                </div>
+              ) : null}
+              {data.fulfilment === "delivery" ? (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">Delivery</dt>
+                  <dd className="tabular-nums">
+                    <Money value={paisa(data.deliveryFeePaisa)} />
+                  </dd>
+                </div>
+              ) : null}
+              {data.pointsValuePaisa > 0 ? (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">Points</dt>
+                  <dd className="text-success-strong tabular-nums">
+                    −<Money value={paisa(data.pointsValuePaisa)} />
+                  </dd>
+                </div>
+              ) : null}
+              <div className="flex justify-between gap-2 border-t pt-2 text-base font-semibold">
+                <dt>Total</dt>
+                <dd className="tabular-nums">
+                  <Money value={paisa(data.totalPaisa)} />
+                </dd>
+              </div>
+            </dl>
+          </CardContent>
+        </Card>
+      </div>
+      <Button asChild variant="outline" className="self-start">
+        <Link href="/">Keep shopping</Link>
+      </Button>
+    </div>
+  );
+}

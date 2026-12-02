@@ -1,0 +1,122 @@
+"use client";
+
+import type {
+  StoreBranchDto,
+  StoreCartDto,
+  StoreCategoryDto,
+  StoreOrderDto,
+  StoreProductCardDto,
+  StoreProductDto,
+  StoreQuoteDto,
+  StoreSlotDto,
+  StoreZoneDto,
+} from "@supershop/shared";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+/** Store requests never carry a back-office branch header: the branch is in the query. */
+const NO_BRANCH = { branchId: null } as const;
+
+export const storeKeys = {
+  all: ["store"] as const,
+  branches: ["store", "branches"] as const,
+  categories: ["store", "categories"] as const,
+  products: (query: object) => ["store", "products", query] as const,
+  product: (slug: string, branchId: string) => ["store", "product", slug, branchId] as const,
+  cart: ["store", "cart"] as const,
+  zones: (branchId: string) => ["store", "zones", branchId] as const,
+  slots: (branchId: string) => ["store", "slots", branchId] as const,
+  quote: (body: object) => ["store", "quote", body] as const,
+  order: (id: string) => ["store", "order", id] as const,
+};
+
+export function useStoreBranches() {
+  return useQuery({
+    queryKey: storeKeys.branches,
+    queryFn: () => api.get<StoreBranchDto[]>("/store/branches", NO_BRANCH),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useStoreCategories() {
+  return useQuery({
+    queryKey: storeKeys.categories,
+    queryFn: () => api.get<StoreCategoryDto[]>("/store/catalog/categories", NO_BRANCH),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export interface ProductQuery {
+  readonly branchId: string;
+  readonly categoryId?: string | undefined;
+  readonly q?: string | undefined;
+  readonly sort: string;
+  readonly page: number;
+}
+
+export const STORE_PAGE_SIZE = 24;
+
+export function useStoreProducts(query: ProductQuery | null) {
+  return useQuery({
+    queryKey: storeKeys.products(query ?? {}),
+    queryFn: () =>
+      api.list<StoreProductCardDto>("/store/catalog/products", {
+        ...NO_BRANCH,
+        query: {
+          branchId: query?.branchId,
+          categoryId: query?.categoryId,
+          q: query?.q || undefined,
+          sort: query?.sort,
+          page: query?.page,
+          pageSize: STORE_PAGE_SIZE,
+        },
+      }),
+    enabled: query !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useStoreProduct(slug: string, branchId: string | null) {
+  return useQuery({
+    queryKey: storeKeys.product(slug, branchId ?? ""),
+    queryFn: () =>
+      api.get<StoreProductDto>(`/store/catalog/products/${encodeURIComponent(slug)}`, {
+        ...NO_BRANCH,
+        query: { branchId: branchId ?? undefined },
+      }),
+    enabled: branchId !== null,
+  });
+}
+
+export function useStoreZones(branchId: string | null) {
+  return useQuery({
+    queryKey: storeKeys.zones(branchId ?? ""),
+    queryFn: () => api.get<StoreZoneDto[]>("/store/zones", { ...NO_BRANCH, query: { branchId } }),
+    enabled: branchId !== null,
+  });
+}
+
+export function useStoreSlots(branchId: string | null) {
+  return useQuery({
+    queryKey: storeKeys.slots(branchId ?? ""),
+    queryFn: () => api.get<StoreSlotDto[]>("/store/slots", { ...NO_BRANCH, query: { branchId } }),
+    enabled: branchId !== null,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useStoreOrder(id: string) {
+  return useQuery({
+    queryKey: storeKeys.order(id),
+    queryFn: () => api.get<StoreOrderDto>(`/store/orders/${encodeURIComponent(id)}`, NO_BRANCH),
+    refetchInterval: 60_000,
+  });
+}
+
+export const storeApi = {
+  cart: () => api.get<StoreCartDto>("/store/cart", NO_BRANCH),
+  putCart: (branchId: string, lines: readonly { variantId: string; qtyMilli: number }[]) =>
+    api.put<StoreCartDto>("/store/cart", { branchId, lines }, NO_BRANCH),
+  quote: (body: object) => api.post<StoreQuoteDto>("/store/checkout/quote", body, NO_BRANCH),
+  checkout: (body: object) => api.post<StoreOrderDto>("/store/checkout", body, NO_BRANCH),
+};

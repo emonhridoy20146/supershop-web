@@ -9,7 +9,7 @@ import {
 } from "@supershop/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, LogIn, MessageSquareText } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { describedBy, Field, FormError } from "@/components/form/field";
 import { Button } from "@/components/ui/button";
@@ -64,7 +64,6 @@ function useCountdown(): readonly [number, (seconds: number) => void] {
 
 /** AUTH-04: a customer signs in (or signs up) with a code sent by SMS to their mobile. */
 export function CustomerSignIn() {
-  const router = useRouter();
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"), CUSTOMER_HOME);
   const queryClient = useQueryClient();
@@ -102,7 +101,9 @@ export function CustomerSignIn() {
         predicate: (query) => JSON.stringify(query.queryKey) !== JSON.stringify(queryKeys.me),
       });
       queryClient.setQueryData(queryKeys.me, me);
-      router.replace(next);
+      // A full load: the router may still hold the sign-in redirect it got for this page as a
+      // guest, and the session changes what every page shows.
+      window.location.replace(next);
     },
   });
 
