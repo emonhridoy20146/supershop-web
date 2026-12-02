@@ -12,6 +12,7 @@ import {
   type QualityCheckDto,
   type PutawaySuggestionReason,
   type QualityResult,
+  type UnbinnedStockLineDto,
 } from "@supershop/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Status } from "@/components/status-badge";
@@ -201,3 +202,8 @@ export const QUALITY_RESULT_EFFECTS: Readonly<Record<QualityResult, string>> = {
   quarantine:
     "The units move to the quarantine location until someone releases them to stock or damaged.",
 };
+
+/** WMS-03: dock units no open put-away task has promised yet — all a manual task may take. */
+export function untaskedMilli(line: Pick<UnbinnedStockLineDto, "unbinnedMilli" | "openTaskMilli">) {
+  return Math.max(0, line.unbinnedMilli - (line.openTaskMilli ?? 0));
+}

@@ -51,6 +51,7 @@ import {
   stockLineText,
   SUGGESTION_LABELS,
   suggestionText,
+  untaskedMilli,
   useWarehouseMutation,
   warehouseKeys,
   zoneRuleProblems,
@@ -274,14 +275,14 @@ function ManualTaskForm({ onDone }: { onDone: () => void }) {
     enabled: Boolean(locationId),
   });
   const keyOf = (line: UnbinnedStockLineDto) => `${line.variant.id}:${line.batch?.id ?? ""}`;
-  const lines = (dock.data?.data ?? []).filter((line) => line.unbinnedMilli > 0);
+  const lines = (dock.data?.data ?? []).filter((line) => untaskedMilli(line) > 0);
   const line = lines.find((entry) => keyOf(entry) === lineKey) ?? null;
   const problems: Record<string, string> = {};
   if (!locationId) problems.location = "Choose the location";
   if (!line) problems.line = "Choose what to put away";
   if (qty === null || qty <= 0) problems.qty = "Enter how much";
-  else if (line && qty > line.unbinnedMilli)
-    problems.qty = `At most ${formatQty(milliQty(line.unbinnedMilli))}`;
+  else if (line && qty > untaskedMilli(line))
+    problems.qty = `At most ${formatQty(milliQty(untaskedMilli(line)))}`;
   return (
     <form
       noValidate
@@ -345,7 +346,8 @@ function ManualTaskForm({ onDone }: { onDone: () => void }) {
           <ErrorState error={dock.error} onRetry={() => void dock.refetch()} />
         ) : lines.length === 0 ? (
           <p role="status" className="text-sm text-muted-foreground">
-            Nothing at this location&apos;s dock: every unit is already in a bin.
+            Nothing to add: every unit at this location&apos;s dock is in a bin or already on a
+            task.
           </p>
         ) : (
           <Field id="manual-line" label="What" required error={tried ? problems.line : undefined}>
@@ -355,13 +357,13 @@ function ManualTaskForm({ onDone }: { onDone: () => void }) {
               onChange={(value) => {
                 setLineKey(value);
                 const chosen = lines.find((entry) => keyOf(entry) === value);
-                setQty(chosen ? milliQty(chosen.unbinnedMilli) : null);
+                setQty(chosen ? milliQty(untaskedMilli(chosen)) : null);
               }}
               invalid={Boolean(tried && problems.line)}
               placeholder="Choose the product"
               options={lines.map((entry) => ({
                 value: keyOf(entry),
-                label: `${stockLineText(entry)} — ${formatQty(milliQty(entry.unbinnedMilli))} ${entry.variant.unitCode} at the dock`,
+                label: `${stockLineText(entry)} — ${formatQty(milliQty(untaskedMilli(entry)))} ${entry.variant.unitCode} at the dock, on no task`,
               }))}
             />
           </Field>

@@ -6,6 +6,7 @@ import {
   layoutPreview,
   putawaySource,
   qualityStatus,
+  untaskedMilli,
   suggestionText,
   zoneRuleProblems,
   zoneRulesBody,
@@ -143,5 +144,13 @@ describe("quality checks (WMS-09)", () => {
         releasedTo: "damaged",
       }).label,
     ).toBe("Released to damaged");
+  });
+});
+
+describe("manual put-away cap (WMS-03)", () => {
+  it("offers only dock units no open task has promised", () => {
+    expect(untaskedMilli({ unbinnedMilli: 7_000, openTaskMilli: 6_000 })).toBe(1_000);
+    expect(untaskedMilli({ unbinnedMilli: 7_000, openTaskMilli: 9_000 })).toBe(0);
+    expect(untaskedMilli({ unbinnedMilli: 7_000 })).toBe(7_000);
   });
 });
