@@ -33,6 +33,7 @@ import {
   UserRound,
   Users,
   Wallet,
+  Warehouse,
 } from "lucide-react";
 
 /**
@@ -196,6 +197,22 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ["stock.view", "transfer.view"],
         primary: true,
         keywords: ["stock", "transfers", "adjustments", "counts", "repack", "locations"],
+      },
+      {
+        href: "/warehouse",
+        label: "Warehouse",
+        icon: Warehouse,
+        anyOf: ["warehouse.view", "quality.check"],
+        keywords: [
+          "bins",
+          "put-away",
+          "putaway",
+          "quality",
+          "quarantine",
+          "dc",
+          "racks",
+          "shelves",
+        ],
       },
     ],
   },
