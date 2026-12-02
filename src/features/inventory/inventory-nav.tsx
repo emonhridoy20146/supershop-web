@@ -2,6 +2,7 @@
 
 import {
   ArrowLeftRight,
+  Barcode,
   Boxes,
   ClipboardCheck,
   Flame,
@@ -35,6 +36,7 @@ const TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
   { href: "/inventory/counts", label: "Stock counts", icon: ClipboardCheck, anyOf: ["stock.view"] },
   { href: "/inventory/repacks", label: "Repacking", icon: PackageOpen, anyOf: ["stock.view"] },
   { href: "/inventory/destructions", label: "Destructions", icon: Flame, anyOf: ["stock.view"] },
+  { href: "/inventory/serials", label: "Serials", icon: Barcode, anyOf: ["serial.view"] },
   { href: "/inventory/locations", label: "Locations", icon: MapPin, anyOf: ["stock.view"] },
 ];
 

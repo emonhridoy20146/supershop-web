@@ -3,6 +3,7 @@
 import {
   ArrowDownToLine,
   Car,
+  ClipboardCheck,
   ClipboardList,
   Grid3x3,
   RefreshCcw,
@@ -36,6 +37,12 @@ export const WAREHOUSE_TABS: readonly (SectionTab & { anyOf: readonly string[] }
     label: "Shipments",
     icon: Truck,
     anyOf: ["shipment.dispatch", "shipment.receive"],
+  },
+  {
+    href: "/warehouse/count-plans",
+    label: "Cycle counts",
+    icon: ClipboardCheck,
+    anyOf: ["warehouse.view"],
   },
   {
     href: "/warehouse/vehicles",

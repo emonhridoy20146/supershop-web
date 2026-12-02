@@ -41,6 +41,8 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { parseSerials } from "@/features/serials/model";
+import { useWarrantySlip } from "@/features/serials/serials";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -71,6 +73,14 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [lateDays, setLateDays] = useState<number | null>(null);
   const create = useMoneyMutation<SaleReturnDto>();
+  const slip = useWarrantySlip(sale.id);
+  /** POS-24: the serials sold on this bill, per product; their lines return by serial. */
+  const soldSerials = new Map<string, string[]>();
+  for (const entry of slip.data?.lines ?? [])
+    soldSerials.set(entry.variant.id, [
+      ...(soldSerials.get(entry.variant.id) ?? []),
+      entry.serialNo,
+    ]);
 
   const open = sale.lines.filter((line) => returnableMilli(line, line.returnedMilli) > 0);
   const value = returnValue(sale.lines, state);
@@ -84,12 +94,15 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
       [lineId]: {
         qty: patch.qty !== undefined ? patch.qty : (current[lineId]?.qty ?? null),
         restock: patch.restock ?? current[lineId]?.restock ?? true,
+        serials: patch.serials ?? current[lineId]?.serials ?? "",
       },
     }));
   };
 
   const submit = async (approvalId: string | null) => {
-    const { lines, errors } = returnLinesOf(sale.lines, state);
+    const { lines, errors } = returnLinesOf(sale.lines, state, (variantId) =>
+      soldSerials.has(variantId),
+    );
     setLineErrors(errors);
     const reasonMissing = reason.trim().length === 0;
     setReasonError(reasonMissing ? "Say why the goods came back" : undefined);
@@ -151,13 +164,15 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
                 setLineErrors({});
                 setState(
                   Object.fromEntries(
-                    open.map((line) => [
-                      line.id,
-                      {
-                        qty: milliQty(returnableMilli(line, line.returnedMilli)),
-                        restock: state[line.id]?.restock ?? true,
-                      },
-                    ]),
+                    open
+                      .filter((line) => !soldSerials.has(line.variant.id))
+                      .map((line) => [
+                        line.id,
+                        {
+                          qty: milliQty(returnableMilli(line, line.returnedMilli)),
+                          restock: state[line.id]?.restock ?? true,
+                        },
+                      ]),
                   ),
                 );
               }}
@@ -193,28 +208,64 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
                       ) : null}
                     </div>
                     <div className="flex flex-wrap items-start gap-4">
-                      <div className="flex w-36 flex-col gap-1">
-                        <label htmlFor={`return-qty-${line.id}`} className="text-xs font-medium">
-                          Return (of {formatQty(milliQty(left))})
-                        </label>
-                        <QtyInput
-                          id={`return-qty-${line.id}`}
-                          value={entry?.qty ?? null}
-                          onChange={(qty) => set(line.id, { qty })}
-                          unit="units"
-                          allowsFraction
-                          aria-invalid={error ? true : undefined}
-                          aria-describedby={error ? `return-qty-${line.id}-error` : undefined}
-                        />
-                        {error ? (
-                          <p
-                            id={`return-qty-${line.id}-error`}
-                            className="text-xs font-medium text-destructive-strong"
-                          >
-                            {error}
-                          </p>
-                        ) : null}
-                      </div>
+                      {soldSerials.has(line.variant.id) ? (
+                        <fieldset className="flex flex-col gap-1">
+                          <legend className="text-xs font-medium">
+                            Pieces coming back (by serial)
+                          </legend>
+                          {(soldSerials.get(line.variant.id) ?? []).map((serialNo) => {
+                            const chosen = parseSerials(entry?.serials ?? "");
+                            const checked = chosen.includes(serialNo);
+                            return (
+                              <label
+                                key={serialNo}
+                                className="flex min-h-9 items-center gap-2 font-mono text-sm"
+                              >
+                                <Checkbox
+                                  checked={checked}
+                                  onCheckedChange={(value) => {
+                                    const next =
+                                      value === true
+                                        ? [...chosen, serialNo]
+                                        : chosen.filter((item) => item !== serialNo);
+                                    set(line.id, {
+                                      serials: next.join(" "),
+                                      qty: next.length > 0 ? milliQty(next.length * 1000) : null,
+                                    });
+                                  }}
+                                />
+                                {serialNo}
+                              </label>
+                            );
+                          })}
+                          {error ? (
+                            <p className="text-xs font-medium text-destructive-strong">{error}</p>
+                          ) : null}
+                        </fieldset>
+                      ) : (
+                        <div className="flex w-36 flex-col gap-1">
+                          <label htmlFor={`return-qty-${line.id}`} className="text-xs font-medium">
+                            Return (of {formatQty(milliQty(left))})
+                          </label>
+                          <QtyInput
+                            id={`return-qty-${line.id}`}
+                            value={entry?.qty ?? null}
+                            onChange={(qty) => set(line.id, { qty })}
+                            unit="units"
+                            allowsFraction
+                            aria-invalid={error ? true : undefined}
+                            aria-describedby={error ? `return-qty-${line.id}-error` : undefined}
+                          />
+                          {error ? (
+                            <p
+                              id={`return-qty-${line.id}-error`}
+                              className="text-xs font-medium text-destructive-strong"
+                            >
+                              {error}
+                            </p>
+                          ) : null}
+                        </div>
+                      )}
                       <label className="flex min-h-11 items-center gap-2 pt-5 text-sm">
                         <Checkbox
                           checked={!(entry?.restock ?? true)}

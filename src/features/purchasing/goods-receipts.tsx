@@ -76,6 +76,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { useFractionUnits, useLocations } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/stock-list";
+import { parseSerials, serialCountProblem } from "@/features/serials/model";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -899,12 +900,26 @@ function PostDialog({
   const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extra, setExtra] = useState<readonly GoodsReceiptWarningDto[] | null>(null);
+  /** CAT-15: serial-tracked lines the server asked serials for, one per piece. */
+  const [asked, setAsked] = useState<readonly { itemId: string; required: number }[]>([]);
+  const [serialTexts, setSerialTexts] = useState<Record<string, string>>({});
   const warnings = extra ?? receipt.warnings;
+  const serialProblems = Object.fromEntries(
+    asked.flatMap((entry) => {
+      const problem = serialCountProblem(
+        parseSerials(serialTexts[entry.itemId] ?? ""),
+        entry.required,
+      );
+      return problem ? [[entry.itemId, problem]] : [];
+    }),
+  );
   const close = (next: boolean) => {
     if (!next) {
       setAcknowledged(false);
       setError(null);
       setExtra(null);
+      setAsked([]);
+      setSerialTexts({});
     }
     onOpenChange(next);
   };
@@ -920,11 +935,21 @@ function PostDialog({
               setError("Confirm the warnings to post");
               return;
             }
+            if (Object.keys(serialProblems).length > 0) {
+              setError("Scan the serial of every piece first");
+              return;
+            }
             mutation.mutate(
               {
                 method: "post",
                 path: `/goods-receipts/${receipt.id}/post`,
-                body: { acknowledgeWarnings: warnings.length > 0 && acknowledged },
+                body: {
+                  acknowledgeWarnings: warnings.length > 0 && acknowledged,
+                  serials: asked.map((entry) => ({
+                    itemId: entry.itemId,
+                    serialNos: parseSerials(serialTexts[entry.itemId] ?? ""),
+                  })),
+                },
               },
               {
                 onSuccess: (result) => {
@@ -943,6 +968,28 @@ function PostDialog({
                   ) {
                     setExtra(failure.details.warnings as GoodsReceiptWarningDto[]);
                     setAcknowledged(false);
+                  }
+                  // A serial-tracked line: ask for its serials and keep those already typed.
+                  const details = failure instanceof ApiError ? failure.details : null;
+                  if (
+                    failure instanceof ApiError &&
+                    failure.rule === "SERIALS_REQUIRED" &&
+                    typeof details === "object" &&
+                    details !== null &&
+                    "itemId" in details &&
+                    typeof details.itemId === "string" &&
+                    "required" in details &&
+                    typeof details.required === "number"
+                  ) {
+                    const itemId = details.itemId;
+                    const required = details.required;
+                    setAsked((current) =>
+                      current.some((entry) => entry.itemId === itemId)
+                        ? current
+                        : [...current, { itemId, required }],
+                    );
+                    setError(null);
+                    return;
                   }
                   setError(errorMessage(failure));
                 },
@@ -991,6 +1038,35 @@ function PostDialog({
               </div>
             </div>
           ) : null}
+          {asked.map((entry) => {
+            const line = receipt.lines.find((item) => item.id === entry.itemId);
+            const serials = parseSerials(serialTexts[entry.itemId] ?? "");
+            const problem = serialProblems[entry.itemId];
+            const id = `grn-serials-${entry.itemId}`;
+            return (
+              <Field
+                key={entry.itemId}
+                id={id}
+                label={`Line ${line?.lineNo ?? ""}: ${line ? itemName(line.variant) : "serials"}`}
+                hint={`Sold by serial: scan the serial or IMEI of each of the ${entry.required} pieces, one after another (${serials.length} of ${entry.required}).`}
+                error={problem && serials.length > 0 ? problem : undefined}
+                required
+              >
+                <Textarea
+                  id={id}
+                  rows={Math.min(8, Math.max(3, entry.required))}
+                  className="font-mono uppercase"
+                  value={serialTexts[entry.itemId] ?? ""}
+                  onChange={(event) =>
+                    setSerialTexts((current) => ({
+                      ...current,
+                      [entry.itemId]: event.target.value,
+                    }))
+                  }
+                />
+              </Field>
+            );
+          })}
           {error ? (
             <p role="alert" className="text-sm font-medium text-destructive-strong">
               {error}

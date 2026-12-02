@@ -194,7 +194,7 @@ export const NAVIGATION: readonly NavSection[] = [
         href: "/inventory",
         label: "Inventory",
         icon: Boxes,
-        anyOf: ["stock.view", "transfer.view"],
+        anyOf: ["stock.view", "transfer.view", "serial.view"],
         primary: true,
         keywords: ["stock", "transfers", "adjustments", "counts", "repack", "locations"],
       },

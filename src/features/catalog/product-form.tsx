@@ -72,6 +72,8 @@ const productShape = {
   vatRate: percentField,
   hsCode: blankToNull(hsCodeSchema),
   trackExpiry: z.boolean(),
+  trackSerial: z.boolean(),
+  warrantyMonths: wholeNumber({ min: 1, max: 120, label: "the warranty" }),
   promotionExcluded: z.boolean(),
   vatExempt: z.boolean(),
   shelfLifeDays: wholeNumber({ min: 1, max: 3650, label: "the shelf life" }),
@@ -154,6 +156,8 @@ const PRODUCT_FIELDS = [
   "vatRate",
   "hsCode",
   "trackExpiry",
+  "trackSerial",
+  "warrantyMonths",
   "promotionExcluded",
   "vatExempt",
   "shelfLifeDays",
@@ -193,6 +197,8 @@ function productDefaults(product: ProductDto | null, vatRateBp: number): CreateI
     vatRate: formatPercent(product?.vatRateBp ?? vatRateBp, { symbol: false }),
     hsCode: product?.hsCode ?? "",
     trackExpiry: product?.trackExpiry ?? false,
+    trackSerial: product?.trackSerial ?? false,
+    warrantyMonths: product?.warrantyMonths == null ? "" : String(product.warrantyMonths),
     promotionExcluded: product?.promotionExcluded ?? false,
     vatExempt: product?.vatExempt ?? false,
     shelfLifeDays: product?.shelfLifeDays == null ? "" : String(product.shelfLifeDays),
@@ -227,6 +233,8 @@ function productBody(values: z.output<typeof editSchema>) {
     vatRateBp: values.vatRate,
     hsCode: values.hsCode,
     trackExpiry: values.trackExpiry,
+    trackSerial: values.trackSerial,
+    warrantyMonths: values.warrantyMonths,
     promotionExcluded: values.promotionExcluded,
     vatExempt: values.vatExempt,
     shelfLifeDays: values.shelfLifeDays,
@@ -276,10 +284,19 @@ export function ProductForm({ product }: { product?: ProductDto }) {
     defaultValues: productDefaults(current, business.data?.defaultVatRateBp ?? 1500),
   });
   const { errors, isDirty } = form.formState;
-  const [barcodeMode, trackExpiry, categoryId, brandId, restrictedClass] = useWatch({
-    control: form.control,
-    name: ["barcodeMode", "trackExpiry", "categoryId", "brandId", "restrictedClass"],
-  });
+  const [barcodeMode, trackExpiry, categoryId, brandId, restrictedClass, saleType, trackSerial] =
+    useWatch({
+      control: form.control,
+      name: [
+        "barcodeMode",
+        "trackExpiry",
+        "categoryId",
+        "brandId",
+        "restrictedClass",
+        "saleType",
+        "trackSerial",
+      ],
+    });
 
   // Inactive choices stay listed only while this product still uses them.
   const categoryChoices = categoryOptions(
@@ -591,6 +608,47 @@ export function ProductForm({ product }: { product?: ProductDto }) {
           error={errors.shelfLifeDays?.message}
         >
           <Input {...text("shelfLifeDays", { inputMode: "numeric", className: "tabular-nums" })} />
+        </Field>
+      </FormSection>
+
+      <FormSection
+        title="Serials and warranty"
+        description="Phones, appliances and electronics: each piece is received and sold by its serial or IMEI, and the warranty slip prints its end date."
+      >
+        <Controller
+          control={form.control}
+          name="trackSerial"
+          render={({ field }) => (
+            <SwitchRow
+              id="product-trackSerial"
+              label="Sold by serial / IMEI"
+              description={
+                saleType === "piece"
+                  ? "Receiving asks for the serial of every piece; the counter scans it at sale and return."
+                  : "Only for products sold by the piece."
+              }
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={!canEdit || (saleType !== "piece" && !field.value)}
+            />
+          )}
+        />
+        {errors.trackSerial?.message ? (
+          <p role="alert" className="text-sm text-destructive-strong">
+            {errors.trackSerial.message}
+          </p>
+        ) : null}
+        <Field
+          id="product-warrantyMonths"
+          label="Warranty (months)"
+          hint={
+            trackSerial
+              ? "Printed on the warranty slip: sale date plus these months."
+              : "Optional; up to 120."
+          }
+          error={errors.warrantyMonths?.message}
+        >
+          <Input {...text("warrantyMonths", { inputMode: "numeric", className: "tabular-nums" })} />
         </Field>
       </FormSection>
 

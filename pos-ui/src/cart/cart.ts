@@ -15,6 +15,8 @@ import type { PosCustomer } from "../data-source";
 export interface CartLineState extends CartLine {
   /** When the line was added or its quantity last changed by a scan (newest first in focus). */
   readonly touchedAt: number;
+  /** POS-24: serial / IMEI of each piece of a serial-tracked product; the quantity follows it. */
+  readonly serialNos?: readonly string[];
 }
 
 export interface CartState {
@@ -47,6 +49,15 @@ export type CartAction =
       readonly labelPricePaisa?: number | null;
       readonly at: number;
     }
+  | {
+      /** POS-24: one more piece of a serial-tracked product, named by its serial / IMEI. */
+      readonly type: "addSerial";
+      readonly lineId: string;
+      readonly variantId: string;
+      readonly serialNo: string;
+      readonly at: number;
+    }
+  | { readonly type: "removeSerial"; readonly lineId: string; readonly serialNo: string }
   | { readonly type: "setQty"; readonly lineId: string; readonly qtyMilli: number }
   | { readonly type: "remove"; readonly lineId: string }
   | { readonly type: "select"; readonly lineId: string | null }
@@ -152,10 +163,62 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       };
       return { ...state, lines: [...state.lines, line], selectedLineId: line.id, payments: [] };
     }
+    case "addSerial": {
+      const serialNo = action.serialNo.trim().toUpperCase();
+      if (!serialNo || cartSerials(state).has(serialNo)) return state;
+      const target = state.lines.find(
+        (line) =>
+          line.variantId === action.variantId &&
+          line.serialNos !== undefined &&
+          line.priceOverride == null &&
+          line.manualDiscount == null,
+      );
+      if (target) {
+        const serialNos = [...(target.serialNos ?? []), serialNo];
+        return {
+          ...state,
+          lines: state.lines.map((line) =>
+            line.id === target.id
+              ? { ...line, serialNos, qtyMilli: serialNos.length * 1000, touchedAt: action.at }
+              : line,
+          ),
+          selectedLineId: target.id,
+          payments: [],
+        };
+      }
+      const line: CartLineState = {
+        id: action.lineId,
+        variantId: action.variantId,
+        qtyMilli: 1000,
+        batchId: null,
+        labelPricePaisa: null,
+        priceOverride: null,
+        manualDiscount: null,
+        touchedAt: action.at,
+        serialNos: [serialNo],
+      };
+      return { ...state, lines: [...state.lines, line], selectedLineId: line.id, payments: [] };
+    }
+    case "removeSerial": {
+      const line = state.lines.find((entry) => entry.id === action.lineId);
+      if (!line?.serialNos?.includes(action.serialNo)) return state;
+      const serialNos = line.serialNos.filter((serialNo) => serialNo !== action.serialNo);
+      if (serialNos.length === 0) return cartReducer(state, { type: "remove", lineId: line.id });
+      return {
+        ...state,
+        lines: state.lines.map((entry) =>
+          entry.id === line.id ? { ...entry, serialNos, qtyMilli: serialNos.length * 1000 } : entry,
+        ),
+        payments: [],
+      };
+    }
     case "setQty": {
       if (!Number.isSafeInteger(action.qtyMilli) || action.qtyMilli < 0) return state;
       if (action.qtyMilli === 0)
         return cartReducer(state, { type: "remove", lineId: action.lineId });
+      // A serial-tracked line counts its serials: scan or remove a serial to change it.
+      if (state.lines.find((line) => line.id === action.lineId)?.serialNos !== undefined)
+        return state;
       return {
         ...state,
         lines: state.lines.map((line) =>
@@ -257,7 +320,11 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       return { ...state, buyer: action.buyer };
     case "recall": {
       const { cart } = action.held;
-      const lines = cart.lines.map((line) => ({ ...line, touchedAt: action.at }));
+      const lines = cart.lines.map(({ serialNos, ...line }) => ({
+        ...line,
+        touchedAt: action.at,
+        ...(serialNos.length > 0 ? { serialNos } : {}),
+      }));
       return {
         ...state,
         lines,
@@ -359,6 +426,7 @@ export function toSaleBody(state: CartState, expectedTotalPaisa: number): Create
           }
         : null,
       manualDiscount: manual(line.manualDiscount),
+      serialNos: [...(line.serialNos ?? [])],
     })),
     charges: [...state.charges],
     couponCodes: [...state.couponCodes],
@@ -388,4 +456,22 @@ export function toHoldBody(state: CartState, id: string, label: string): HoldCar
       payments: [],
     },
   };
+}
+
+/** Every serial already on the bill (a unit is sold once). */
+export function cartSerials(state: Pick<CartState, "lines">): Set<string> {
+  return new Set(state.lines.flatMap((line) => line.serialNos ?? []));
+}
+
+/**
+ * POS-24: lines of serial-tracked products whose serials do not cover every piece — the bill
+ * cannot be paid until each piece is scanned.
+ */
+export function linesMissingSerials(
+  state: Pick<CartState, "lines">,
+  isTracked: (variantId: string) => boolean,
+): CartLineState[] {
+  return state.lines.filter(
+    (line) => isTracked(line.variantId) && (line.serialNos?.length ?? 0) * 1000 !== line.qtyMilli,
+  );
 }

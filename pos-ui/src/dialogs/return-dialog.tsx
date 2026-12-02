@@ -58,6 +58,9 @@ function ReturnDialogBody({
   const [pending, setPending] = useState(false);
   const [late, setLate] = useState(false);
   const [done, setDone] = useState<SaleReturnDto | null>(null);
+  const [serialTexts, setSerialTexts] = useState<Record<string, string>>({});
+  const tracked = (variantId: string) =>
+    Boolean(pos.catalog?.byVariant.get(variantId)?.trackSerial);
 
   const find = async () => {
     const code = normalizeScannedCode(invoice).toUpperCase();
@@ -80,14 +83,18 @@ function ReturnDialogBody({
   const state: Record<string, ReturnLineState> = Object.fromEntries(
     (sale?.lines ?? []).map((line) => [
       line.id,
-      { qty: texts[line.id] ? qtyOf(texts[line.id] ?? "") : null, restock: !damaged[line.id] },
+      {
+        qty: texts[line.id] ? qtyOf(texts[line.id] ?? "") : null,
+        restock: !damaged[line.id],
+        serials: serialTexts[line.id] ?? "",
+      },
     ]),
   );
   const value = sale ? returnValue(sale.lines, state) : null;
 
   const submit = async (approvalId: string | null) => {
     if (!sale) return;
-    const { lines, errors } = returnLinesOf(sale.lines, state);
+    const { lines, errors } = returnLinesOf(sale.lines, state, tracked);
     setLineErrors(errors);
     if (Object.keys(errors).length > 0) return;
     if (lines.length === 0) return setError("Enter how much of at least one item comes back");
@@ -260,6 +267,31 @@ function ReturnDialogBody({
                         className="w-24 text-right tabular-nums"
                       />
                     </span>
+                    {tracked(line.variant.id) ? (
+                      <PosInput
+                        aria-label={`Serials of ${line.variant.name} coming back`}
+                        placeholder="Serial / IMEI of each piece, scan one after another"
+                        autoComplete="off"
+                        className="w-full font-mono uppercase"
+                        value={serialTexts[line.id] ?? ""}
+                        onChange={(event) =>
+                          setSerialTexts((current) => ({
+                            ...current,
+                            [line.id]: event.target.value,
+                          }))
+                        }
+                        onKeyDown={(event) => {
+                          // A scanner's Enter separates serials instead of sending the form.
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            setSerialTexts((current) => ({
+                              ...current,
+                              [line.id]: `${(current[line.id] ?? "").trim()} `,
+                            }));
+                          }
+                        }}
+                      />
+                    ) : null}
                   </li>
                 ))}
             </ul>

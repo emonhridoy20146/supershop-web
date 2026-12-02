@@ -12,6 +12,16 @@ import {
 export interface ReturnLineState {
   readonly qty: MilliQty | null;
   readonly restock: boolean;
+  /** POS-24: serials of the pieces coming back, as typed or scanned (spaces or commas between). */
+  readonly serials?: string;
+}
+
+/** "imei1, imei2 imei3" → ["IMEI1", "IMEI2", "IMEI3"]. */
+export function serialList(text: string | undefined): string[] {
+  return (text ?? "")
+    .split(/[\s,;]+/)
+    .map((entry) => entry.trim().toUpperCase())
+    .filter(Boolean);
 }
 
 /** The value of what is being returned: each line's exact share of its net and VAT. */
@@ -37,11 +47,14 @@ export function returnValue(
 export function returnLinesOf(
   lines: readonly SaleLineDto[],
   state: Readonly<Record<string, ReturnLineState>>,
+  /** POS-24: serial-tracked products name one serial per piece coming back. */
+  isTracked: (variantId: string) => boolean = () => false,
 ): {
-  lines: { saleItemId: string; qtyMilli: number; restock: boolean }[];
+  lines: { saleItemId: string; qtyMilli: number; restock: boolean; serialNos?: string[] }[];
   errors: Record<string, string>;
 } {
-  const body: { saleItemId: string; qtyMilli: number; restock: boolean }[] = [];
+  const body: { saleItemId: string; qtyMilli: number; restock: boolean; serialNos?: string[] }[] =
+    [];
   const errors: Record<string, string> = {};
   for (const line of lines) {
     const entry = state[line.id];
@@ -50,7 +63,17 @@ export function returnLinesOf(
     if (entry.qty < 0) errors[line.id] = "Enter a quantity above zero";
     else if (entry.qty > left)
       errors[line.id] = `Only ${formatQty(milliQty(left))} is left to return`;
-    else body.push({ saleItemId: line.id, qtyMilli: entry.qty, restock: entry.restock });
+    else if (isTracked(line.variant.id)) {
+      const serialNos = serialList(entry.serials);
+      const pieces = entry.qty / 1000;
+      if (new Set(serialNos).size !== serialNos.length)
+        errors[line.id] = "A serial is listed twice";
+      else if (serialNos.length !== pieces)
+        errors[line.id] =
+          `Scan the serial of each piece: ${pieces} needed, ${serialNos.length} given`;
+      else
+        body.push({ saleItemId: line.id, qtyMilli: entry.qty, restock: entry.restock, serialNos });
+    } else body.push({ saleItemId: line.id, qtyMilli: entry.qty, restock: entry.restock });
   }
   return { lines: body, errors };
 }

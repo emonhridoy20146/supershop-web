@@ -40,6 +40,29 @@ function QtyDialogBody({
   const [error, setError] = useState<string | null>(null);
   const [weighing, setWeighing] = useState(false);
   if (!line || !item) return null;
+  if (item.trackSerial)
+    return (
+      <PosDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title="Quantity"
+        description={`${item.name} is sold by serial: one piece per serial / IMEI.`}
+        footer={
+          <>
+            <PosButton onClick={() => onOpenChange(false)}>Cancel</PosButton>
+            <PosButton
+              variant="primary"
+              onClick={() => {
+                onOpenChange(false);
+                pos.openSerialPrompt(item);
+              }}
+            >
+              Scan or remove serials
+            </PosButton>
+          </>
+        }
+      />
+    );
   const fractions = sellsInFractions(item);
   const weigh = async () => {
     if (!readScale) return;

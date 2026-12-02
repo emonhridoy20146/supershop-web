@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   cartReducer,
+  cartSerials,
+  type CartState,
   emptyCart,
+  linesMissingSerials,
   toHoldBody,
   toPricingCart,
   toSaleBody,
-  type CartState,
 } from "./cart";
 
 const add = (state: CartState, lineId: string, variantId: string, qtyMilli = 1000, extra = {}) =>
@@ -114,6 +116,7 @@ describe("cartReducer", () => {
               priceOverride: null,
               manualDiscount: null,
               counterUnitPricePaisa: null,
+              serialNos: [],
             },
           ],
           charges: [],
@@ -179,5 +182,52 @@ describe("request bodies", () => {
       label: "Rina's bill",
       cart: { payments: [], lines: [{ id: "l1" }] },
     });
+  });
+});
+
+describe("serial-tracked lines (POS-24)", () => {
+  const add = (state: CartState, serialNo: string, lineId = "s1") =>
+    cartReducer(state, { type: "addSerial", lineId, variantId: "phone", serialNo, at: 1 });
+
+  it("adds a piece per serial and keeps the quantity equal to the serials", () => {
+    let state = add(emptyCart("c"), "imei-111");
+    state = add(state, "IMEI-222", "s2");
+    expect(state.lines).toHaveLength(1);
+    expect(state.lines[0]).toMatchObject({ qtyMilli: 2_000, serialNos: ["IMEI-111", "IMEI-222"] });
+  });
+
+  it("refuses a serial already on the bill", () => {
+    const state = add(add(emptyCart("c"), "IMEI-111"), "imei-111", "s2");
+    expect(state.lines[0]?.serialNos).toEqual(["IMEI-111"]);
+  });
+
+  it("removes a serial with its piece, and the line with the last one", () => {
+    let state = add(add(emptyCart("c"), "IMEI-111"), "IMEI-222");
+    state = cartReducer(state, { type: "removeSerial", lineId: "s1", serialNo: "IMEI-111" });
+    expect(state.lines[0]).toMatchObject({ qtyMilli: 1_000, serialNos: ["IMEI-222"] });
+    state = cartReducer(state, { type: "removeSerial", lineId: "s1", serialNo: "IMEI-222" });
+    expect(state.lines).toEqual([]);
+  });
+
+  it("ignores a typed quantity on a serial line", () => {
+    const state = add(emptyCart("c"), "IMEI-111");
+    expect(cartReducer(state, { type: "setQty", lineId: "s1", qtyMilli: 5_000 })).toBe(state);
+  });
+
+  it("sends the serials with the sale and flags pieces without one", () => {
+    const state = add(emptyCart("c"), "IMEI-111");
+    expect(toSaleBody(state, 0).lines[0]?.serialNos).toEqual(["IMEI-111"]);
+    const plain = cartReducer(emptyCart("c"), {
+      type: "add",
+      lineId: "p1",
+      variantId: "phone",
+      qtyMilli: 2_000,
+      at: 1,
+    });
+    expect(linesMissingSerials(plain, (id) => id === "phone").map((line) => line.id)).toEqual([
+      "p1",
+    ]);
+    expect(linesMissingSerials(state, (id) => id === "phone")).toEqual([]);
+    expect(cartSerials(state)).toEqual(new Set(["IMEI-111"]));
   });
 });

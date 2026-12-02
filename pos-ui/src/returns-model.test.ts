@@ -1,9 +1,16 @@
 import { milliQty, type SaleLineDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
-import { returnLinesOf, returnValue } from "./returns-model";
+import { returnLinesOf, returnValue, serialList } from "./returns-model";
 
 function line(id: string, qtyMilli: number, netPaisa: number, vatPaisa: number, returnedMilli = 0) {
-  return { id, qtyMilli, netPaisa, vatPaisa, returnedMilli } as SaleLineDto;
+  return {
+    id,
+    qtyMilli,
+    netPaisa,
+    vatPaisa,
+    returnedMilli,
+    variant: { id: `v-${id}` },
+  } as SaleLineDto;
 }
 
 describe("returnValue", () => {
@@ -49,5 +56,41 @@ describe("returnLinesOf", () => {
 
   it("skips lines left blank", () => {
     expect(returnLinesOf([line("a", 1000, 0, 0)], {})).toEqual({ lines: [], errors: {} });
+  });
+});
+
+describe("returning serial-tracked pieces (POS-24)", () => {
+  const phone = (id: string, qtyMilli: number) =>
+    ({
+      id,
+      qtyMilli,
+      netPaisa: 0,
+      vatPaisa: 0,
+      returnedMilli: 0,
+      variant: { id: "phone" },
+    }) as SaleLineDto;
+  const tracked = (variantId: string) => variantId === "phone";
+
+  it("reads serials separated by spaces, commas or scanner breaks", () => {
+    expect(serialList(" imei-1, IMEI-2\nimei-3 ")).toEqual(["IMEI-1", "IMEI-2", "IMEI-3"]);
+    expect(serialList(undefined)).toEqual([]);
+  });
+
+  it("needs one serial per piece coming back and sends them", () => {
+    const lines = [phone("a", 2000)];
+    expect(
+      returnLinesOf(lines, { a: { qty: milliQty(2000), restock: true, serials: "S1" } }, tracked)
+        .errors,
+    ).toEqual({ a: "Scan the serial of each piece: 2 needed, 1 given" });
+    expect(
+      returnLinesOf(lines, { a: { qty: milliQty(2000), restock: true, serials: "S1 s1" } }, tracked)
+        .errors,
+    ).toEqual({ a: "A serial is listed twice" });
+    expect(
+      returnLinesOf(lines, { a: { qty: milliQty(1000), restock: false, serials: "s2" } }, tracked),
+    ).toEqual({
+      lines: [{ saleItemId: "a", qtyMilli: 1000, restock: false, serialNos: ["S2"] }],
+      errors: {},
+    });
   });
 });

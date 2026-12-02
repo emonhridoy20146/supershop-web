@@ -16,12 +16,13 @@ import {
   type SalePriceSource,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Copy, Link2, Printer, ReceiptText, Undo2 } from "lucide-react";
+import { Ban, Copy, Link2, Printer, ReceiptText, ShieldCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DocumentPage } from "@/components/document-page";
+import { PrintRoot } from "@/components/print-root";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
@@ -47,6 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
+import { useWarrantySlip, WarrantySlipSheet } from "@/features/serials/serials";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api, ApiError } from "@/lib/api";
@@ -538,6 +540,8 @@ export function SalePage({ id }: { id: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const sale = useSale(id);
+  const slip = useWarrantySlip(id);
+  const [printingSlip, setPrintingSlip] = useState(false);
   const [chosenWidth, setWidth] = useState<ReceiptWidth | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkKey, setLinkKey] = useState(0);
@@ -600,6 +604,19 @@ export function SalePage({ id }: { id: string }) {
           },
         ]
       : []),
+    ...((slip.data?.lines.length ?? 0) > 0
+      ? [
+          {
+            label: "Print warranty slip",
+            icon: ShieldCheck,
+            onSelect: () => {
+              setPrintingSlip(true);
+              window.addEventListener("afterprint", () => setPrintingSlip(false), { once: true });
+              setTimeout(() => window.print(), 50);
+            },
+          },
+        ]
+      : []),
     ...(can("sale.void") && voidable
       ? [{ label: "Void sale", icon: Ban, destructive: true, onSelect: () => setVoidOpen(true) }]
       : []),
@@ -607,6 +624,11 @@ export function SalePage({ id }: { id: string }) {
 
   return (
     <>
+      {printingSlip && slip.data ? (
+        <PrintRoot page="A5" margin="10mm">
+          <WarrantySlipSheet slip={slip.data} />
+        </PrintRoot>
+      ) : null}
       <DocumentPage
         title={<span className="font-mono">{data.invoiceNo}</span>}
         breadcrumbs={[...crumbs, { label: data.invoiceNo }]}

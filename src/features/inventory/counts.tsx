@@ -20,6 +20,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Plus,
+  Printer,
   RotateCcw,
   ScanBarcode,
   Send,
@@ -814,6 +815,7 @@ type Confirming = "review" | "reopen" | "cancel" | "post" | null;
 /** INV-06: one count sheet — scan or type what is found, review the differences, post them. */
 export function CountPage({ id }: { id: string }) {
   const { can } = useSession();
+  const router = useRouter();
   const mutation = useInventoryMutation();
   const count = useQuery({
     queryKey: inventoryKeys.document("counts", id),
@@ -912,6 +914,15 @@ export function CountPage({ id }: { id: string }) {
         ]}
         primaryAction={primary}
         actions={[
+          ...(data.status === "open" && can("warehouse.view") && can("stock.count")
+            ? [
+                {
+                  label: "Bin count sheet",
+                  icon: Printer,
+                  onSelect: () => router.push(`/warehouse/count-plans/sheets/${data.id}`),
+                },
+              ]
+            : []),
           ...(data.status === "review" && can("stock.count")
             ? [{ label: "Count again", icon: RotateCcw, onSelect: () => setConfirming("reopen") }]
             : []),

@@ -18,7 +18,9 @@ import {
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   cartReducer,
+  cartSerials,
   emptyCart,
+  linesMissingSerials,
   toHoldBody,
   toPricingCart,
   toSaleBody,
@@ -83,6 +85,8 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
   const [notice, setNotice] = useState<PosNotice | null>(null);
   const [lastSale, setLastSale] = useState<PaidBill | null>(null);
   const [paying, setPaying] = useState(false);
+  /** POS-24: the serial-tracked product waiting for its serial / IMEI to be scanned. */
+  const [serialFor, setSerialFor] = useState<PosCatalogItemDto | null>(null);
   const minute = useMinuteClock();
   const versionRef = useRef<string | null>(null);
 
@@ -184,6 +188,11 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
         notify("destructive", item.saleBlockedReason ?? `${item.name} cannot be sold`);
         return false;
       }
+      if (item.trackSerial) {
+        // POS-24: each piece is sold by its serial; the prompt adds it.
+        setSerialFor(item);
+        return true;
+      }
       dispatch({
         type: "add",
         lineId: uuidv7(),
@@ -196,6 +205,43 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
       return true;
     },
     [notify],
+  );
+
+  /** POS-24: one piece of the product in the serial prompt; false (with a notice) if refused. */
+  const addSerial = useCallback(
+    (raw: string): boolean => {
+      const item = serialFor;
+      const serialNo = raw.trim().toUpperCase();
+      if (!item || !serialNo) return false;
+      if (!/^[A-Z0-9][A-Z0-9./-]{2,63}$/.test(serialNo)) {
+        notify("destructive", `${serialNo} is not a serial number (3–64 letters or digits)`);
+        return false;
+      }
+      if (cartSerials(cart).has(serialNo)) {
+        notify("warning", `${serialNo} is already on this bill`);
+        return false;
+      }
+      dispatch({
+        type: "addSerial",
+        lineId: uuidv7(),
+        variantId: item.variantId,
+        serialNo,
+        at: Date.now(),
+      });
+      setLastSale(null);
+      notify("success", `${item.name}: ${serialNo}`);
+      return true;
+    },
+    [cart, notify, serialFor],
+  );
+
+  /** POS-24: pieces of serial-tracked products on the bill that still need their serial. */
+  const missingSerials = useMemo(
+    () =>
+      linesMissingSerials(cart, (variantId) =>
+        Boolean(catalog?.index.byVariant.get(variantId)?.trackSerial),
+      ),
+    [cart, catalog],
   );
 
   /** A scan or a typed code; returns false when nothing matched (the box then searches). */
@@ -417,6 +463,11 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
       );
       if (blocking) throw new PosDataError(blocking.message, blocking.rule, blocking);
       if (!priced.status.fullyPaid) throw new PosDataError("The payments do not cover the bill");
+      if (missingSerials.length > 0)
+        throw new PosDataError(
+          "Scan the serial / IMEI of every piece of a serial-tracked product first",
+          "SERIALS_REQUIRED",
+        );
       setPaying(true);
       const body = toSaleBody(withPayments, priced.totals.totalPaisa);
       const soldAt = new Date().toISOString();
@@ -465,7 +516,7 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
         setPaying(false);
       }
     },
-    [cart, catalog, newBill, quote, refreshCatalog, shift, source],
+    [cart, catalog, missingSerials, newBill, quote, refreshCatalog, shift, source],
   );
 
   const hold = useCallback(
@@ -532,6 +583,11 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     paying,
     scan,
     addItem,
+    serialFor,
+    closeSerialPrompt: () => setSerialFor(null),
+    openSerialPrompt: (item: PosCatalogItemDto) => setSerialFor(item),
+    addSerial,
+    missingSerials,
     removeLine,
     recordNoSale,
     addCoupon,

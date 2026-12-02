@@ -48,6 +48,7 @@ import {
 } from "./dialogs/bill-dialogs";
 import { BuyerDialog } from "./dialogs/buyer-dialog";
 import { CustomerDialog } from "./dialogs/customer-dialog";
+import { SerialDialog } from "./dialogs/serial-dialog";
 import { OfflineBillsDialog, offlineCounts, useOfflineQueue } from "./dialogs/offline-dialog";
 import { DiscountDialog, QtyDialog, RemoveLineDialog } from "./dialogs/line-dialogs";
 import { PaymentDialog } from "./dialogs/payment-dialog";
@@ -486,6 +487,12 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
                   <span className="text-warning-strong">price changed</span>
                 ) : null}
                 {line.labelPricePaisa != null ? <span>scale label</span> : null}
+                {line.serialNos && line.serialNos.length > 0 ? (
+                  <span className="font-mono">S/N {line.serialNos.join(", ")}</span>
+                ) : null}
+                {item?.trackSerial && (line.serialNos?.length ?? 0) * 1000 !== line.qtyMilli ? (
+                  <span className="font-medium text-destructive-strong">serial needed</span>
+                ) : null}
                 {priced.some((entry) => entry.isReward) ? (
                   <span className="text-success-strong">part free</span>
                 ) : null}
@@ -1186,6 +1193,7 @@ function Counter({
           })();
         }}
       />
+      <SerialDialog pos={pos} />
       <QtyDialog
         pos={pos}
         line={selected}
