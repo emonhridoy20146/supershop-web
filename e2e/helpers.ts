@@ -75,7 +75,11 @@ export async function productWithStock(
   branch = me.branches[0]?.id ?? null;
   const units = await api.get<{ id: string; code: string }[]>("/units?pageSize=100");
   const unit = units.find((entry) => entry.code === "pc") ?? units[0];
-  const categories = await api.get<{ id: string }[]>("/categories?pageSize=1");
+  let [category] = await api.get<{ id: string }[]>("/categories?pageSize=1");
+  category ??= await api.post<{ id: string }>("/categories", {
+    id: uuidv7(),
+    name: `E2E grocery ${Date.now()}`,
+  });
   let suppliers = await api.get<{ id: string }[]>("/suppliers?pageSize=1&status=active");
   if (suppliers.length === 0) {
     suppliers = [
@@ -92,7 +96,7 @@ export async function productWithStock(
     {
       id: uuidv7(),
       name,
-      categoryId: categories[0]?.id,
+      categoryId: category.id,
       baseUnitId: unit?.id,
       saleType: "piece",
       vatRateBp: 0,

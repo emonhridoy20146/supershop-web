@@ -3,6 +3,9 @@
 import {
   CalendarClock,
   ClipboardList,
+  FileQuestion,
+  ListChecks,
+  Tags,
   HandCoins,
   PackageCheck,
   PackageSearch,
@@ -15,6 +18,18 @@ import { PageSkeleton } from "@/components/states";
 import { useSession } from "@/features/auth/session";
 
 export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
+  {
+    href: "/purchasing/requisitions",
+    label: "Requisitions",
+    icon: ListChecks,
+    anyOf: ["requisition.create", "requisition.approve"],
+  },
+  {
+    href: "/purchasing/rfqs",
+    label: "RFQs",
+    icon: FileQuestion,
+    anyOf: ["rfq.manage", "rfq.award"],
+  },
   { href: "/purchasing/orders", label: "Purchase orders", icon: ClipboardList, anyOf: ["po.view"] },
   {
     href: "/purchasing/reorder",
@@ -33,6 +48,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Purchase returns",
     icon: Undo2,
     anyOf: ["purchase_return.view"],
+  },
+  {
+    href: "/purchasing/price-lists",
+    label: "Price lists",
+    icon: Tags,
+    anyOf: ["price_list.manage", "price_list.approve"],
   },
   {
     href: "/purchasing/payments",
