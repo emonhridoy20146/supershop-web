@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowLeftRight, Landmark, Smartphone, Wallet } from "lucide-react";
+import { ArrowLeftRight, FileSpreadsheet, Landmark, Smartphone, Wallet } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
+import { useSession } from "@/features/auth/session";
 
 const TABS: readonly SectionTab[] = [
   {
@@ -15,6 +16,16 @@ const TABS: readonly SectionTab[] = [
   { href: "/cash/wallet", label: "Wallet takings", icon: Smartphone },
 ];
 
+/** FIN-03: shown to those who reconcile the bank. */
+const BANK_TAB: SectionTab = {
+  href: "/cash/bank-statements",
+  label: "Bank statements",
+  icon: FileSpreadsheet,
+};
+
 export function CashNav() {
-  return <SectionTabs label="Cash and bank" tabs={TABS} />;
+  const { can } = useSession();
+  return (
+    <SectionTabs label="Cash and bank" tabs={can("bank_rec.manage") ? [...TABS, BANK_TAB] : TABS} />
+  );
 }

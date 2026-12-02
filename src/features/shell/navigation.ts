@@ -381,8 +381,10 @@ export const NAVIGATION: readonly NavSection[] = [
         href: "/cash",
         label: "Cash and bank",
         icon: Wallet,
-        anyOf: ["cash_account.view"],
+        anyOf: ["cash_account.view", "bank_rec.manage"],
         keywords: [
+          "bank statement",
+          "reconciliation",
           "safe",
           "bank",
           "deposit",
