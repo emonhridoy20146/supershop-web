@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, House, LayoutDashboard, LogOut } from "lucide-react";
+import { ArrowDownToLine, Bike, House, LayoutDashboard, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -10,7 +10,10 @@ import { useSession } from "@/features/auth/session";
 import { cn } from "@/lib/cn";
 import { tasksFor } from "./tasks";
 
-const ICONS: Readonly<Record<string, typeof House>> = { "/m/delivery": Bike };
+const ICONS: Readonly<Record<string, typeof House>> = {
+  "/m/delivery": Bike,
+  "/m/putaway": ArrowDownToLine,
+};
 
 /** Registers the staff service worker for `/m/` (installable, last screens readable offline). */
 function useStaffServiceWorker() {
