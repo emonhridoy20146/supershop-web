@@ -6,7 +6,16 @@ import { NextResponse, type NextRequest } from "next/server";
  * 2. Optimistic sign-in redirects on the presence of the session cookie. This is UX only; the
  *    API checks the session on every call and the app returns to sign-in on any 401.
  */
-const PUBLIC_PATHS = new Set(["/", "/login", "/sign-in", "/cart", "/policies", "/supplier/login"]);
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/login",
+  "/sign-in",
+  "/cart",
+  "/policies",
+  "/supplier/login",
+  // The staff service worker caches it at install; it must load without a session.
+  "/m/offline",
+]);
 /** The storefront's own pages: signing in to them is the customer's SMS code (AUTH-04). */
 export const CUSTOMER_PATHS = ["/my-account", "/checkout", "/orders"];
 /**
@@ -23,6 +32,9 @@ function contentSecurityPolicy(nonce: string): string {
     // Components set inline style attributes (positioning, transitions); scripts stay strict.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
+    // The staff handheld app (D-024): its manifest and its service worker, same origin only.
+    "manifest-src 'self'",
+    "worker-src 'self'",
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",
@@ -65,7 +77,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!api|_next/static|_next/image|favicon.ico|theme-init.js).*)",
+      source:
+        "/((?!api|_next/static|_next/image|favicon.ico|theme-init.js|manifest.webmanifest|sw-staff.js|icons/).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

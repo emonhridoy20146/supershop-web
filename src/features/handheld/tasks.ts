@@ -1,0 +1,28 @@
+import type { Permission } from "@supershop/shared";
+
+/** One handheld task: a screen under `/m/` and who may use it (D-024, 05 §6 handheld). */
+export interface HandheldTask {
+  readonly href: string;
+  readonly label: string;
+  readonly description: string;
+  /** Any one of these opens it. */
+  readonly anyOf: readonly Permission[];
+}
+
+/**
+ * The handheld screens that exist. Warehouse work (put-away, pick, pack, receive, count) joins
+ * this list with its screens as the phase-6 warehouse API lands; no entry points to nothing.
+ */
+export const HANDHELD_TASKS: readonly HandheldTask[] = [
+  {
+    href: "/m/delivery",
+    label: "My deliveries",
+    description: "Orders given to you: call, find the address, hand over, collect the cash.",
+    anyOf: ["order.deliver"],
+  },
+];
+
+/** The tasks this user may open. */
+export function tasksFor(can: (permission: Permission) => boolean): HandheldTask[] {
+  return HANDHELD_TASKS.filter((task) => task.anyOf.some((permission) => can(permission)));
+}

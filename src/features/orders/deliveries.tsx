@@ -93,7 +93,7 @@ export function varianceText(variancePaisa: number): string {
 }
 
 /** ONL-08: a rider's orders on a phone — call, find the address, go out, hand over. */
-export function MyDeliveries() {
+export function MyDeliveries({ frame = "backoffice" }: { frame?: "backoffice" | "handheld" }) {
   const { me } = useSession();
   const orders = useQuery({
     queryKey: orderKeys.list({ mine: me.user.id }),
@@ -107,14 +107,20 @@ export function MyDeliveries() {
   const [bringingBack, setBringingBack] = useState<OrderDto | null>(null);
   return (
     <>
-      <PageHeader
-        title="My deliveries"
-        breadcrumbs={[
-          { label: "Online orders", href: "/online-orders" },
-          { label: "My deliveries" },
-        ]}
-        description="Orders given to you to take out. Collect the cash shown and hand it in at the counter."
-      />
+      {frame === "backoffice" ? (
+        <PageHeader
+          title="My deliveries"
+          breadcrumbs={[
+            { label: "Online orders", href: "/online-orders" },
+            { label: "My deliveries" },
+          ]}
+          description="Orders given to you to take out. Collect the cash shown and hand it in at the counter."
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Collect the cash shown and hand it in at the counter.
+        </p>
+      )}
       {orders.isPending ? (
         <PageSkeleton rows={4} />
       ) : orders.isError ? (
