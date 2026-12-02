@@ -230,7 +230,20 @@ function Totals({ sale }: { sale: SaleDto }) {
             </Row>
           ) : null}
           {sale.charges.map((charge) => (
-            <Row key={`${charge.type}-${charge.name}`} label={charge.name}>
+            <Row
+              key={`${charge.type}-${charge.name}`}
+              label={
+                <span className="flex flex-col">
+                  {charge.name}
+                  {charge.vatRateBp > 0 ? (
+                    <span className="text-xs">
+                      VAT {formatPercent(charge.vatRateBp)} incl.{" "}
+                      <Money value={paisa(charge.vatPaisa)} />
+                    </span>
+                  ) : null}
+                </span>
+              }
+            >
               <Money value={paisa(charge.amountPaisa)} />
             </Row>
           ))}

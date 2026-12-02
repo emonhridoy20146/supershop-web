@@ -182,7 +182,15 @@ export function ReceiptPaper({
         <>
           <Rule />
           {receipt.charges.map((charge) => (
-            <Line key={charge.name} label={charge.name} value={money(charge.amountPaisa)} />
+            <div key={`${charge.type ?? "charge"}-${charge.name}`}>
+              <Line label={charge.name} value={money(charge.amountPaisa)} />
+              {/* VAT-22: a delivery charge is its own VATable line, printed like an item's VAT. */}
+              {receipt.mushak && charge.vatRateBp !== undefined && charge.vatRateBp > 0 ? (
+                <p className="pl-[3mm]">
+                  VAT {formatPercent(charge.vatRateBp)} incl. {money(charge.vatPaisa ?? 0)}
+                </p>
+              ) : null}
+            </div>
           ))}
         </>
       ) : null}
