@@ -9,10 +9,12 @@ import {
   type GenerateBinsBody,
   type LineVariantDto,
   type PutawayTaskDto,
+  type QualityCheckDto,
   type PutawaySuggestionReason,
   type QualityResult,
 } from "@supershop/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Status } from "@/components/status-badge";
 import { inventoryKeys } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/stock-list";
 import { api } from "@/lib/api";
@@ -120,9 +122,9 @@ export const SUGGESTION_LABELS: Readonly<Record<PutawaySuggestionReason, string>
 };
 
 export const QUALITY_RESULT_LABELS: Readonly<Record<QualityResult, string>> = {
-  accept: "Accepted",
-  reject: "Rejected (to damaged)",
-  quarantine: "Quarantined",
+  accept: "Accept",
+  reject: "Reject (to damaged goods)",
+  quarantine: "Quarantine",
 };
 
 /** What one stock line is: product, batch and expiry. */
@@ -179,3 +181,23 @@ export function zoneRuleProblems(rows: readonly ZoneRuleInput[]): Record<number,
   });
   return problems;
 }
+
+/** WMS-09: a check's state as a badge: accepted, rejected, in quarantine or released. */
+export function qualityStatus(
+  check: Pick<QualityCheckDto, "result" | "releasedAt" | "releasedTo">,
+): { status: Status; label: string } {
+  if (check.result === "accept") return { status: "completed", label: "Accepted" };
+  if (check.result === "reject") return { status: "rejected", label: "Rejected" };
+  if (!check.releasedAt) return { status: "locked", label: "In quarantine" };
+  return check.releasedTo === "damaged"
+    ? { status: "rejected", label: "Released to damaged" }
+    : { status: "approved", label: "Released to stock" };
+}
+
+/** Where a check's units go, said before it is recorded. */
+export const QUALITY_RESULT_EFFECTS: Readonly<Record<QualityResult, string>> = {
+  accept: "Only recorded: the units stay where they were received.",
+  reject: "The units move to the damaged-goods location; their put-away shrinks.",
+  quarantine:
+    "The units move to the quarantine location until someone releases them to stock or damaged.",
+};

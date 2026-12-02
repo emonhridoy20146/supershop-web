@@ -5,6 +5,7 @@ import {
   layoutBody,
   layoutPreview,
   putawaySource,
+  qualityStatus,
   suggestionText,
   zoneRuleProblems,
   zoneRulesBody,
@@ -116,5 +117,31 @@ describe("put-away (WMS-03)", () => {
       2: "Zone: 1–6 letters or digits",
       3: "Choose the category",
     });
+  });
+});
+
+describe("quality checks (WMS-09)", () => {
+  it("names a check's state, quarantines by whether and where they were released", () => {
+    const base = { releasedAt: null, releasedTo: null };
+    expect(qualityStatus({ ...base, result: "accept" }).label).toBe("Accepted");
+    expect(qualityStatus({ ...base, result: "reject" }).label).toBe("Rejected");
+    expect(qualityStatus({ ...base, result: "quarantine" })).toEqual({
+      status: "locked",
+      label: "In quarantine",
+    });
+    expect(
+      qualityStatus({
+        result: "quarantine",
+        releasedAt: "2026-12-02T10:00:00Z",
+        releasedTo: "stock",
+      }).label,
+    ).toBe("Released to stock");
+    expect(
+      qualityStatus({
+        result: "quarantine",
+        releasedAt: "2026-12-02T10:00:00Z",
+        releasedTo: "damaged",
+      }).label,
+    ).toBe("Released to damaged");
   });
 });

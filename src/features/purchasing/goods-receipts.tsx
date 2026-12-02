@@ -27,6 +27,7 @@ import {
   Plus,
   Printer,
   Send,
+  ShieldCheck,
   Trash2,
   Undo2,
   X,
@@ -1219,6 +1220,15 @@ export function GoodsReceiptPage({ id }: { id: string }) {
     ) : undefined;
 
   const actions = [
+    ...(!draft && can("warehouse.view")
+      ? [
+          {
+            label: "Quality check",
+            icon: ShieldCheck,
+            onSelect: () => router.push(`/warehouse/quality/receipts/${data.id}`),
+          },
+        ]
+      : []),
     ...(can("label.print")
       ? [
           {
