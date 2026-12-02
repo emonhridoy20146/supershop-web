@@ -6,6 +6,7 @@ import {
   milliQty,
   ORDER_SOURCE_LABELS,
   ORDER_STATUS_LABELS,
+  SUBSTITUTION_PREFERENCE_LABELS,
   paisa,
   type CatalogSearchResultDto,
   type MilliQty,
@@ -82,6 +83,22 @@ const ITEM_STATUS_LABELS: Readonly<Record<OrderItemDto["status"], string>> = {
 export interface PickLine {
   readonly pickedMilli: number | null;
   readonly substitute: CatalogSearchResultDto | null;
+  /** ONL-19: for "call me first", the customer agreed to the replacement on the phone. */
+  readonly customerApproved?: boolean;
+}
+
+/** ONL-22: weighed and measured lines are picked by the scale, not by the piece. */
+export function isWeighed(unitCode: string): boolean {
+  return ["kg", "g", "l", "ltr", "ml"].includes(unitCode.toLowerCase());
+}
+
+/** ONL-19: why a replacement cannot go out as entered, or null. */
+export function substituteProblem(item: OrderItemDto, line: PickLine | undefined): string | null {
+  if (!line?.substitute) return null;
+  if (item.substitution === "skip") return "The customer asked to leave this out, not replace it";
+  if (item.substitution === "call_me" && !line.customerApproved)
+    return "Call the customer first and tick that they agreed";
+  return null;
 }
 
 /** The pick body, lines with a quantity; a blank one is left as it is. */
@@ -98,6 +115,7 @@ export function pickBody(
           itemId: item.id,
           pickedMilli: line.pickedMilli,
           substituteVariantId: line.substitute?.variantId ?? null,
+          ...(line.substitute ? { customerApproved: line.customerApproved === true } : {}),
         },
       ];
     }),
@@ -200,6 +218,14 @@ export function StaffOrderPage({ id }: { id: string }) {
             value: slotText(data, formatDate) ?? "As soon as ready",
           },
           { label: "Total", value: <Money value={paisa(data.totalPaisa)} /> },
+          ...(data.substitutionPreference
+            ? [
+                {
+                  label: "If short",
+                  value: SUBSTITUTION_PREFERENCE_LABELS[data.substitutionPreference],
+                },
+              ]
+            : []),
         ]}
         primaryAction={
           forward && ForwardIcon ? (
@@ -384,6 +410,9 @@ function PickForm({ order }: { order: OrderDto }) {
       return { ...current, [itemId]: { ...before, ...patch } };
     });
   const body = pickBody(order.items, lines);
+  const subProblems = order.items
+    .map((item) => substituteProblem(item, lines[item.id]))
+    .filter((problem): problem is string => problem !== null);
   return (
     <Card id="pick-form">
       <CardHeader>
@@ -405,7 +434,15 @@ function PickForm({ order }: { order: OrderDto }) {
                     <span className="text-xs text-muted-foreground">
                       Ordered {formatQty(milliQty(item.qtyMilli))} {item.variant.unitCode} ·{" "}
                       <span className="font-mono">{item.variant.sku}</span>
+                      {item.substitution
+                        ? ` · if short: ${SUBSTITUTION_PREFERENCE_LABELS[item.substitution].toLowerCase()}`
+                        : ""}
                     </span>
+                    {isWeighed(item.variant.unitCode) ? (
+                      <span className="text-xs text-muted-foreground">
+                        Weighed: enter what the scale shows; the customer pays for that weight.
+                      </span>
+                    ) : null}
                   </span>
                   <Badge tone={item.status === "pending" ? "neutral" : "success"}>
                     {ITEM_STATUS_LABELS[item.status]}
@@ -418,44 +455,64 @@ function PickForm({ order }: { order: OrderDto }) {
                       value={line.pickedMilli === null ? null : milliQty(line.pickedMilli)}
                       onChange={(value: MilliQty | null) => set(item.id, { pickedMilli: value })}
                       unit={item.variant.unitCode}
-                      allowsFraction={
-                        item.variant.unitCode === "kg" || item.variant.unitCode === "l"
-                      }
+                      allowsFraction={isWeighed(item.variant.unitCode)}
                     />
                   </Field>
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor={`sub-${item.id}`} className="text-sm font-medium">
-                      Replace with (optional)
-                    </label>
-                    <EntityPicker<CatalogSearchResultDto>
-                      id={`sub-${item.id}`}
-                      value={line.substitute}
-                      onChange={(value) => set(item.id, { substitute: value })}
-                      search={searchCatalog}
-                      getKey={(result) => result.variantId}
-                      renderOption={(result) => (
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate">{searchResultName(result)}</span>
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {result.sku}
+                  {item.substitution === "skip" ? (
+                    <p className="flex flex-col gap-1 text-sm">
+                      <span className="font-medium">Replace with</span>
+                      <span className="text-muted-foreground">
+                        Not wanted: the customer asked to leave it out if it is short.
+                      </span>
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor={`sub-${item.id}`} className="text-sm font-medium">
+                        Replace with (optional)
+                      </label>
+                      <EntityPicker<CatalogSearchResultDto>
+                        id={`sub-${item.id}`}
+                        value={line.substitute}
+                        onChange={(value) => set(item.id, { substitute: value })}
+                        search={searchCatalog}
+                        getKey={(result) => result.variantId}
+                        renderOption={(result) => (
+                          <span className="flex min-w-0 flex-col">
+                            <span className="truncate">{searchResultName(result)}</span>
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {result.sku}
+                            </span>
                           </span>
-                        </span>
-                      )}
-                      renderValue={(result) => searchResultName(result)}
-                      placeholder="Search a product"
-                      queryKey={["catalog", "search"]}
-                    />
-                  </div>
+                        )}
+                        renderValue={(result) => searchResultName(result)}
+                        placeholder="Search a product"
+                        queryKey={["catalog", "search"]}
+                      />
+                      {item.substitution === "call_me" && line.substitute ? (
+                        <label className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={line.customerApproved === true}
+                            onChange={(event) =>
+                              set(item.id, { customerApproved: event.target.checked })
+                            }
+                            className="size-4 accent-primary"
+                          />
+                          The customer agreed on the phone
+                        </label>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               </li>
             );
           })}
         </ul>
-        <FormError message={step.error ? errorMessage(step.error) : null} />
+        <FormError message={subProblems[0] ?? (step.error ? errorMessage(step.error) : null)} />
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            disabled={body.lines.length === 0 || step.isPending}
+            disabled={body.lines.length === 0 || subProblems.length > 0 || step.isPending}
             aria-busy={step.isPending}
             onClick={() =>
               step.mutate(

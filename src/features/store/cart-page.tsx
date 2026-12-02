@@ -1,6 +1,14 @@
 "use client";
 
-import { lineAmount, milliQty, paisa, type StoreCartDto } from "@supershop/shared";
+import {
+  lineAmount,
+  milliQty,
+  paisa,
+  SUBSTITUTION_PREFERENCE_LABELS,
+  SUBSTITUTION_PREFERENCES,
+  type StoreCartDto,
+  type SubstitutionPreference,
+} from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Package, ShoppingCart, Trash2 } from "lucide-react";
 import Image from "next/image";
@@ -11,6 +19,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { errorMessage } from "@/features/settings/common";
+import { SelectControl } from "@/features/settings/form-controls";
 import { storeApi, storeKeys } from "./api";
 import { BranchGate } from "./catalog";
 import type { StoreItem } from "./model";
@@ -169,6 +178,32 @@ function Cart() {
                         >
                           <Trash2 aria-hidden />
                         </Button>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label
+                          htmlFor={`sub-${entry.variantId}`}
+                          className="text-xs text-muted-foreground"
+                        >
+                          If it runs out
+                        </label>
+                        <div className="w-full sm:w-64">
+                          <SelectControl
+                            id={`sub-${entry.variantId}`}
+                            value={entry.substitution ?? ""}
+                            onChange={(value) =>
+                              store.setSubstitution(
+                                entry.variantId,
+                                value === "" ? null : (value as SubstitutionPreference),
+                              )
+                            }
+                            placeholder="As chosen at checkout"
+                            noneLabel="As chosen at checkout"
+                            options={SUBSTITUTION_PREFERENCES.map((value) => ({
+                              value,
+                              label: SUBSTITUTION_PREFERENCE_LABELS[value],
+                            }))}
+                          />
+                        </div>
                       </div>
                     </div>
                   </li>

@@ -11,6 +11,8 @@ import {
   ORDER_SOURCE_LABELS,
   paisa,
   STAFF_ORDER_SOURCES,
+  SUBSTITUTION_PREFERENCE_LABELS,
+  SUBSTITUTION_PREFERENCES,
   uuidv7,
   type CatalogSearchResultDto,
   type CustomerDto,
@@ -19,6 +21,7 @@ import {
   type OrderFulfilment,
   type OrderPaymentMethod,
   type StoreSlotDto,
+  type SubstitutionPreference,
 } from "@supershop/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { PhoneCall, Trash2 } from "lucide-react";
@@ -54,6 +57,8 @@ import { formatDate } from "@/lib/format";
 export interface PhoneOrderLine {
   readonly item: CatalogSearchResultDto;
   readonly qtyMilli: number | null;
+  /** ONL-19: this product's own choice if it runs out; else the order's. */
+  readonly substitution?: SubstitutionPreference;
 }
 
 export interface PhoneOrderForm {
@@ -67,6 +72,8 @@ export interface PhoneOrderForm {
   readonly address: AddressInput;
   readonly slot: string;
   readonly paymentMethod: OrderPaymentMethod;
+  /** ONL-19: what to do when a product is out at picking. */
+  readonly substitutionPreference: SubstitutionPreference;
   readonly coupons: string;
   readonly points: string;
   readonly note: string;
@@ -111,7 +118,9 @@ export function phoneOrderBody(id: string, branchId: string, form: PhoneOrderFor
     lines: form.lines.map((line) => ({
       variantId: line.item.variantId,
       qtyMilli: line.qtyMilli ?? 0,
+      ...(line.substitution ? { substitution: line.substitution } : {}),
     })),
+    substitutionPreference: form.substitutionPreference,
     fulfilment: form.fulfilment,
     ...(form.fulfilment === "delivery" ? { address: addressBody(form.address) } : {}),
     ...(slotId && slotDate ? { slotId, slotDate } : {}),
@@ -150,6 +159,7 @@ export function PhoneOrderNew() {
     address: EMPTY_ADDRESS,
     slot: "",
     paymentMethod: "cod",
+    substitutionPreference: "call_me",
     coupons: "",
     points: "",
     note: "",
@@ -334,6 +344,30 @@ export function PhoneOrderNew() {
                           allowsFraction={line.item.saleType !== "piece"}
                         />
                       </div>
+                      <div className="w-full sm:w-52">
+                        <SelectControl
+                          id={`order-sub-${line.item.variantId}`}
+                          ariaLabel={`If ${searchResultName(line.item)} runs out`}
+                          value={line.substitution ?? ""}
+                          onChange={(value) =>
+                            set({
+                              lines: form.lines.map((entry, at) => {
+                                if (at !== index) return entry;
+                                const { substitution: _previous, ...rest } = entry;
+                                return value
+                                  ? { ...rest, substitution: value as SubstitutionPreference }
+                                  : rest;
+                              }),
+                            })
+                          }
+                          placeholder="As for the order"
+                          noneLabel="As for the order"
+                          options={SUBSTITUTION_PREFERENCES.map((value) => ({
+                            value,
+                            label: SUBSTITUTION_PREFERENCE_LABELS[value],
+                          }))}
+                        />
+                      </div>
                       <Button
                         type="button"
                         variant="ghost"
@@ -409,6 +443,24 @@ export function PhoneOrderNew() {
                   { value: "cod", label: "Cash on delivery" },
                   { value: "credit", label: "Customer's credit account" },
                 ]}
+              />
+            </Field>
+            <Field
+              id="order-substitution"
+              label="If something runs out"
+              hint="Ask the caller; a product can be set differently in its line"
+            >
+              <SelectControl
+                id="order-substitution"
+                value={form.substitutionPreference}
+                onChange={(value) =>
+                  set({ substitutionPreference: value as SubstitutionPreference })
+                }
+                placeholder="Choose"
+                options={SUBSTITUTION_PREFERENCES.map((value) => ({
+                  value,
+                  label: SUBSTITUTION_PREFERENCE_LABELS[value],
+                }))}
               />
             </Field>
             <Field id="order-coupons" label="Coupon codes (optional)">

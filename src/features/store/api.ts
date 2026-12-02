@@ -13,6 +13,7 @@ import type {
   StoreQuoteDto,
   StoreSlotDto,
   StoreZoneDto,
+  SubstitutionPreference,
 } from "@supershop/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -175,8 +176,14 @@ export const storeApi = {
   reorder: (id: string) =>
     api.post<StoreCartDto>(`/store/orders/${encodeURIComponent(id)}/reorder`, {}, NO_BRANCH),
   cart: () => api.get<StoreCartDto>("/store/cart", NO_BRANCH),
-  putCart: (branchId: string, lines: readonly { variantId: string; qtyMilli: number }[]) =>
-    api.put<StoreCartDto>("/store/cart", { branchId, lines }, NO_BRANCH),
+  putCart: (
+    branchId: string,
+    lines: readonly {
+      variantId: string;
+      qtyMilli: number;
+      substitution?: SubstitutionPreference;
+    }[],
+  ) => api.put<StoreCartDto>("/store/cart", { branchId, lines }, NO_BRANCH),
   quote: (body: object) => api.post<StoreQuoteDto>("/store/checkout/quote", body, NO_BRANCH),
   checkout: (body: object) => api.post<StoreOrderDto>("/store/checkout", body, NO_BRANCH),
 };

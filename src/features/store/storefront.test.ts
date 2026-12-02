@@ -26,6 +26,8 @@ import {
   cartSubtotal,
   saleTypeOfUnit,
   withQty,
+  withSubstitution,
+  cartLinesBody,
   type LocalCart,
 } from "./store-state";
 
@@ -59,6 +61,7 @@ const form: CheckoutForm = {
   points: "",
   note: "",
   contactName: "Rahima",
+  substitutionPreference: "send_similar",
 };
 
 describe("storefront items", () => {
@@ -85,6 +88,22 @@ describe("storefront items", () => {
     ).toBeNull();
     expect(unitLabel({ unitCode: "kg", saleType: "weight" })).toBe("per kg");
     expect(unitLabel({ unitCode: "box", saleType: "piece" })).toBe("per box");
+  });
+});
+
+describe("cart substitution (ONL-19)", () => {
+  it("keeps a line's own choice through quantity changes and sends it", () => {
+    const oil = itemOfCard(card);
+    const cart = withQty({ branchId: "b1", lines: [] }, oil, 1000);
+    const chosen = withSubstitution(cart, oil.variantId, "skip");
+    const more = withQty(chosen, oil, 3000);
+    expect(more.lines[0]?.substitution).toBe("skip");
+    expect(cartLinesBody(more.lines)).toEqual([
+      { variantId: oil.variantId, qtyMilli: 3000, substitution: "skip" },
+    ]);
+    const cleared = withSubstitution(more, oil.variantId, null);
+    expect(cleared.lines[0]).not.toHaveProperty("substitution");
+    expect(cartLinesBody(cleared.lines)).toEqual([{ variantId: oil.variantId, qtyMilli: 3000 }]);
   });
 });
 
@@ -197,6 +216,7 @@ describe("checkout", () => {
       pointsToRedeem: 200,
       note: "ring twice",
       contactName: "Rahima",
+      substitutionPreference: "send_similar",
     });
     const pickup = checkoutBody("b1", { ...form, fulfilment: "pickup" });
     expect(pickup).not.toHaveProperty("address");

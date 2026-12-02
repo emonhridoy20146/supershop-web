@@ -9,6 +9,7 @@ import {
   type SaleType,
   type StoreBranchDto,
   type StoreCartDto,
+  type SubstitutionPreference,
 } from "@supershop/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -36,6 +37,8 @@ export interface CartEntry {
   readonly imageUrl: string | null;
   /** The product page; empty for a line that came from the server cart. */
   readonly slug: string;
+  /** ONL-19: this product's own choice if it runs out; else the order's. */
+  readonly substitution?: SubstitutionPreference;
 }
 
 export interface LocalCart {
@@ -51,6 +54,8 @@ const EMPTY: LocalCart = { branchId: null, lines: [] };
 export function withQty(cart: LocalCart, item: StoreItem, qtyMilli: number): LocalCart {
   const others = cart.lines.filter((line) => line.variantId !== item.variantId);
   if (qtyMilli <= 0) return { ...cart, lines: others };
+  const index = cart.lines.findIndex((line) => line.variantId === item.variantId);
+  const substitution = cart.lines[index]?.substitution;
   const entry: CartEntry = {
     variantId: item.variantId,
     qtyMilli,
@@ -60,12 +65,46 @@ export function withQty(cart: LocalCart, item: StoreItem, qtyMilli: number): Loc
     pricePaisa: item.pricePaisa,
     imageUrl: item.imageUrl,
     slug: item.slug,
+    ...(substitution ? { substitution } : {}),
   };
-  const index = cart.lines.findIndex((line) => line.variantId === item.variantId);
   if (index < 0) return { ...cart, lines: [...others, entry] };
   const lines = [...cart.lines];
   lines[index] = entry;
   return { ...cart, lines };
+}
+
+/** ONL-19: one line's own choice if it runs out; null follows the order's choice. */
+export function withSubstitution(
+  cart: LocalCart,
+  variantId: string,
+  substitution: SubstitutionPreference | null,
+): LocalCart {
+  return {
+    ...cart,
+    lines: cart.lines.map((line) => {
+      if (line.variantId !== variantId) return line;
+      const rest: CartEntry = {
+        variantId: line.variantId,
+        qtyMilli: line.qtyMilli,
+        name: line.name,
+        unitLabel: line.unitLabel,
+        saleType: line.saleType,
+        pricePaisa: line.pricePaisa,
+        imageUrl: line.imageUrl,
+        slug: line.slug,
+      };
+      return substitution ? { ...rest, substitution } : rest;
+    }),
+  };
+}
+
+/** The lines as PUT /store/cart takes them. */
+export function cartLinesBody(lines: readonly CartEntry[]) {
+  return lines.map((line) => ({
+    variantId: line.variantId,
+    qtyMilli: line.qtyMilli,
+    ...(line.substitution ? { substitution: line.substitution } : {}),
+  }));
 }
 
 /** Shelf price × quantity over the lines; the checkout quote has the real total. */
@@ -100,6 +139,7 @@ export function cartFromServer(cart: StoreCartDto): LocalCart {
       pricePaisa: line.unitPricePaisa,
       imageUrl: line.imageUrl,
       slug: "",
+      ...(line.substitution ? { substitution: line.substitution } : {}),
     })),
   };
 }
@@ -146,6 +186,7 @@ export interface StoreState {
   readonly subtotalPaisa: number;
   readonly qtyOf: (variantId: string) => number;
   readonly setQty: (item: StoreItem, qtyMilli: number) => void;
+  readonly setSubstitution: (variantId: string, choice: SubstitutionPreference | null) => void;
   readonly clear: () => void;
   /** Takes the server's cart as it is (after "order again"); nothing is sent back. */
   readonly adoptServerCart: (cart: StoreCartDto) => void;
@@ -193,10 +234,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       pending.current = window.setTimeout(() => {
         pending.current = null;
         storeApi
-          .putCart(
-            branchId,
-            next.lines.map((line) => ({ variantId: line.variantId, qtyMilli: line.qtyMilli })),
-          )
+          .putCart(branchId, cartLinesBody(next.lines))
           .then((saved) => {
             setSyncError(null);
             queryClient.setQueryData(storeKeys.cart, saved);
@@ -265,6 +303,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       qtyOf: (variantId) => cart.lines.find((line) => line.variantId === variantId)?.qtyMilli ?? 0,
       setQty: (item, qtyMilli) =>
         save(withQty({ ...cart, branchId: cart.branchId ?? branch?.id ?? null }, item, qtyMilli)),
+      setSubstitution: (variantId, choice) => save(withSubstitution(cart, variantId, choice)),
       clear: () => save({ branchId: cart.branchId, lines: [] }),
       adoptServerCart: (server) => {
         const next = cartFromServer(server);

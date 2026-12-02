@@ -7,6 +7,7 @@ import {
   paisa,
   type OrderFulfilment,
   type OrderStatus,
+  SUBSTITUTION_PREFERENCE_LABELS,
 } from "@supershop/shared";
 import { Check, PackageCheck, RotateCcw, XCircle } from "lucide-react";
 import Link from "next/link";
@@ -125,6 +126,12 @@ export function StoreOrderPage({ id }: { id: string }) {
                     <span className="text-muted-foreground">
                       × {formatQty(milliQty(item.qtyMilli))}
                     </span>
+                    {item.substitution && item.substitution !== data.substitutionPreference ? (
+                      <span className="block text-xs text-muted-foreground">
+                        If it runs out:{" "}
+                        {SUBSTITUTION_PREFERENCE_LABELS[item.substitution].toLowerCase()}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="tabular-nums">
                     <Money value={paisa(item.lineTotalPaisa)} />
@@ -164,6 +171,12 @@ export function StoreOrderPage({ id }: { id: string }) {
                   ? "Pay at the shop when you collect"
                   : "Cash on delivery"}
             </p>
+            {data.substitutionPreference ? (
+              <p>
+                If something runs out:{" "}
+                {SUBSTITUTION_PREFERENCE_LABELS[data.substitutionPreference].toLowerCase()}
+              </p>
+            ) : null}
             {data.note ? <p className="text-muted-foreground">“{data.note}”</p> : null}
             <dl className="flex flex-col gap-1 border-t pt-3">
               <div className="flex justify-between gap-2">

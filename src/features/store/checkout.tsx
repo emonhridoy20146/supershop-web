@@ -4,6 +4,8 @@ import {
   checkoutQuoteBodySchema,
   formatBDT,
   paisa,
+  SUBSTITUTION_PREFERENCE_LABELS,
+  SUBSTITUTION_PREFERENCES,
   uuidv7,
   type CheckoutProblem,
   type OrderFulfilment,
@@ -12,6 +14,7 @@ import {
   type StoreAccountDto,
   type StoreQuoteDto,
   type StoreSlotDto,
+  type SubstitutionPreference,
 } from "@supershop/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, LogIn, ShoppingCart, X } from "lucide-react";
@@ -51,7 +54,16 @@ export interface CheckoutForm {
   readonly points: string;
   readonly note: string;
   readonly contactName: string;
+  /** ONL-19: what the shop does when a product is out at picking. */
+  readonly substitutionPreference: SubstitutionPreference;
 }
+
+/** ONL-19: what each choice means for the shopper. */
+export const SUBSTITUTION_NOTES: Readonly<Record<SubstitutionPreference, string>> = {
+  call_me: "We phone you before replacing anything",
+  send_similar: "We send a close match at its own price",
+  skip: "We leave it out and you don't pay for it",
+};
 
 /** `slotId|date` as the slot radio keeps it. */
 export function slotKey(slot: Pick<StoreSlotDto, "slotId" | "date">): string {
@@ -72,6 +84,7 @@ export function checkoutBody(branchId: string, form: CheckoutForm) {
     pointsToRedeem: Number.isSafeInteger(points) && points > 0 ? points : 0,
     ...(form.note.trim() ? { note: form.note.trim() } : {}),
     ...(form.contactName.trim() ? { contactName: form.contactName.trim() } : {}),
+    substitutionPreference: form.substitutionPreference,
   };
 }
 
@@ -174,6 +187,7 @@ function Checkout({ contactName }: { contactName: string }) {
     address: EMPTY_ADDRESS,
     slot: "",
     paymentMethod: "cod",
+    substitutionPreference: "call_me",
     couponCodes: [],
     points: "",
     note: "",
@@ -311,6 +325,35 @@ function Checkout({ contactName }: { contactName: string }) {
                 onChange={(event) => set({ contactName: event.target.value })}
               />
             </Field>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium">If something runs out</legend>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {SUBSTITUTION_PREFERENCES.map((value) => (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+                  >
+                    <input
+                      type="radio"
+                      name="substitution"
+                      value={value}
+                      checked={form.substitutionPreference === value}
+                      onChange={() => set({ substitutionPreference: value })}
+                      className="mt-1 accent-primary"
+                    />
+                    <span className="flex flex-col">
+                      <span className="font-medium">{SUBSTITUTION_PREFERENCE_LABELS[value]}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {SUBSTITUTION_NOTES[value]}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                You can choose differently for a product in the cart.
+              </p>
+            </fieldset>
           </CardContent>
         </Card>
 

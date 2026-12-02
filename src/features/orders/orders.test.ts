@@ -5,7 +5,7 @@ import { orderTone } from "@/features/store/my-account";
 import { addressText, allPicked, orderActions, slotText } from "./api";
 import { orderKind } from "./board";
 import { deliveryOrder, heldTotal, type CodHeldRow } from "./deliveries";
-import { initialPick, pickBody } from "./order-page";
+import { initialPick, isWeighed, pickBody, substituteProblem } from "./order-page";
 import {
   phoneOrderBody,
   phoneOrderEstimate,
@@ -111,7 +111,29 @@ describe("picking", () => {
         a: { pickedMilli: 1000, substitute },
         b: { pickedMilli: null, substitute: null },
       }),
-    ).toEqual({ lines: [{ itemId: "a", pickedMilli: 1000, substituteVariantId: "v-x" }] });
+    ).toEqual({
+      lines: [
+        { itemId: "a", pickedMilli: 1000, substituteVariantId: "v-x", customerApproved: false },
+      ],
+    });
+  });
+
+  it("follows the customer's choice for a replacement (ONL-19)", () => {
+    const substitute = { variantId: "v-x" } as CatalogSearchResultDto;
+    const line = { pickedMilli: 0, substitute };
+    const of = (substitution: OrderItemDto["substitution"]) =>
+      ({ ...item("a", "pending", 1000), substitution }) as OrderItemDto;
+    expect(substituteProblem(of("send_similar"), line)).toBeNull();
+    expect(substituteProblem(of("skip"), line)).toMatch(/leave this out/);
+    expect(substituteProblem(of("call_me"), line)).toMatch(/Call the customer first/);
+    expect(substituteProblem(of("call_me"), { ...line, customerApproved: true })).toBeNull();
+    expect(substituteProblem(of("skip"), { pickedMilli: 0, substitute: null })).toBeNull();
+  });
+
+  it("picks weighed and measured lines by the scale (ONL-22)", () => {
+    expect(isWeighed("kg")).toBe(true);
+    expect(isWeighed("L")).toBe(true);
+    expect(isWeighed("pc")).toBe(false);
   });
 });
 
@@ -171,6 +193,7 @@ describe("phone orders", () => {
     address: EMPTY_ADDRESS,
     slot: "",
     paymentMethod: "cod",
+    substitutionPreference: "skip",
     coupons: " eid10, EID10 new20 ",
     points: "",
     note: "",
@@ -198,7 +221,16 @@ describe("phone orders", () => {
       fulfilment: "pickup",
       couponCodes: ["EID10", "NEW20"],
       pointsToRedeem: 0,
+      substitutionPreference: "skip",
     });
     expect(phoneOrderEstimate(form.lines)).toBe(12_000);
+    // ONL-19: a line's own choice goes with the line.
+    const withChoice = {
+      ...form,
+      lines: [{ item: soap, qtyMilli: 1000, substitution: "send_similar" as const }],
+    };
+    expect(phoneOrderBody("o1", "b1", withChoice).lines).toEqual([
+      { variantId: "v1", qtyMilli: 1000, substitution: "send_similar" },
+    ]);
   });
 });
