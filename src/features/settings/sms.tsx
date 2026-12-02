@@ -5,6 +5,9 @@ import {
   paisa,
   renderSmsTemplate,
   SMS_PURPOSES,
+  SMS_ROUTE_LABELS,
+  SMS_ROUTES,
+  smsRouteFor,
   SMS_STATUSES,
   SMS_TEMPLATE_KEYS,
   SMS_TEMPLATES,
@@ -368,7 +371,10 @@ function TemplatesCard() {
     <Card>
       <CardHeader>
         <CardTitle>Messages</CardTitle>
-        <CardDescription>What each SMS says. Shown here with example values.</CardDescription>
+        <CardDescription>
+          What each SMS says, shown with example values. Sign-in codes and order messages go out
+          under the shop&apos;s name (masking); promotions from a number (non-masking).
+        </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         {templates.isPending ? (
@@ -392,6 +398,9 @@ function TemplatesCard() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{template.label}</span>
                       <Badge tone="outline">{SMS_PURPOSE_LABELS[template.purpose]}</Badge>
+                      <Badge tone="neutral">
+                        {SMS_ROUTE_LABELS[smsRouteFor(template.purpose)]}
+                      </Badge>
                       {template.isDefault ? null : <Badge tone="info">Edited</Badge>}
                     </span>
                     <span className="text-sm break-words text-muted-foreground">{preview}</span>
@@ -454,7 +463,7 @@ function MessageLog() {
     path: "/sms/messages",
     queryKey: (query) => smsKeys.messages(query),
     sort: "-createdAt",
-    filters: { status: "", purpose: "", template: "", from: "", to: "" },
+    filters: { status: "", purpose: "", route: "", template: "", from: "", to: "" },
   });
   const { state, update } = screen;
   const columns: ColumnDef<SmsMessageDto>[] = [
@@ -510,6 +519,16 @@ function MessageLog() {
         label: "Kind",
         lowPriority: true,
         csv: (entry) => SMS_PURPOSE_LABELS[entry.purpose],
+      },
+    },
+    {
+      id: "route",
+      header: "Route",
+      cell: ({ row }) => (row.original.route ? SMS_ROUTE_LABELS[row.original.route] : "—"),
+      meta: {
+        label: "Route",
+        lowPriority: true,
+        csv: (entry) => (entry.route ? SMS_ROUTE_LABELS[entry.route] : ""),
       },
     },
     {
@@ -583,6 +602,16 @@ function MessageLog() {
                   })),
                 ],
                 onChange: (value) => update({ purpose: value === "any" ? "" : value }),
+              },
+              {
+                key: "route",
+                label: "Route",
+                value: state.filters.route || "any",
+                options: [
+                  { value: "any", label: "Every route" },
+                  ...SMS_ROUTES.map((route) => ({ value: route, label: SMS_ROUTE_LABELS[route] })),
+                ],
+                onChange: (value) => update({ route: value === "any" ? "" : value }),
               },
             ]}
             activeCount={screen.activeCount}
