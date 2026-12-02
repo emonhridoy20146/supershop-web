@@ -9,7 +9,6 @@ import {
   type PickListDto,
   type ShipmentDto,
   type TransferDto,
-  type UserListItemDto,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -32,7 +31,6 @@ import { BarcodeSvg } from "@/components/barcode-svg";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { PageHeader } from "@/components/page-header";
@@ -60,8 +58,8 @@ import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { stockLineText, useWarehouseMutation, warehouseKeys } from "./api";
-import { PICK_LIST_STATUS, pickProgress } from "./distribution";
+import { stockLineText, useWarehouseMutation, useWarehouseStaff, warehouseKeys } from "./api";
+import { PICK_LIST_STATUS, pickProgress, staffLabel } from "./distribution";
 import { WarehouseNav } from "./nav";
 
 const qty = (value: number, unit: string) => `${formatQty(milliQty(value))} ${unit}`;
@@ -109,6 +107,13 @@ function PlanPicking({ onDone }: { onDone: () => void }) {
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [locationId, setLocationId] = useState("");
   const [mine, setMine] = useState(true);
+  const [pickerId, setPickerId] = useState("");
+  const planner = can("wave.manage");
+  const pickers = useWarehouseStaff(
+    "pickers",
+    activeBranch?.id ?? "",
+    planner && Boolean(activeBranch),
+  );
   const [tried, setTried] = useState(false);
   const wave = chosen.length > 1;
   const problem =
@@ -132,7 +137,7 @@ function PlanPicking({ onDone }: { onDone: () => void }) {
             body: {
               transferIds: chosen,
               locationId: locationId || null,
-              assignedTo: mine ? me.user.id : null,
+              assignedTo: planner ? pickerId || null : mine ? me.user.id : null,
             },
           },
           {
@@ -217,13 +222,30 @@ function PlanPicking({ onDone }: { onDone: () => void }) {
             }))}
         />
       </Field>
-      <SwitchRow
-        id="plan-mine"
-        label="I will pick them"
-        description="Otherwise a planner assigns a picker later."
-        checked={mine}
-        onCheckedChange={setMine}
-      />
+      {planner ? (
+        <Field id="plan-picker" label="Picker" hint="Empty: assign later">
+          <SelectControl
+            id="plan-picker"
+            value={pickerId}
+            onChange={setPickerId}
+            placeholder={pickers.isPending ? "Loading…" : "Nobody yet"}
+            noneLabel="Nobody yet"
+            options={(pickers.data ?? []).map((entry) => ({
+              value: entry.id,
+              label:
+                entry.id === me.user.id ? `Me (${entry.name})` : staffLabel(entry, "pick lists"),
+            }))}
+          />
+        </Field>
+      ) : (
+        <SwitchRow
+          id="plan-mine"
+          label="I will pick them"
+          description="Otherwise a planner assigns a picker later."
+          checked={mine}
+          onCheckedChange={setMine}
+        />
+      )}
       <FormError
         message={(tried ? problem : null) ?? (mutation.error ? errorMessage(mutation.error) : null)}
       />
@@ -556,18 +578,13 @@ function PickLineForm({
   );
 }
 
-const searchStaff = async (q: string) =>
-  (
-    await api.list<UserListItemDto>("/users", {
-      query: { q, status: "active", pageSize: 20, sort: "name" },
-    })
-  ).data;
-
 /** WMS-05: who picks this list. */
 function AssignForm({ list, onDone }: { list: PickListDto; onDone: () => void }) {
-  const { can, me } = useSession();
+  const { me } = useSession();
   const mutation = useWarehouseMutation<PickListDto>();
-  const [user, setUser] = useState<UserListItemDto | null>(null);
+  const pickers = useWarehouseStaff("pickers", list.branch.id);
+  const [userId, setUserId] = useState("");
+  const user = pickers.data?.find((entry) => entry.id === userId) ?? null;
   const assign = (userId: string | null, name: string) =>
     mutation.mutate(
       { method: "post", path: `/pick-lists/${list.id}/assign`, body: { userId } },
@@ -587,23 +604,25 @@ function AssignForm({ list, onDone }: { list: PickListDto; onDone: () => void })
           handheld.
         </DialogDescription>
       </DialogHeader>
-      {can("user.view") ? (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="assign-user" className="text-sm font-medium">
-            Picker
-          </label>
-          <EntityPicker<UserListItemDto>
-            id="assign-user"
-            value={user}
-            onChange={setUser}
-            search={searchStaff}
-            getKey={(entry) => entry.id}
-            renderOption={(entry) => entry.name}
-            renderValue={(entry) => entry.name}
-            placeholder="Search staff by name"
-            queryKey={["users", "search", "active"]}
-          />
-        </div>
+      <Field id="assign-user" label="Picker">
+        <SelectControl
+          id="assign-user"
+          value={userId}
+          onChange={setUserId}
+          placeholder={pickers.isPending ? "Loading…" : "Choose a picker"}
+          options={(pickers.data ?? []).map((entry) => ({
+            value: entry.id,
+            label: staffLabel(entry, "pick lists"),
+          }))}
+        />
+      </Field>
+      {pickers.data && pickers.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No one at this branch has the picking permission yet.
+        </p>
+      ) : null}
+      {pickers.isError ? (
+        <p className="text-sm text-destructive-strong">{errorMessage(pickers.error)}</p>
       ) : null}
       <FormError message={mutation.error ? errorMessage(mutation.error) : null} />
       <DialogFooter>

@@ -10,6 +10,7 @@ import {
   pickProgress,
   previewDiscrepancies,
   receiveProblems,
+  staffLabel,
 } from "./distribution";
 
 describe("replenishment approval (WMS-04)", () => {
@@ -126,5 +127,12 @@ describe("cross-dock (WMS-08)", () => {
 
   it("adds up what leaves per product, to check against the receipt", () => {
     expect(allocatedByVariant(allocations)).toEqual({ rice: 11_000, oil: 3_000 });
+  });
+});
+
+describe("picker and driver choices (WMS-05/06)", () => {
+  it("shows the work already on someone", () => {
+    expect(staffLabel({ name: "Rahim", openWork: 0 }, "pick lists")).toBe("Rahim");
+    expect(staffLabel({ name: "Karim", openWork: 2 }, "trips")).toBe("Karim (2 trips open)");
   });
 });

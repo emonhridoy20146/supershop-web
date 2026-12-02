@@ -11,7 +11,6 @@ import {
   type PickListDto,
   type ShipmentDto,
   type TransferDto,
-  type UserListItemDto,
   type VehicleDto,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -54,7 +53,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatRelative } from "@/lib/format";
-import { useWarehouseMutation, warehouseKeys } from "./api";
+import { useWarehouseMutation, useWarehouseStaff, warehouseKeys } from "./api";
 import {
   driverText,
   previewDiscrepancies,
@@ -62,6 +61,7 @@ import {
   allocatedByVariant,
   crossDockBody,
   SHIPMENT_STATUS,
+  staffLabel,
   VEHICLE_TYPE_LABELS,
   type Allocation,
   type ReceiveCount,
@@ -565,17 +565,10 @@ export function ShipmentsScreen() {
   );
 }
 
-const searchStaff = async (q: string) =>
-  (
-    await api.list<UserListItemDto>("/users", {
-      query: { q, status: "active", pageSize: 20, sort: "name" },
-    })
-  ).data;
-
 /** WMS-06: sends the shipment — vehicle, driver, and the gate pass is numbered. */
 function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () => void }) {
-  const { can } = useSession();
   const mutation = useWarehouseMutation<ShipmentDto>();
+  const drivers = useWarehouseStaff("drivers", shipment.fromBranch.id);
   const vehicles = useQuery({
     queryKey: warehouseKeys.vehicles({ every: true, status: "active" }),
     queryFn: () =>
@@ -584,16 +577,15 @@ function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () 
   const locations = useLocations(shipment.fromBranch.id);
   const [vehicleId, setVehicleId] = useState(shipment.vehicle?.id ?? "");
   const [kind, setKind] = useState<"staff" | "hired">(shipment.driver?.user ? "staff" : "hired");
-  const [staff, setStaff] = useState<UserListItemDto | null>(null);
+  const [staffId, setStaffId] = useState(shipment.driver?.user?.id ?? "");
   const [name, setName] = useState(shipment.driver?.user ? "" : (shipment.driver?.name ?? ""));
   const [phone, setPhone] = useState(shipment.driver?.user ? "" : (shipment.driver?.phone ?? ""));
   const [fromLocationId, setFromLocationId] = useState("");
   const [tried, setTried] = useState(false);
   const phoneCheck = bdMobileSchema.safeParse(phone);
-  const keepStaff = kind === "staff" && !staff && shipment.driver?.user;
   const problems: Record<string, string> = {};
   if (!vehicleId) problems.vehicle = "Choose the vehicle";
-  if (kind === "staff" && !staff && !keepStaff) problems.staff = "Choose the driver";
+  if (kind === "staff" && !staffId) problems.staff = "Choose the driver";
   if (kind === "hired" && !name.trim()) problems.name = "Enter the driver's name";
   if (kind === "hired" && !phoneCheck.success)
     problems.phone = phoneCheck.error.issues[0]?.message ?? "Check the number";
@@ -608,7 +600,7 @@ function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () 
         const driver =
           kind === "staff"
             ? {
-                driverId: staff?.id ?? shipment.driver?.user?.id ?? null,
+                driverId: staffId,
                 driverName: null,
                 driverPhone: null,
               }
@@ -674,33 +666,29 @@ function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () 
           placeholder="Driver"
           options={[
             { value: "hired", label: "A hired driver" },
-            ...(can("user.view") || shipment.driver?.user
-              ? [{ value: "staff", label: "One of our staff" }]
-              : []),
+            { value: "staff", label: "One of our staff" },
           ]}
         />
       </Field>
       {kind === "staff" ? (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="dispatch-staff" className="text-sm font-medium">
-            Staff driver
-          </label>
-          <EntityPicker<UserListItemDto>
+        <Field
+          id="dispatch-staff"
+          label="Staff driver"
+          required
+          error={tried ? problems.staff : undefined}
+        >
+          <SelectControl
             id="dispatch-staff"
-            value={staff}
-            onChange={setStaff}
-            search={searchStaff}
-            getKey={(entry) => entry.id}
-            renderOption={(entry) => entry.name}
-            renderValue={(entry) => entry.name}
-            placeholder={shipment.driver?.user?.name ?? "Search staff by name"}
-            queryKey={["users", "search", "active"]}
+            value={staffId}
+            onChange={setStaffId}
+            placeholder={drivers.isPending ? "Loading…" : "Choose the driver"}
             invalid={Boolean(tried && problems.staff)}
+            options={(drivers.data ?? []).map((entry) => ({
+              value: entry.id,
+              label: staffLabel(entry, "trips"),
+            }))}
           />
-          {tried && problems.staff ? (
-            <p className="text-sm text-destructive-strong">{problems.staff}</p>
-          ) : null}
-        </div>
+        </Field>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field

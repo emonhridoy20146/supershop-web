@@ -13,8 +13,9 @@ import {
   type PutawaySuggestionReason,
   type QualityResult,
   type UnbinnedStockLineDto,
+  type WarehouseStaffDto,
 } from "@supershop/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Status } from "@/components/status-badge";
 import { inventoryKeys } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/stock-list";
@@ -213,4 +214,18 @@ export const QUALITY_RESULT_EFFECTS: Readonly<Record<QualityResult, string>> = {
 /** WMS-03: dock units no open put-away task has promised yet — all a manual task may take. */
 export function untaskedMilli(line: Pick<UnbinnedStockLineDto, "unbinnedMilli" | "openTaskMilli">) {
   return Math.max(0, line.unbinnedMilli - (line.openTaskMilli ?? 0));
+}
+
+/** WMS-05/06: the branch's pickers or drivers, for supervisors without the user list. */
+export function useWarehouseStaff(kind: "pickers" | "drivers", branchId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...warehouseKeys.all, "staff", kind, branchId],
+    queryFn: () =>
+      api.get<WarehouseStaffDto[]>(
+        kind === "pickers" ? "/pick-lists/pickers" : "/shipments/drivers",
+        { query: { branchId } },
+      ),
+    enabled,
+    staleTime: 60_000,
+  });
 }

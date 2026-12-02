@@ -1,5 +1,6 @@
 import type {
   PickListDto,
+  WarehouseStaffDto,
   PickListStatus,
   ReplenishmentLineDto,
   ReplenishmentStatus,
@@ -187,4 +188,12 @@ export function capacityValue(text: string): number | null | undefined {
   if (!/^\d+$/.test(trimmed)) return undefined;
   const value = Number(trimmed);
   return value >= 1 && value <= 100_000 ? value : undefined;
+}
+
+/** "Rahim (2 open)" — a picker or driver with the work already on them. */
+export function staffLabel(
+  staff: Pick<WarehouseStaffDto, "name" | "openWork">,
+  work: "pick lists" | "trips",
+): string {
+  return staff.openWork > 0 ? `${staff.name} (${staff.openWork} ${work} open)` : staff.name;
 }
