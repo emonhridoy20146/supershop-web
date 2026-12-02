@@ -13,6 +13,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addressLine } from "@/features/store/address";
 import { api, ApiError } from "@/lib/api";
+import { formatPercent } from "@/lib/format";
 
 export const orderKeys = {
   all: ["orders"] as const,
@@ -175,10 +176,13 @@ export function whenText(
 }
 
 /** VAT-22: the delivery line as a label, with the VAT its fee includes when there is any. */
-export function deliveryLabel(deliveryVatPaisa: number | undefined): string {
-  return deliveryVatPaisa && deliveryVatPaisa > 0
-    ? `Delivery (VAT ${formatBDT(paisa(deliveryVatPaisa))} incl.)`
-    : "Delivery";
+export function deliveryLabel(
+  deliveryVatPaisa: number | undefined,
+  deliveryVatRateBp?: number,
+): string {
+  if (!deliveryVatPaisa || deliveryVatPaisa <= 0) return "Delivery";
+  const rate = deliveryVatRateBp ? `${formatPercent(deliveryVatRateBp)} ` : "";
+  return `Delivery (VAT ${rate}${formatBDT(paisa(deliveryVatPaisa))} incl.)`;
 }
 
 /** ONL-33: the guideline deadlines an open order has missed, in words. */

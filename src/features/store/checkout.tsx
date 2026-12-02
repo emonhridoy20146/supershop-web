@@ -672,11 +672,13 @@ function Review({
     ["Offers and coupons", quote.discountPaisa, true],
     ...(pickup
       ? []
-      : ([[deliveryLabel(quote.deliveryVatPaisa), quote.deliveryFeePaisa, false]] as [
-          string,
-          number,
-          boolean,
-        ][])),
+      : ([
+          [
+            deliveryLabel(quote.deliveryVatPaisa, quote.deliveryVatRateBp),
+            quote.deliveryFeePaisa,
+            false,
+          ],
+        ] as [string, number, boolean][])),
     ["Points", quote.pointsValuePaisa, true],
   ];
   return (

@@ -204,7 +204,9 @@ export function StoreOrderPage({ id }: { id: string }) {
               ) : null}
               {data.fulfilment === "delivery" ? (
                 <div className="flex justify-between gap-2">
-                  <dt className="text-muted-foreground">{deliveryLabel(data.deliveryVatPaisa)}</dt>
+                  <dt className="text-muted-foreground">
+                    {deliveryLabel(data.deliveryVatPaisa, data.deliveryVatRateBp)}
+                  </dt>
                   <dd className="tabular-nums">
                     <Money value={paisa(data.deliveryFeePaisa)} />
                   </dd>

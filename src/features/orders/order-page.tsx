@@ -516,11 +516,13 @@ function Totals({ order }: { order: OrderDto }) {
     ["Items", order.subtotalPaisa, false],
     ["Offers and coupon", order.discountPaisa, true],
     ...(order.fulfilment === "delivery"
-      ? ([[deliveryLabel(order.deliveryVatPaisa), order.deliveryFeePaisa, false]] as [
-          string,
-          number,
-          boolean,
-        ][])
+      ? ([
+          [
+            deliveryLabel(order.deliveryVatPaisa, order.deliveryVatRateBp),
+            order.deliveryFeePaisa,
+            false,
+          ],
+        ] as [string, number, boolean][])
       : []),
     ["Points", order.pointsValuePaisa, true],
     // ONL-31: goods refused at the door came back from the sale.

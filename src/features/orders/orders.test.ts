@@ -251,6 +251,8 @@ describe("riders' cash (ONL-32) and deadlines (ONL-33)", () => {
 
   it("labels the delivery with the VAT its fee includes (VAT-22)", () => {
     expect(deliveryLabel(391)).toBe("Delivery (VAT ৳3.91 incl.)");
+    expect(deliveryLabel(391, 1500)).toBe("Delivery (VAT 15% ৳3.91 incl.)");
+    expect(deliveryLabel(250, 750)).toBe("Delivery (VAT 7.5% ৳2.50 incl.)");
     expect(deliveryLabel(0)).toBe("Delivery");
     expect(deliveryLabel(undefined)).toBe("Delivery");
   });
