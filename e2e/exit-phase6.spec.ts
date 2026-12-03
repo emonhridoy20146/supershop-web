@@ -563,6 +563,12 @@ test("phase 6: DC receipt → bins → wave to two stores; rebate; payroll; bank
         { component: "house_rent", amountPaisa: pay.houseRent },
       ],
     });
+    // HRM-18: wages go to the bank only with the worker's written consent.
+    await atDc.post(`/employees/${employee.id}/consents`, {
+      id: uuidv7(),
+      kind: "digital_wage",
+      grantedOn: joinedOn,
+    });
   }
   const bank = await owner.post<{ id: string; name: string }>("/cash-accounts", {
     id: uuidv7(),
