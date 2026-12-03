@@ -37,6 +37,8 @@ import {
   UserPlus,
   Users,
   Wallet,
+  Baby,
+  ReceiptText,
   Scale,
   ShieldAlert,
 } from "lucide-react";
@@ -87,6 +89,7 @@ import {
 } from "./api";
 import { EmployeeConsentsTab } from "./compliance";
 import { EmployeeForm } from "./employee-form";
+import { EmployeeTaxTab } from "./statutory-pay";
 import { LeaveBalances } from "./leave";
 import { PayslipList } from "./payroll";
 
@@ -112,6 +115,7 @@ export function HrNav() {
       match: (pathname) => pathname === "/hr/leave",
     },
     { href: "/hr/leave/types", label: "Kinds of leave", icon: ListChecks, show: can("leave.view") },
+    { href: "/hr/maternity", label: "Maternity", icon: Baby, show: can("leave.view") },
     {
       href: "/hr/holidays",
       label: "Holidays",
@@ -120,6 +124,12 @@ export function HrNav() {
     },
     { href: "/hr/payroll", label: "Payroll", icon: Banknote, show: can("payroll.view") },
     { href: "/hr/advances", label: "Advances", icon: HandCoins, show: can("payroll.view") },
+    {
+      href: "/hr/salary-tax",
+      label: "Tax on salaries",
+      icon: ReceiptText,
+      show: can("payroll.view"),
+    },
     {
       href: "/hr/settlements",
       label: "Final settlements",
@@ -407,7 +417,14 @@ export function EmployeePage({ id }: { id: string }) {
             ]
           : []),
         ...(can("salary.view")
-          ? [{ value: "salary", label: "Salary", content: <Salary employee={data} /> }]
+          ? [
+              { value: "salary", label: "Salary", content: <Salary employee={data} /> },
+              {
+                value: "tax",
+                label: "Income tax",
+                content: <EmployeeTaxTab employee={data} />,
+              },
+            ]
           : []),
         ...(can("payroll.view")
           ? [
