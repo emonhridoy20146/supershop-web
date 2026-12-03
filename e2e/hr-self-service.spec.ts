@@ -69,11 +69,19 @@ test("staff: clock in → clock out → ask for leave → approved", async ({ pa
   await expect(staff.getByText("No payslips yet")).toBeVisible();
 
   // HRM-04: no branch area is set, so a phone clock-in waits for the manager.
+  await expect(staff.getByText("Not clocked in today.")).toBeVisible();
+  await expect(staff.getByRole("button", { name: "Clock out" })).toBeDisabled();
   await staff.getByRole("button", { name: "Clock in" }).click();
   await expect(staff.getByText(/^Clocked in at/)).toBeVisible();
-  await expect(staff.getByRole("status").filter({ hasText: "Waiting for approval" })).toBeVisible();
+  const today = staff.getByRole("status").filter({ hasText: "Waiting for approval" });
+  await expect(today).toBeVisible();
+  // HRM-11: the day is still there after reopening the page.
+  await staff.reload();
+  await expect(today).toBeVisible();
+  await expect(staff.getByRole("button", { name: "Clock in" })).toBeDisabled();
   await staff.getByRole("button", { name: "Clock out" }).click();
   await expect(staff.getByText(/^Clocked out at/)).toBeVisible();
+  await expect(staff.getByRole("button", { name: "Clock out" })).toBeDisabled();
 
   // HRM-05: a day of leave three days ahead.
   const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);

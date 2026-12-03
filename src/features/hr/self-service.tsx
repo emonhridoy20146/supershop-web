@@ -56,7 +56,18 @@ function clockMessage(error: unknown): string {
 /** HRM-04: clock in and out from the phone (the branch area decides if it needs approval). */
 function ClockCard() {
   const queryClient = useQueryClient();
-  const [last, setLast] = useState<AttendanceDto | null>(null);
+  const today = businessDateOf(new Date());
+  // Today's own record (HRM-11), so the card shows where the day stands on opening.
+  const todays = useQuery({
+    queryKey: hrKeys.list("my-attendance", { today }),
+    queryFn: async () =>
+      (
+        await api.list<AttendanceDto>("/attendance/me", {
+          query: { from: today, to: today, pageSize: 1 },
+        })
+      ).data[0] ?? null,
+  });
+  const last = todays.data ?? null;
   const clock = useMutation({
     mutationFn: async (action: "in" | "out") => {
       const where = await currentPosition();
@@ -67,7 +78,7 @@ function ClockCard() {
       return api.post<AttendanceDto>("/attendance/clock", { action, source: "phone", ...where });
     },
     onSuccess: (record, action) => {
-      setLast(record);
+      queryClient.setQueryData(hrKeys.list("my-attendance", { today }), record);
       void queryClient.invalidateQueries({ queryKey: hrKeys.all });
       toast.success(
         action === "in"
@@ -93,7 +104,7 @@ function ClockCard() {
           size="lg"
           className="min-h-14"
           onClick={() => clock.mutate("in")}
-          disabled={clock.isPending}
+          disabled={clock.isPending || Boolean(last?.clockIn)}
           aria-busy={clock.isPending && clock.variables === "in"}
         >
           <LogIn aria-hidden />
@@ -104,14 +115,22 @@ function ClockCard() {
           variant="outline"
           className="min-h-14"
           onClick={() => clock.mutate("out")}
-          disabled={clock.isPending}
+          disabled={clock.isPending || !last?.clockIn || Boolean(last.clockOut)}
           aria-busy={clock.isPending && clock.variables === "out"}
         >
           <LogOut aria-hidden />
           Clock out
         </Button>
       </div>
-      {last ? (
+      {todays.isPending ? (
+        <PageSkeleton rows={1} />
+      ) : todays.isError ? (
+        <ErrorState error={todays.error} onRetry={() => void todays.refetch()} />
+      ) : !last ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Not clocked in today.
+        </p>
+      ) : (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
           <span>
             In {last.clockIn ? formatTime(last.clockIn) : "—"} · Out{" "}
@@ -122,7 +141,7 @@ function ClockCard() {
             <span className="text-muted-foreground">Your manager approves it.</span>
           ) : null}
         </div>
-      ) : null}
+      )}
       <FormError message={clock.isError ? clockMessage(clock.error) : null} />
     </section>
   );
