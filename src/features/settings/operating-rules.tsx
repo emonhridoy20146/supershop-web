@@ -18,6 +18,9 @@ import {
   formatBDT,
   type FarmGradeFactors,
   type DockConfig,
+  type ColdMonitoringConfig,
+  type DispatchCheckConfig,
+  formatTemperature,
   type MatchTolerance,
   type RailLimits,
 } from "@supershop/shared";
@@ -46,6 +49,8 @@ import {
   GeofenceEditor,
   GradeFactorsEditor,
   DockConfigEditor,
+  ColdMonitoringEditor,
+  ColdDispatchCheckEditor,
   MatchToleranceEditor,
   RailLimitsEditor,
   ImagesEditor,
@@ -138,7 +143,9 @@ type Kind =
   | "grades"
   | "railLimits"
   | "matchTolerance"
-  | "dock";
+  | "dock"
+  | "coldMonitoring"
+  | "coldDispatch";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -191,6 +198,8 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "payments.railLimits") return "railLimits";
   if (key === "purchasing.matchTolerance") return "matchTolerance";
   if (key === "purchasing.dock") return "dock";
+  if (key === "inventory.coldMonitoring") return "coldMonitoring";
+  if (key === "online.coldDispatchCheck") return "coldDispatch";
   if (key === "purchasing.labelNonCompliance") return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
@@ -213,6 +222,8 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "railLimits",
   "matchTolerance",
   "dock",
+  "coldMonitoring",
+  "coldDispatch",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -303,6 +314,18 @@ export function parseSettingInput(
             ? "Closing must be after opening"
             : "1–20 bays, slots of 15–240 minutes, and booking 1–90 days ahead",
       };
+    if (kind === "coldMonitoring")
+      return {
+        error:
+          "A margin of 0.1–20 °C, escalation after 5–1,440 minutes and a grace of 0–240 minutes",
+      };
+    if (kind === "coldDispatch")
+      return {
+        error:
+          issue?.path[0] === "chilledMaxDeci"
+            ? "The highest chilled temperature must be above the lowest"
+            : "A check counts for 5–480 minutes; temperatures from −40 to 60 °C",
+      };
     if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
     if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
     return { error: issue?.message ?? "Check the value" };
@@ -347,6 +370,14 @@ function show(setting: SettingDto, value: unknown) {
     if (!dock.enabled) return "Off";
     const closed = closedDaysText(dock.closedWeekdays);
     return `${dock.docks} bay${dock.docks === 1 ? "" : "s"} · ${dock.opensAt}–${dock.closesAt} · ${dock.slotMinutes} min slots${closed ? ` · ${closed}` : ""} · ${dock.bookAheadDays} days ahead`;
+  }
+  if (kind === "coldMonitoring") {
+    const config = value as ColdMonitoringConfig;
+    return `Critical beyond ${formatTemperature(config.criticalMarginDeci)} · escalate after ${config.escalateAfterMinutes} min · ${config.missedLogGraceMinutes} min grace`;
+  }
+  if (kind === "coldDispatch") {
+    const config = value as DispatchCheckConfig;
+    return `${config.required ? "Required" : "Recommended"} · within ${config.maxAgeMinutes} min · chilled ${formatTemperature(config.chilledMinDeci)} to ${formatTemperature(config.chilledMaxDeci)} · frozen ${formatTemperature(config.frozenMaxDeci)} or colder`;
   }
   if (kind === "railLimits") {
     const limits = value as RailLimits;
@@ -561,6 +592,26 @@ function SettingRow({
               <DockConfigEditor
                 id={id}
                 value={structured as DockConfig}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "coldMonitoring" ? (
+              <ColdMonitoringEditor
+                id={id}
+                value={structured as ColdMonitoringConfig}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "coldDispatch" ? (
+              <ColdDispatchCheckEditor
+                id={id}
+                value={structured as DispatchCheckConfig}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

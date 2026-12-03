@@ -56,6 +56,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
+import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
@@ -176,6 +177,7 @@ export function StaffOrderPage({ id }: { id: string }) {
   const [dialog, setDialog] = useState<
     "assign" | "deliver" | "cancel" | "return" | "request-return" | null
   >(null);
+  const [coldOpen, setColdOpen] = useState(false);
   const crumbs = [{ label: "Online orders", href: "/online-orders" }];
 
   if (order.isPending) return <PageSkeleton rows={6} />;
@@ -197,7 +199,19 @@ export function StaffOrderPage({ id }: { id: string }) {
     pick: () => document.getElementById("pick-form")?.scrollIntoView({ behavior: "smooth" }),
     pack: () => run("pack", undefined, `Order ${data.number} packed; the sale is made`),
     assign: () => setDialog("assign"),
-    dispatch: () => run("dispatch"),
+    dispatch: () =>
+      step.mutate(
+        { step: "dispatch" },
+        {
+          onSuccess: (next) =>
+            toast.success(`Order ${next.number}: ${ORDER_STATUS_LABELS[next.status]}`),
+          onError: (error) => {
+            if (!isColdCheckRefusal(error)) return toast.error(errorMessage(error));
+            toast.error("Check the cool box before this order leaves");
+            setColdOpen(true);
+          },
+        },
+      ),
     deliver: () => setDialog("deliver"),
     cancel: () => setDialog("cancel"),
     return: () => setDialog("return"),
@@ -295,6 +309,15 @@ export function StaffOrderPage({ id }: { id: string }) {
             content: (
               <div className="flex flex-col gap-4">
                 <ReturnRequestNotice order={data} />
+                {["packed", "out_for_delivery", "delivered"].includes(data.status) &&
+                data.fulfilment !== "pickup" ? (
+                  <ColdCheckPanel
+                    orderId={data.id}
+                    branchId={data.branch.id}
+                    open={coldOpen}
+                    onOpenChange={setColdOpen}
+                  />
+                ) : null}
                 {data.status === "picking" && can("order.pick") ? (
                   <PickForm key={data.events.length} order={data} />
                 ) : (

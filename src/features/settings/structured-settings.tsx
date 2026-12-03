@@ -17,6 +17,8 @@ import {
   type DockConfig,
   type MatchTolerance,
   type RailLimits,
+  type ColdMonitoringConfig,
+  type DispatchCheckConfig,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
@@ -28,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { parseTemperature, temperatureText } from "@/features/cold-chain/model";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { SelectControl } from "./form-controls";
@@ -709,6 +712,122 @@ export function DockConfigEditor({
           ))}
         </div>
       </fieldset>
+    </div>
+  );
+}
+
+/** Degrees typed in a field as tenths, or NaN so the shared schema refuses it. */
+const deciOf = (text: string) => {
+  const parsed = parseTemperature(text);
+  return "deci" in parsed ? parsed.deci : Number.NaN;
+};
+
+/** CLD-02: when a deviation is critical, when it escalates, and the grace before a missed log. */
+export function ColdMonitoringEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: ColdMonitoringConfig;
+  onChange: (value: ColdMonitoringConfig) => void;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState({
+    criticalMarginDeci: temperatureText(value.criticalMarginDeci),
+    escalateAfterMinutes: String(value.escalateAfterMinutes),
+    missedLogGraceMinutes: String(value.missedLogGraceMinutes),
+  });
+  const whole = (input: string) => (/^\d+$/.test(input.trim()) ? Number(input) : Number.NaN);
+  const field = (key: keyof typeof text, label: string, decimal = false) => (
+    <label className="flex flex-col gap-1 text-sm">
+      {label}
+      <Input
+        inputMode={decimal ? "decimal" : "numeric"}
+        value={text[key]}
+        disabled={disabled}
+        onChange={(event) => {
+          const next = { ...text, [key]: event.target.value };
+          setText(next);
+          onChange({
+            criticalMarginDeci: deciOf(next.criticalMarginDeci),
+            escalateAfterMinutes: whole(next.escalateAfterMinutes),
+            missedLogGraceMinutes: whole(next.missedLogGraceMinutes),
+          });
+        }}
+      />
+    </label>
+  );
+  return (
+    <div id={id} className="grid w-full gap-2 sm:grid-cols-3">
+      {field("criticalMarginDeci", "Critical when out by (°C)", true)}
+      {field("escalateAfterMinutes", "Escalate if not acknowledged in (minutes)")}
+      {field("missedLogGraceMinutes", "Grace before a log is missed (minutes)")}
+    </div>
+  );
+}
+
+/** CLD-03: whether cold orders need a cool-box check before leaving, how recent, and the ranges. */
+export function ColdDispatchCheckEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: DispatchCheckConfig;
+  onChange: (value: DispatchCheckConfig) => void;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState({
+    maxAgeMinutes: String(value.maxAgeMinutes),
+    chilledMinDeci: temperatureText(value.chilledMinDeci),
+    chilledMaxDeci: temperatureText(value.chilledMaxDeci),
+    frozenMaxDeci: temperatureText(value.frozenMaxDeci),
+  });
+  const emit = (next: Partial<DispatchCheckConfig>, nextText = text) =>
+    onChange({
+      ...value,
+      maxAgeMinutes: /^\d+$/.test(nextText.maxAgeMinutes.trim())
+        ? Number(nextText.maxAgeMinutes)
+        : Number.NaN,
+      chilledMinDeci: deciOf(nextText.chilledMinDeci),
+      chilledMaxDeci: deciOf(nextText.chilledMaxDeci),
+      frozenMaxDeci: deciOf(nextText.frozenMaxDeci),
+      ...next,
+    });
+  const field = (key: keyof typeof text, label: string, decimal = true) => (
+    <label className="flex flex-col gap-1 text-sm">
+      {label}
+      <Input
+        inputMode={decimal ? "decimal" : "numeric"}
+        value={text[key]}
+        disabled={disabled}
+        onChange={(event) => {
+          const nextText = { ...text, [key]: event.target.value };
+          setText(nextText);
+          emit({}, nextText);
+        }}
+      />
+    </label>
+  );
+  return (
+    <div id={id} className="flex w-full flex-col gap-3">
+      <label className="flex items-center gap-2 text-sm">
+        <Switch
+          checked={value.required}
+          disabled={disabled}
+          onCheckedChange={(required) => emit({ required })}
+        />
+        Refuse to send cold orders out without a passed check
+      </label>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {field("maxAgeMinutes", "A check counts for (minutes)", false)}
+        {field("frozenMaxDeci", "Frozen box at most (°C)")}
+        {field("chilledMinDeci", "Chilled box at least (°C)")}
+        {field("chilledMaxDeci", "Chilled box at most (°C)")}
+      </div>
     </div>
   );
 }

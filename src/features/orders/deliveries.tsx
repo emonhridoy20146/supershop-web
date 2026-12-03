@@ -29,6 +29,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
+import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatEta } from "@/lib/format";
@@ -185,6 +186,7 @@ function DeliveryCard({
   onBringBack: () => void;
 }) {
   const step = useOrderStep(order.id);
+  const [coldOpen, setColdOpen] = useState(false);
   const address = addressText(order.address);
   return (
     <li>
@@ -234,6 +236,14 @@ function DeliveryCard({
               </span>
             ) : null}
           </div>
+          {order.status === "packed" ? (
+            <ColdCheckPanel
+              orderId={order.id}
+              branchId={order.branch.id}
+              open={coldOpen}
+              onOpenChange={setColdOpen}
+            />
+          ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
             {order.status === "packed" ? (
               <Button
@@ -245,7 +255,11 @@ function DeliveryCard({
                     { step: "dispatch" },
                     {
                       onSuccess: () => toast.success(`Order ${order.number} is on its way`),
-                      onError: (error) => toast.error(errorMessage(error)),
+                      onError: (error) => {
+                        if (!isColdCheckRefusal(error)) return toast.error(errorMessage(error));
+                        toast.error("Check the cool box before this order leaves");
+                        setColdOpen(true);
+                      },
                     },
                   )
                 }

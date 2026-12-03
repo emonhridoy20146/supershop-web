@@ -228,4 +228,39 @@ describe("delivery appointments (SUP-16)", () => {
       parseSettingInput("purchasing.dock", "dock", "", null, { ...dock, docks: Number.NaN }).error,
     ).toBe("1–20 bays, slots of 15–240 minutes, and booking 1–90 days ahead");
   });
+
+  it("edits the cold-chain settings as values (CLD-02, CLD-03)", () => {
+    const monitoring = {
+      criticalMarginDeci: 30,
+      escalateAfterMinutes: 30,
+      missedLogGraceMinutes: 30,
+    };
+    expect(kindOf("inventory.coldMonitoring", monitoring)).toBe("coldMonitoring");
+    expect(
+      parseSettingInput("inventory.coldMonitoring", "coldMonitoring", "", null, monitoring),
+    ).toEqual({ value: monitoring });
+    expect(
+      parseSettingInput("inventory.coldMonitoring", "coldMonitoring", "", null, {
+        ...monitoring,
+        escalateAfterMinutes: Number.NaN,
+      }).error,
+    ).toMatch(/escalation after 5–1,440 minutes/);
+    const dispatch = {
+      required: true,
+      maxAgeMinutes: 60,
+      chilledMinDeci: -20,
+      chilledMaxDeci: 80,
+      frozenMaxDeci: -150,
+    };
+    expect(kindOf("online.coldDispatchCheck", dispatch)).toBe("coldDispatch");
+    expect(
+      parseSettingInput("online.coldDispatchCheck", "coldDispatch", "", null, dispatch),
+    ).toEqual({ value: dispatch });
+    expect(
+      parseSettingInput("online.coldDispatchCheck", "coldDispatch", "", null, {
+        ...dispatch,
+        chilledMaxDeci: -30,
+      }).error,
+    ).toBe("The highest chilled temperature must be above the lowest");
+  });
 });
