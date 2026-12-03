@@ -4,7 +4,7 @@ import { apiOf, requirePassword, signIn } from "./helpers";
 /**
  * Task 6.21 on API 6.11 (FIN-02, FIN-09): an asset bought from the safe is registered with a
  * straight-line life, depreciated for the month and sold; a bank loan is recorded with its
- * schedule and its first instalment paid.
+ * schedule and its first instalment paid, on the business-wide books.
  */
 test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
 
@@ -74,9 +74,7 @@ test("asset → depreciation → sale; loan → schedule → instalment", async 
   await page.goto("/accounting/loans/new");
   await page.getByLabel(/^Code/).fill(`LN-${stamp}`);
   await page.getByLabel(/^Lender/).fill("Sonali Bank, Rajshahi");
-  // On a branch's books (a business-wide loan needs an acting branch to repay; reported to API).
-  await page.getByRole("combobox", { name: "Books of" }).click();
-  await page.getByRole("option").nth(1).click();
+  // On the business's own books (not a branch's): repaid from a business-wide account.
   await page.locator("#loan-principal").fill("120000");
   await page.getByLabel(/^Yearly interest/).fill("12");
   await page.getByLabel(/^Months to repay/).fill("12");
