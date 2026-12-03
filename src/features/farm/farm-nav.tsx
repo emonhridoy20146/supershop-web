@@ -1,6 +1,6 @@
 "use client";
 
-import { Scale, Sprout, Users } from "lucide-react";
+import { HandCoins, Scale, Sprout, Users } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
@@ -11,9 +11,13 @@ const TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
     icon: Sprout,
     anyOf: ["farm.collect", "farm.payout"],
     match: (pathname) =>
-      pathname === "/purchasing/farm" ||
-      pathname.startsWith("/purchasing/farm/collections") ||
-      pathname.startsWith("/purchasing/farm/payouts"),
+      pathname === "/purchasing/farm" || pathname.startsWith("/purchasing/farm/collections"),
+  },
+  {
+    href: "/purchasing/farm/payouts",
+    label: "Payouts",
+    icon: HandCoins,
+    anyOf: ["farm.payout"],
   },
   {
     href: "/purchasing/farm/farmers",

@@ -175,6 +175,12 @@ test("farmer → benchmark → graded collection → bKash payout", async ({ pag
   await page.getByRole("button", { name: "Download the list (CSV)" }).click();
   expect((await file).suggestedFilename()).toBe(`farm-payout-BULK-${stamp}.csv`);
 
+  // The payout register lists the batch for matching with the wallet statement.
+  await page.goto("/purchasing/farm/payouts");
+  await expect(page.getByRole("row").filter({ hasText: `BULK-${stamp}` })).toContainText(
+    "৳2,810.00",
+  );
+
   await page.goto(collectionUrl);
   await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the payout" })).toBeVisible();
