@@ -202,3 +202,91 @@ test("a lease with rising rent is renewed, then ended early", async ({ page }) =
   await expect(page.getByText("Ended early").first()).toBeVisible();
   await expect(page.getByRole("list", { name: "Changes" })).toContainText("Paid to end early");
 });
+
+test("a transfer to another legal entity is sold with a Mushak-6.3 and paid", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  const { api, name, variantId, branchId } = await productWithStock(page, { qtyMilli: 5000 });
+  if (!branchId) throw new Error("The owner has no branch");
+  const owner = apiOf(page, () => null);
+  const stamp = Date.now().toString(36).toUpperCase();
+  const digits = Date.now().toString();
+  // Q-ORG13: a second company with its own outlet and bank.
+  const entity = await owner.post<{ id: string; code: string; name: string }>("/legal-entities", {
+    id: uuidv7(),
+    code: `IC${stamp.slice(-5)}`,
+    name: `E2E Sister Co ${stamp}`,
+    vatRegistered: true,
+    bin: digits.slice(-9),
+    tin: digits.slice(-12).padStart(12, "2"),
+  });
+  const buyerBranch = {
+    id: uuidv7(),
+    code: `Y${stamp.slice(-3)}`,
+    name: `E2E sister shop ${stamp}`,
+  };
+  await owner.post("/branches", { ...buyerBranch, legalEntityId: entity.id });
+  await apiOf(page, () => buyerBranch.id).post("/cash-accounts", {
+    id: uuidv7(),
+    type: "bank",
+    name: `E2E sister bank ${stamp}`,
+    branchId: buyerBranch.id,
+    bankName: "Sonali Bank",
+    accountNo: `55${digits.slice(-10)}`,
+    openingBalancePaisa: 10_000_000,
+  });
+  await api.post("/cash-accounts", {
+    id: uuidv7(),
+    type: "bank",
+    name: `E2E seller bank ${stamp}`,
+    branchId,
+    bankName: "Sonali Bank",
+    accountNo: `56${digits.slice(-10)}`,
+    openingBalancePaisa: 0,
+  });
+
+  const transfer = await api.post<{ id: string; number: string }>("/transfers", {
+    id: uuidv7(),
+    fromBranchId: branchId,
+    toBranchId: buyerBranch.id,
+    notes: "E2E inter-company",
+    lines: [{ variantId, qtyMilli: 2000 }],
+  });
+  await page.goto(`/inventory/transfers/${transfer.id}`);
+  await expect(page.getByText("Inter-company sale").first()).toBeVisible();
+  await page.getByRole("button", { name: "Dispatch", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(entity.name);
+  // ৳50 a piece excluding VAT, above the ৳40 cost.
+  await dialog.getByLabel(new RegExp(`^Price of .* excluding VAT`)).fill("50");
+  await dialog.getByRole("button", { name: "Dispatch" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Mushak-6.3").first()).toBeVisible();
+  await expect(page.getByText("Mushak-6.5")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Inter-company sale" }).click();
+  const sale = page.getByRole("tabpanel");
+  await expect(sale).toContainText(name);
+  await expect(sale).toContainText("৳100.00");
+  const action = async (label: string) => {
+    const button = page.getByRole("button", { name: label, exact: true });
+    if (await button.isVisible()) return button.click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: label }).click();
+  };
+  await action("Record a payment");
+  const pay = page.getByRole("dialog");
+  await pay.locator("#settle-from").click();
+  await page.getByRole("option", { name: new RegExp(`E2E sister bank ${stamp}`) }).click();
+  await pay.locator("#settle-to").click();
+  await page.getByRole("option", { name: new RegExp(`E2E seller bank ${stamp}`) }).click();
+  await pay.locator("#settle-reference").fill(`NPSB-${stamp}`);
+  await pay.getByRole("button", { name: "Record payment" }).click();
+  await expect(pay).toBeHidden();
+  await expect(page.getByRole("list", { name: "Payments" })).toContainText(`NPSB-${stamp}`);
+  await expect(page.getByText("Still owed").first()).toBeVisible();
+  const after = await api.get<{ intercompany: { outstandingPaisa: number } }>(
+    `/transfers/${transfer.id}`,
+  );
+  expect(after.intercompany.outstandingPaisa).toBe(0);
+});

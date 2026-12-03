@@ -4,7 +4,10 @@ import {
   milliQty,
   paisa,
   uuidv7,
+  type IntercompanyPartyDto,
+  type IntercompanySaleDto,
   type MilliQty,
+  type Paisa,
   type TransferDto,
   type TransferStatus,
 } from "@supershop/shared";
@@ -13,6 +16,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   FileText,
+  HandCoins,
   PackageCheck,
   Plus,
   Truck,
@@ -27,6 +31,7 @@ import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
+import { MoneyInput } from "@/components/money-input";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { Money, Qty } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
@@ -55,6 +60,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { MoneyAccountSelect } from "@/features/finance/common";
 import { serialsRefusal, useSerialPrompt } from "@/features/serials/serial-prompt";
 import { errorMessage, useAllBranches } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
@@ -418,6 +424,18 @@ function QuantitiesDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const serials = useSerialPrompt(`transfer-${mode}`);
+  /** D-159 (Q-ORG13): an inter-company sale's unit prices excluding VAT, editable at dispatch. */
+  const sale = mode === "dispatch" ? (transfer.intercompany ?? null) : null;
+  const [prices, setPrices] = useState<Record<string, Paisa | null>>(() =>
+    Object.fromEntries(
+      transfer.lines.map((line) => [
+        line.id,
+        line.unitPricePaisa === null || line.unitPricePaisa === undefined
+          ? null
+          : paisa(line.unitPricePaisa),
+      ]),
+    ),
+  );
   const lines =
     mode === "receive"
       ? transfer.lines.filter((line) => (line.dispatchedMilli ?? 0) > 0)
@@ -446,6 +464,9 @@ function QuantitiesDialog({
               itemId: line.id,
               qtyMilli: qty[line.id],
               serialNos: serials.serialsOf(line.id),
+              ...(sale && prices[line.id] !== null && prices[line.id] !== undefined
+                ? { unitPricePaisa: prices[line.id] }
+                : {}),
             })),
           }
         : {
@@ -503,9 +524,11 @@ function QuantitiesDialog({
               {mode === "dispatch" ? `Dispatch ${transfer.number}` : `Receive ${transfer.number}`}
             </DialogTitle>
             <DialogDescription>
-              {mode === "dispatch"
-                ? "Enter what actually leaves; 0 sends nothing of that item. Batches are picked first-expiry-first-out."
-                : "Count what arrived. Anything missing is recorded as a transit shortage for a manager to approve."}
+              {sale
+                ? `An inter-company sale from ${sale.seller.name} to ${sale.buyer.name}: the seller's Mushak-6.3 is issued now. Prices are per unit excluding VAT; empty uses the sender's average cost plus the markup set in Operating rules.`
+                : mode === "dispatch"
+                  ? "Enter what actually leaves; 0 sends nothing of that item. Batches are picked first-expiry-first-out."
+                  : "Count what arrived. Anything missing is recorded as a transit shortage for a manager to approve."}
             </DialogDescription>
           </DialogHeader>
           <FormError message={formError} />
@@ -537,6 +560,16 @@ function QuantitiesDialog({
                     />
                   </span>
                 </span>
+                {sale ? (
+                  <div className="flex w-36 flex-col gap-0.5">
+                    <MoneyInput
+                      aria-label={`Price of ${line.variant.sku} excluding VAT`}
+                      value={prices[line.id] ?? null}
+                      onChange={(value) => setPrices((all) => ({ ...all, [line.id]: value }))}
+                      placeholder="Cost + markup"
+                    />
+                  </div>
+                ) : null}
                 <div className="flex w-36 flex-col gap-0.5">
                   <QtyInput
                     aria-label={`${mode === "dispatch" ? "Quantity sent" : "Quantity received"} of ${line.variant.sku}`}
@@ -622,6 +655,242 @@ async function downloadChallan(id: string, number: string) {
   }
 }
 
+/** D-159 (Q-ORG13): the seller's Mushak-6.3 of an inter-company sale, as a PDF. */
+async function downloadInvoice(id: string, number: string) {
+  try {
+    const { blob, fileName } = await api.download(
+      `/transfers/${id}/invoice.pdf`,
+      `mushak-6.3-${number}.pdf`,
+    );
+    saveBlob(fileName, blob);
+  } catch (error) {
+    toast.error(errorMessage(error));
+  }
+}
+
+function Party({ label, party }: { label: string; party: IntercompanyPartyDto }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>
+        {party.code} · {party.name}
+        <span className="block text-xs text-muted-foreground">
+          {party.bin ? `BIN ${party.bin}` : "No BIN"}
+          {party.vatRegistered ? "" : " · not VAT-registered"}
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+/** D-159 (Q-ORG13): a transfer between legal entities is a sale — its invoice and payments. */
+function IntercompanySale({
+  transfer,
+  sale,
+}: {
+  transfer: TransferDto;
+  sale: IntercompanySaleDto;
+}) {
+  return (
+    <div className="flex max-w-3xl flex-col gap-4 text-sm">
+      <dl className="grid gap-x-6 gap-y-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
+        <Party label="Seller" party={sale.seller} />
+        <Party label="Buyer" party={sale.buyer} />
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-muted-foreground">Mushak-6.3</dt>
+          <dd>
+            {sale.invoiceNo
+              ? `${sale.invoiceNo} of ${sale.invoiceDate ? formatDate(sale.invoiceDate) : ""}`
+              : "Issued when the goods are dispatched"}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-muted-foreground">VAT for the buyer</dt>
+          <dd>{sale.vatClaimable ? "Input VAT" : "Part of the cost"}</dd>
+        </div>
+      </dl>
+      {sale.invoiceNo ? (
+        <>
+          <div
+            role="region"
+            aria-label="Prices, scrolls sideways"
+            tabIndex={0}
+            className="overflow-x-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Table>
+              <caption className="sr-only">Prices of the inter-company sale</caption>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Item</TableHead>
+                  <TableHead className="text-right">Price excl. VAT</TableHead>
+                  <TableHead className="text-right">Net</TableHead>
+                  <TableHead className="text-right">VAT</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {transfer.lines.map((line) => (
+                  <TableRow key={line.id}>
+                    <TableCell>{itemName(line.variant)}</TableCell>
+                    <TableCell className="text-right">
+                      {line.unitPricePaisa == null ? (
+                        "—"
+                      ) : (
+                        <Money value={paisa(line.unitPricePaisa)} />
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {line.netPaisa == null ? "—" : <Money value={paisa(line.netPaisa)} />}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {line.vatPaisa == null ? "—" : <Money value={paisa(line.vatPaisa)} />}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 self-end">
+            <dt className="text-muted-foreground">Taxable</dt>
+            <dd className="text-right">
+              <Money value={paisa(sale.taxablePaisa)} />
+            </dd>
+            <dt className="text-muted-foreground">VAT</dt>
+            <dd className="text-right">
+              <Money value={paisa(sale.vatPaisa)} />
+            </dd>
+            <dt className="font-medium">Total</dt>
+            <dd className="text-right font-medium">
+              <Money value={paisa(sale.totalPaisa)} />
+            </dd>
+            <dt className="text-muted-foreground">Paid</dt>
+            <dd className="text-right">
+              <Money value={paisa(sale.settledPaisa)} />
+            </dd>
+            <dt className="font-medium">Still owed</dt>
+            <dd className="text-right font-medium">
+              <Money value={paisa(sale.outstandingPaisa)} />
+            </dd>
+          </dl>
+          {sale.settlements.length > 0 ? (
+            <ul className="flex flex-col gap-2" aria-label="Payments">
+              {sale.settlements.map((settlement) => (
+                <li
+                  key={settlement.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3"
+                >
+                  <span>
+                    {formatDate(settlement.businessDate)}
+                    {settlement.reference ? ` · ${settlement.reference}` : ""}
+                    {settlement.createdBy ? ` · ${settlement.createdBy.name}` : ""}
+                  </span>
+                  <Money value={paisa(settlement.amountPaisa)} className="font-medium" />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** D-159 (Q-ORG13): the buying entity pays the selling entity, account to account. */
+function SettleForm({
+  transfer,
+  sale,
+  onDone,
+}: {
+  transfer: TransferDto;
+  sale: IntercompanySaleDto;
+  onDone: () => void;
+}) {
+  const mutation = useInventoryMutation();
+  const [id] = useState(() => uuidv7());
+  const [amount, setAmount] = useState<Paisa | null>(paisa(sale.outstandingPaisa));
+  const [fromId, setFromId] = useState("");
+  const [toId, setToId] = useState("");
+  const [reference, setReference] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (amount === null || amount <= 0) return setProblem("Enter the amount paid");
+        if (amount > sale.outstandingPaisa) return setProblem("More than is still owed");
+        if (!fromId) return setProblem(`Choose ${sale.buyer.name}'s account it is paid from`);
+        if (!toId) return setProblem(`Choose ${sale.seller.name}'s account it is paid into`);
+        setProblem(null);
+        mutation.mutate(
+          {
+            method: "post",
+            path: `/transfers/${transfer.id}/settlements`,
+            body: {
+              id,
+              amountPaisa: amount,
+              fromCashAccountId: fromId,
+              toCashAccountId: toId,
+              reference: reference.trim() || null,
+            },
+          },
+          {
+            onSuccess: () => {
+              toast.success("Payment recorded");
+              onDone();
+            },
+            onError: (error) => setProblem(errorMessage(error)),
+          },
+        );
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Payment for {transfer.number}</DialogTitle>
+        <DialogDescription>
+          {sale.buyer.name} pays {sale.seller.name}; <Money value={paisa(sale.outstandingPaisa)} />{" "}
+          is still owed.
+        </DialogDescription>
+      </DialogHeader>
+      <Field id="settle-amount" label="Amount" required>
+        <MoneyInput id="settle-amount" value={amount} onChange={setAmount} />
+      </Field>
+      <Field id="settle-from" label={`Paid from (${transfer.toBranch.code})`} required>
+        <MoneyAccountSelect
+          id="settle-from"
+          branchId={transfer.toBranch.id}
+          value={fromId}
+          onChange={setFromId}
+        />
+      </Field>
+      <Field id="settle-to" label={`Paid into (${transfer.fromBranch.code})`} required>
+        <MoneyAccountSelect
+          id="settle-to"
+          branchId={transfer.fromBranch.id}
+          value={toId}
+          onChange={setToId}
+        />
+      </Field>
+      <Field id="settle-reference" label="Reference" hint="Optional, e.g. the bank transfer number">
+        <Input
+          id="settle-reference"
+          value={reference}
+          maxLength={100}
+          onChange={(event) => setReference(event.target.value)}
+        />
+      </Field>
+      {problem ? <FormError message={problem} /> : null}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={mutation.isPending}>
+          Record payment
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
 /** INV-04: one transfer — its lines through request, dispatch and receipt, and its history. */
 export function TransferPage({ id }: { id: string }) {
   const { can } = useSession();
@@ -632,6 +901,7 @@ export function TransferPage({ id }: { id: string }) {
   });
   const [mode, setMode] = useState<"dispatch" | "receive" | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [settling, setSettling] = useState(false);
   const crumbs = [{ label: "Transfers", href: "/inventory/transfers" }];
 
   if (transfer.isPending || transfer.isError)
@@ -677,6 +947,26 @@ export function TransferPage({ id }: { id: string }) {
           ...(data.challanNo
             ? [{ label: "Mushak-6.5", value: <span className="font-mono">{data.challanNo}</span> }]
             : []),
+          ...(data.intercompany
+            ? [
+                {
+                  label: "Inter-company sale",
+                  value: `${data.intercompany.seller.code} → ${data.intercompany.buyer.code}`,
+                },
+                ...(data.intercompany.invoiceNo
+                  ? [
+                      {
+                        label: "Mushak-6.3",
+                        value: <span className="font-mono">{data.intercompany.invoiceNo}</span>,
+                      },
+                      {
+                        label: "Still owed",
+                        value: <Money value={paisa(data.intercompany.outstandingPaisa)} />,
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
         ]}
         primaryAction={primary}
         actions={[
@@ -688,6 +978,21 @@ export function TransferPage({ id }: { id: string }) {
                   onSelect: () => void downloadChallan(data.id, data.number),
                 },
               ]
+            : []),
+          ...(data.intercompany?.invoiceNo
+            ? [
+                {
+                  label: "Invoice (Mushak-6.3)",
+                  icon: FileText,
+                  onSelect: () => void downloadInvoice(data.id, data.number),
+                },
+              ]
+            : []),
+          ...(data.intercompany &&
+          data.intercompany.invoiceNo &&
+          data.intercompany.outstandingPaisa > 0 &&
+          can("cash_transfer.create")
+            ? [{ label: "Record a payment", icon: HandCoins, onSelect: () => setSettling(true) }]
             : []),
           ...(data.status === "requested" && (can("transfer.create") || can("transfer.dispatch"))
             ? [
@@ -827,10 +1132,30 @@ export function TransferPage({ id }: { id: string }) {
               </div>
             ),
           },
+          ...(data.intercompany
+            ? [
+                {
+                  value: "sale",
+                  label: "Inter-company sale",
+                  content: <IntercompanySale transfer={data} sale={data.intercompany} />,
+                },
+              ]
+            : []),
         ]}
         timeline={{ entityType: "transfer", entityId: data.id }}
       />
       {mode ? <QuantitiesDialog transfer={data} mode={mode} onClose={() => setMode(null)} /> : null}
+      <Dialog open={settling} onOpenChange={setSettling}>
+        <DialogContent>
+          {settling && data.intercompany ? (
+            <SettleForm
+              transfer={data}
+              sale={data.intercompany}
+              onDone={() => setSettling(false)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={cancelling}
         onOpenChange={setCancelling}
