@@ -15,8 +15,11 @@ describe("portal navigation", () => {
       "Invoices",
       "Payments",
       "Statement",
+      "Deductions",
+      "Tax certificates",
       "Consignment",
       "Documents",
+      "Compliance",
       "Users",
     ]);
     expect(portalNav(true).map((item) => item.href)).toContain("/supplier/products");
@@ -37,8 +40,9 @@ describe("portal navigation", () => {
       "Returns",
       "Consignment",
       "Documents",
+      "Compliance",
     ]);
-    // Accounts: payments and the statement.
+    // Accounts: payments, the statement, deductions and tax certificates.
     expect(labels(["supplier_portal.finance"])).toEqual([
       "Overview",
       "Orders",
@@ -48,6 +52,8 @@ describe("portal navigation", () => {
       "Invoices",
       "Payments",
       "Statement",
+      "Deductions",
+      "Tax certificates",
       "Consignment",
     ]);
   });

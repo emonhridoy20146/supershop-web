@@ -1,6 +1,9 @@
 "use client";
 
 import {
+  BadgeCheck,
+  Scissors,
+  ShieldCheck,
   BookText,
   CalendarClock,
   ClipboardList,
@@ -58,13 +61,18 @@ export function portalNav(
           { href: "/supplier/invoices", label: "Invoices", icon: FileText },
           { href: "/supplier/payments", label: "Payments", icon: Wallet },
           { href: "/supplier/statement", label: "Statement", icon: BookText },
+          { href: "/supplier/deductions", label: "Deductions", icon: Scissors },
+          { href: "/supplier/certificates", label: "Tax certificates", icon: BadgeCheck },
         ]
       : []),
     ...(isConsignment === false
       ? []
       : [{ href: "/supplier/consignment", label: "Consignment", icon: PackageOpen }]),
     ...(can("supplier_portal.documents")
-      ? [{ href: "/supplier/documents", label: "Documents", icon: FileBadge2 }]
+      ? [
+          { href: "/supplier/documents", label: "Documents", icon: FileBadge2 },
+          { href: "/supplier/compliance", label: "Compliance", icon: ShieldCheck },
+        ]
       : []),
     ...(showStock ? [{ href: "/supplier/products", label: "Products", icon: PackageSearch }] : []),
     ...(can("supplier_portal.users")

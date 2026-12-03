@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/features/auth/session";
 import { SupplierDocumentsTab } from "@/features/procurement/collaboration";
 import { SupplierTermsTab } from "@/features/procurement/terms";
+import { SupplierComplianceTab } from "@/features/supplier-compliance/staff";
 import { errorMessage } from "@/features/settings/common";
 import { useSupplier, useSupplierMutation } from "./api";
 import { SupplierAccountsTab } from "./supplier-accounts";
@@ -132,6 +133,11 @@ export function SupplierPage({ id }: { id: string }) {
             value: "documents",
             label: "Documents",
             content: <SupplierDocumentsTab supplierId={data.id} />,
+          },
+          {
+            value: "compliance",
+            label: "Compliance",
+            content: <SupplierComplianceTab supplierId={data.id} />,
           },
           {
             value: "statement",

@@ -34,6 +34,8 @@ export const DOCUMENT_TYPE_LABELS: Readonly<Record<SupplierDocumentType, string>
   bin_certificate: "BIN certificate",
   tin_certificate: "TIN certificate",
   bsti_certificate: "BSTI certificate",
+  bfsa_certificate: "BFSA certificate",
+  psr_certificate: "PSR (proof of tax return)",
   agreement: "Agreement",
   other: "Other",
 };

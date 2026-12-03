@@ -46,6 +46,11 @@ const formSchema = z.object({
   tin: blankToNull(tinSchema),
   psrValidUntil: blankToNull(businessDateSchema),
   tradeLicenceNo: blankToNull(textSchema(60)),
+  tradeLicenceExpiresOn: blankToNull(businessDateSchema),
+  bfsaRegNo: blankToNull(textSchema(60)),
+  bfsaExpiresOn: blankToNull(businessDateSchema),
+  bstiLicenceNo: blankToNull(textSchema(60)),
+  bstiExpiresOn: blankToNull(businessDateSchema),
   paymentTermsDays: wholeNumber({ min: 0, max: 365, label: "the credit days" }),
   notes: blankToNull(textSchema(2000)),
   portalShowStock: z.boolean(),
@@ -68,6 +73,11 @@ const FIELDS = [
   "tin",
   "psrValidUntil",
   "tradeLicenceNo",
+  "tradeLicenceExpiresOn",
+  "bfsaRegNo",
+  "bfsaExpiresOn",
+  "bstiLicenceNo",
+  "bstiExpiresOn",
   "paymentTermsDays",
   "notes",
   "portalShowStock",
@@ -89,6 +99,11 @@ function defaults(supplier: SupplierDto | null): FormInput {
     tin: supplier?.tin ?? "",
     psrValidUntil: supplier?.psrValidUntil ?? "",
     tradeLicenceNo: supplier?.tradeLicenceNo ?? "",
+    tradeLicenceExpiresOn: supplier?.tradeLicenceExpiresOn ?? "",
+    bfsaRegNo: supplier?.bfsaRegNo ?? "",
+    bfsaExpiresOn: supplier?.bfsaExpiresOn ?? "",
+    bstiLicenceNo: supplier?.bstiLicenceNo ?? "",
+    bstiExpiresOn: supplier?.bstiExpiresOn ?? "",
     paymentTermsDays: String(supplier?.paymentTermsDays ?? 0),
     notes: supplier?.notes ?? "",
     portalShowStock: supplier?.portalShowStock ?? false,
@@ -290,8 +305,8 @@ export function SupplierForm({
       </FormSection>
 
       <FormSection
-        title="Registration"
-        description="Needed to claim input VAT on this supplier’s Mushak-6.3 invoices."
+        title="Registration and licences"
+        description="BIN is needed to claim input VAT on this supplier’s Mushak-6.3 invoices. Expiry dates drive the reminders before a licence lapses; the supplier can ask to update them from the portal."
       >
         <Field
           id="supplier-bin"
@@ -341,6 +356,64 @@ export function SupplierForm({
             {...form.register("tradeLicenceNo")}
             maxLength={60}
             autoComplete="off"
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field
+          id="supplier-licence-expiry"
+          label="Trade licence expires"
+          error={errors.tradeLicenceExpiresOn?.message}
+        >
+          <Input
+            {...describedBy("supplier-licence-expiry", errors.tradeLicenceExpiresOn?.message)}
+            {...form.register("tradeLicenceExpiresOn")}
+            type="date"
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field
+          id="supplier-bfsa"
+          label="BFSA registration number"
+          error={errors.bfsaRegNo?.message}
+        >
+          <Input
+            {...describedBy("supplier-bfsa", errors.bfsaRegNo?.message)}
+            {...form.register("bfsaRegNo")}
+            maxLength={60}
+            autoComplete="off"
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field
+          id="supplier-bfsa-expiry"
+          label="BFSA registration expires"
+          error={errors.bfsaExpiresOn?.message}
+        >
+          <Input
+            {...describedBy("supplier-bfsa-expiry", errors.bfsaExpiresOn?.message)}
+            {...form.register("bfsaExpiresOn")}
+            type="date"
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field id="supplier-bsti" label="BSTI licence number" error={errors.bstiLicenceNo?.message}>
+          <Input
+            {...describedBy("supplier-bsti", errors.bstiLicenceNo?.message)}
+            {...form.register("bstiLicenceNo")}
+            maxLength={60}
+            autoComplete="off"
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field
+          id="supplier-bsti-expiry"
+          label="BSTI licence expires"
+          error={errors.bstiExpiresOn?.message}
+        >
+          <Input
+            {...describedBy("supplier-bsti-expiry", errors.bstiExpiresOn?.message)}
+            {...form.register("bstiExpiresOn")}
+            type="date"
             disabled={!canEdit}
           />
         </Field>

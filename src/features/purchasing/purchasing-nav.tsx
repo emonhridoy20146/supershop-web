@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ShieldCheck,
   CalendarClock,
   ClipboardList,
   Container,
@@ -124,6 +125,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Bills and matching",
     icon: Scale,
     anyOf: ["supplier_payment.view"],
+  },
+  {
+    href: "/purchasing/compliance-updates",
+    label: "Compliance updates",
+    icon: ShieldCheck,
+    anyOf: ["supplier.view"],
   },
   {
     href: "/purchasing/payment-batches",

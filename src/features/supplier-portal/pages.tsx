@@ -206,7 +206,7 @@ export function PortalList<T>({
   );
 }
 
-function DateFilter({
+export function DateFilter({
   from,
   to,
   onChange,
