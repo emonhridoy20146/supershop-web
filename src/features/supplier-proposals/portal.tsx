@@ -1,8 +1,13 @@
 "use client";
 
 import {
+  businessDateOf,
   paisa,
   uuidv7,
+  type AsnDto,
+  type DockBranchDto,
+  type DockSlot,
+  type PortalCatalogItemDto,
   type DockAppointmentDto,
   type FileDto,
   type Paisa,
@@ -10,7 +15,17 @@ import {
   type ProductProposalDto,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, ImagePlus, PackagePlus, Tags, Undo2, X } from "lucide-react";
+import {
+  CalendarClock,
+  CalendarPlus,
+  ImagePlus,
+  PackagePlus,
+  Plus,
+  Send,
+  Tags,
+  Undo2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -22,10 +37,12 @@ import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/features/settings/common";
+import { SelectControl } from "@/features/settings/form-controls";
 import {
   NO_BRANCH,
   portalKeys,
@@ -36,7 +53,15 @@ import { PortalList, Title } from "@/features/supplier-portal/pages";
 import { usePortalCan } from "@/features/supplier-portal/shell";
 import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { costChange, DOCK_STATUS, PRICE_LIST_STATUS, PROPOSAL_STATUS } from "./model";
+import { DockBookingForm } from "./booking-form";
+import {
+  addDays,
+  closedDaysText,
+  costChange,
+  DOCK_STATUS,
+  PRICE_LIST_STATUS,
+  PROPOSAL_STATUS,
+} from "./model";
 
 function StatusBadge({
   shown,
@@ -550,6 +575,12 @@ export function PortalCostProposals() {
           title="Cost changes"
           description="Propose new costs for your products from a date. The shop's buyers approve them before they apply to orders."
         />
+        <Button asChild>
+          <Link href="/supplier/cost-proposals/new">
+            <Plus aria-hidden />
+            Propose new costs
+          </Link>
+        </Button>
       </div>
       {lists.isPending ? (
         <PageSkeleton rows={3} />
@@ -711,7 +742,7 @@ export function CostLines({ lines }: { lines: PortalPriceListDto["lines"] }) {
 // SUP-16 ------------------------------------------------------------------------------------------
 
 /** SUP-16: the supplier's delivery appointments at the shop's receiving docks. */
-export function PortalDeliverySlots({ booking }: { booking?: ReactNode }) {
+export function PortalDeliverySlots() {
   const can = usePortalCan();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
@@ -746,7 +777,7 @@ export function PortalDeliverySlots({ booking }: { booking?: ReactNode }) {
         title="Delivery slots"
         description="Book a time at the shop's receiving dock so your vehicle is unloaded without waiting. Come within your slot; tell the shop if you cannot."
       />
-      {booking}
+      {can("supplier_portal.asn") ? <PortalBookSlot /> : null}
       <PortalList
         caption="Your delivery appointments"
         query={query}
@@ -815,6 +846,392 @@ export function PortalDeliverySlots({ booking }: { booking?: ReactNode }) {
           );
         }}
       />
+    </>
+  );
+}
+
+/** SUP-16: book a slot at one of the shop's branches that take bookings. */
+function PortalBookSlot() {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const branches = useQuery({
+    queryKey: [...portalKeys.all, "dock-branches"],
+    queryFn: () => api.get<DockBranchDto[]>("/supplier-portal/dock-branches", NO_BRANCH),
+  });
+  if (branches.isPending) return <PageSkeleton rows={1} />;
+  if (branches.isError)
+    return <ErrorState error={branches.error} onRetry={() => void branches.refetch()} />;
+  if (branches.data.length === 0)
+    return (
+      <p className="text-sm text-muted-foreground">
+        None of the shop&apos;s branches takes delivery bookings at the moment.
+      </p>
+    );
+  return (
+    <>
+      <div className="flex flex-col gap-2 rounded-lg border bg-card p-4 text-sm">
+        <ul className="flex flex-col gap-1" aria-label="Docks taking bookings">
+          {branches.data.map((branch) => {
+            const closed = closedDaysText(branch.closedWeekdays);
+            return (
+              <li key={branch.id}>
+                <span className="font-medium">{branch.name}</span>{" "}
+                <span className="text-muted-foreground">
+                  {branch.opensAt}–{branch.closesAt}, {branch.slotMinutes}-minute slots
+                  {closed ? ` · ${closed}` : ""} · up to {branch.bookAheadDays} days ahead
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <Button className="self-start" onClick={() => setOpen(true)}>
+          <CalendarPlus aria-hidden />
+          Book a slot
+        </Button>
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-xl">
+          {open ? (
+            <PortalBookingForm
+              branches={branches.data}
+              onDone={() => {
+                setOpen(false);
+                void queryClient.invalidateQueries({ queryKey: portalKeys.all });
+              }}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function PortalBookingForm({
+  branches,
+  onDone,
+}: {
+  branches: readonly DockBranchDto[];
+  onDone: () => void;
+}) {
+  const [branchId, setBranchId] = useState(branches.length === 1 ? (branches[0]?.id ?? "") : "");
+  const branch = branches.find((entry) => entry.id === branchId) ?? null;
+  const asns = useQuery({
+    queryKey: [...portalKeys.all, "open-asns"],
+    queryFn: () =>
+      api.list<AsnDto>("/supplier-portal/asns", {
+        ...NO_BRANCH,
+        query: { status: "submitted", pageSize: 100 },
+      }),
+  });
+  return (
+    <DockBookingForm
+      key={branchId}
+      title="Book a delivery slot"
+      description="Choose the branch and a time its dock has room. Come within your slot."
+      branch={branch}
+      bookAheadDays={branch?.bookAheadDays ?? 14}
+      ready={branch !== null}
+      loadSlots={(id, date) =>
+        api.get<DockSlot[]>("/supplier-portal/dock-slots", {
+          ...NO_BRANCH,
+          query: { branchId: id, date },
+        })
+      }
+      before={
+        <Field id="dock-branch" label="Branch" required>
+          <SelectControl
+            id="dock-branch"
+            value={branchId}
+            onChange={setBranchId}
+            placeholder="Choose the branch"
+            options={branches.map((entry) => ({
+              value: entry.id,
+              label: `${entry.code} · ${entry.name}`,
+            }))}
+          />
+        </Field>
+      }
+      asns={(asns.data?.data ?? [])
+        .filter((asn) => asn.branch.id === branchId)
+        .map((asn) => ({
+          id: asn.id,
+          label: `${asn.number}${asn.purchaseOrder.number ? ` · ${asn.purchaseOrder.number}` : ""}`,
+        }))}
+      submit={async (body) => {
+        const created = await api.post<DockAppointmentDto>(
+          "/supplier-portal/dock-appointments",
+          body,
+          NO_BRANCH,
+        );
+        toast.success(`${created.number} booked`);
+        return created;
+      }}
+      onDone={onDone}
+    />
+  );
+}
+
+/** SUP-17: propose new costs for some of the supplier's products from a date. */
+export function PortalCostProposalNew() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [id] = useState(uuidv7);
+  const [effectiveFrom, setEffectiveFrom] = useState(() => addDays(businessDateOf(new Date()), 1));
+  const [note, setNote] = useState("");
+  const [search, setSearch] = useState("");
+  const [costs, setCosts] = useState<Record<string, Paisa | null>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const catalog = useQuery({
+    queryKey: [...portalKeys.all, "catalog"],
+    queryFn: () => api.get<PortalCatalogItemDto[]>("/supplier-portal/catalog", NO_BRANCH),
+  });
+  const send = useMutation({
+    mutationFn: (body: unknown) =>
+      api.post<PortalPriceListDto>("/supplier-portal/price-lists", body, NO_BRANCH),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: portalKeys.all }),
+  });
+  const back = { href: "/supplier/cost-proposals", label: "Cost changes" };
+  const today = businessDateOf(new Date());
+  const items = catalog.data ?? [];
+  const needle = search.trim().toLowerCase();
+  const shown = needle
+    ? items.filter((item) =>
+        [item.name, item.productName, item.sku, item.supplierSku ?? ""].some((text) =>
+          text.toLowerCase().includes(needle),
+        ),
+      )
+    : items;
+  const lines = items
+    .map((item) => ({ item, cost: costs[item.variantId] ?? null }))
+    .filter((entry): entry is { item: PortalCatalogItemDto; cost: Paisa } => entry.cost !== null);
+  const changeOf = (item: PortalCatalogItemDto) => {
+    const cost = costs[item.variantId] ?? null;
+    if (cost === null) return null;
+    const value = costChange(cost, item.currentCostPaisa);
+    if (value === null) return <span className="text-muted-foreground">New</span>;
+    if (value === 0) return <span className="text-muted-foreground">No change</span>;
+    return (
+      <span className={value > 0 ? "text-destructive-strong" : "text-success-strong"}>
+        {value > 0 ? "+" : "−"}
+        <Money value={paisa(Math.abs(value))} />
+      </span>
+    );
+  };
+  const costInput = (item: PortalCatalogItemDto) => (
+    <MoneyInput
+      {...describedBy(`cost-${item.variantId}`, errors[item.variantId])}
+      aria-label={`New cost of ${item.name}`}
+      value={costs[item.variantId] ?? null}
+      onChange={(value) => {
+        setCosts((current) => ({ ...current, [item.variantId]: value }));
+        setErrors((current) => ({ ...current, [item.variantId]: "", form: "" }));
+      }}
+      onInputError={(message) =>
+        setErrors((current) => ({ ...current, [item.variantId]: message ?? "" }))
+      }
+    />
+  );
+  return (
+    <>
+      <Title
+        title="Propose new costs"
+        description="Enter a new cost only for the products whose cost changes. The shop's buyers approve the list before it applies to orders from the date you choose."
+        back={back}
+      />
+      {catalog.isPending ? (
+        <PageSkeleton rows={4} />
+      ) : catalog.isError ? (
+        <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={Tags}
+          title="No products yet"
+          description="The shop has not listed any of your products. Propose a new product first."
+        />
+      ) : (
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (effectiveFrom < today)
+              return setErrors({ effectiveFrom: "Choose today or a later date" });
+            if (lines.length === 0)
+              return setErrors({ form: "Enter a new cost for at least one product" });
+            if (Object.values(errors).some(Boolean)) return;
+            send.mutate(
+              {
+                id,
+                effectiveFrom,
+                note: note.trim() || null,
+                lines: lines.map((line) => ({
+                  variantId: line.item.variantId,
+                  costPaisa: line.cost,
+                })),
+              },
+              {
+                onSuccess: (created) => {
+                  toast.success("Costs sent to the shop");
+                  router.push(`/supplier/cost-proposals/${created.id}`);
+                },
+                onError: (failure) => {
+                  const fields: Record<string, string> = {};
+                  if (failure instanceof ApiError)
+                    for (const issue of failure.fieldErrors) {
+                      const match = /^lines\.(\d+)/.exec(issue.path);
+                      const line = match ? lines[Number(match[1])] : undefined;
+                      if (line) fields[line.item.variantId] = issue.message;
+                      else if (issue.path === "effectiveFrom") fields.effectiveFrom = issue.message;
+                    }
+                  setErrors(
+                    Object.keys(fields).length > 0 ? fields : { form: errorMessage(failure) },
+                  );
+                },
+              },
+            );
+          }}
+        >
+          <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
+            <Field
+              id="cost-from"
+              label="New costs from"
+              required
+              error={errors.effectiveFrom || undefined}
+            >
+              <Input
+                {...describedBy("cost-from", errors.effectiveFrom || undefined)}
+                type="date"
+                value={effectiveFrom}
+                min={today}
+                onChange={(event) => {
+                  setEffectiveFrom(event.target.value);
+                  setErrors((current) => ({ ...current, effectiveFrom: "" }));
+                }}
+              />
+            </Field>
+            <Field id="cost-note" label="Why the costs change" hint="Optional; the buyer sees it">
+              <Input
+                id="cost-note"
+                value={note}
+                maxLength={500}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <Field id="cost-search" label="Find a product" className="w-full sm:w-80">
+              <Input
+                id="cost-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </Field>
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {lines.length} product{lines.length === 1 ? "" : "s"} with a new cost
+            </p>
+          </div>
+          <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+            <table className="w-full text-sm">
+              <caption className="sr-only">Your products</caption>
+              <thead>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Product
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium">
+                    Cost now
+                  </th>
+                  <th scope="col" className="w-44 px-4 py-2 font-medium">
+                    New cost
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium">
+                    Change
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((item) => (
+                  <tr key={item.variantId} className="border-b last:border-0">
+                    <td className="px-4 py-2">
+                      <span className="flex flex-col">
+                        <span>{item.name}</span>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {item.sku}
+                          {item.supplierSku ? ` · ${item.supplierSku}` : ""}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums">
+                      {item.currentCostPaisa === null ? (
+                        "—"
+                      ) : (
+                        <Money value={paisa(item.currentCostPaisa)} />
+                      )}
+                    </td>
+                    <td className="px-4 py-2">
+                      {costInput(item)}
+                      {errors[item.variantId] ? (
+                        <p
+                          id={`cost-${item.variantId}-error`}
+                          className="mt-1 text-xs text-destructive-strong"
+                        >
+                          {errors[item.variantId]}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums">{changeOf(item)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="flex flex-col gap-2 md:hidden" aria-label="Your products">
+            {shown.map((item) => (
+              <li
+                key={item.variantId}
+                className="flex flex-col gap-2 rounded-lg border bg-card p-4 text-sm"
+              >
+                <span className="flex flex-col">
+                  <span className="font-medium break-words">{item.name}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{item.sku}</span>
+                </span>
+                <span className="text-muted-foreground">
+                  Cost now:{" "}
+                  {item.currentCostPaisa === null ? (
+                    "—"
+                  ) : (
+                    <Money value={paisa(item.currentCostPaisa)} />
+                  )}
+                </span>
+                {costInput(item)}
+                {errors[item.variantId] ? (
+                  <p
+                    id={`cost-${item.variantId}-error`}
+                    className="text-xs text-destructive-strong"
+                  >
+                    {errors[item.variantId]}
+                  </p>
+                ) : null}
+                {changeOf(item)}
+              </li>
+            ))}
+          </ul>
+          {shown.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No product matches the search.</p>
+          ) : null}
+          {errors.form ? <FormError message={errors.form} /> : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" asChild>
+              <Link href="/supplier/cost-proposals">Cancel</Link>
+            </Button>
+            <Button type="submit" disabled={send.isPending}>
+              <Send aria-hidden />
+              Send to the shop
+            </Button>
+          </div>
+        </form>
+      )}
     </>
   );
 }

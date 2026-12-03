@@ -99,7 +99,10 @@ test("product proposal listed and approved; cost proposal; dock booking", async 
   await page.locator("#product-categoryId").click();
   await page.getByRole("option").first().click();
   await page.locator("#product-baseUnitId").click();
-  await page.getByRole("option", { name: /^pc\b|Piece/ }).first().click();
+  await page
+    .getByRole("option", { name: /^pc\b|Piece/ })
+    .first()
+    .click();
   await page.locator("#product-pricePaisa").fill("145");
   await page.getByRole("button", { name: "Add product" }).click();
   await expect(page).toHaveURL(/\/purchasing\/product-proposals\/[0-9a-f-]{36}\?approveWith=/, {
@@ -115,21 +118,16 @@ test("product proposal listed and approved; cost proposal; dock booking", async 
   await expect(portal.getByText(/Listed as/)).toContainText(name);
 
   // SUP-17: the supplier proposes a new cost for it; the shop sees it as the supplier's.
-  const products = await api.get<{ variant: { id: string } }[]>(
-    `/suppliers/${supplier.id}/products?pageSize=10`,
-  );
-  const variantId = products[0]?.variant.id;
-  if (!variantId) throw new Error("The approved item is not the supplier's product");
-  const proposed = await portal.request.post("/api/v1/supplier-portal/price-lists", {
-    headers: { Origin: new URL(portal.url()).origin, "X-Client": "web" },
-    data: {
-      id: uuidv7(),
-      effectiveFrom: tomorrow(),
-      note: "Jar price up from the glass maker",
-      lines: [{ variantId, costPaisa: 12_500 }],
-    },
-  });
-  expect(proposed.ok()).toBe(true);
+  await portal.goto("/supplier/cost-proposals");
+  await portal.getByRole("link", { name: "Propose new costs" }).click();
+  await portal.getByRole("button", { name: "Send to the shop" }).click();
+  await expect(portal.getByText("Enter a new cost for at least one product")).toBeVisible();
+  await portal.locator("#cost-from").fill(tomorrow());
+  await portal.locator("#cost-note").fill("Jar price up from the glass maker");
+  await portal.getByRole("textbox", { name: `New cost of ${name}` }).fill("125");
+  await expect(portal.getByText("1 product with a new cost")).toBeVisible();
+  await portal.getByRole("button", { name: "Send to the shop" }).click();
+  await expect(portal.getByText("Costs sent to the shop")).toBeVisible();
   await portal.goto("/supplier/cost-proposals");
   await portal.getByRole("list", { name: "Cost lists" }).getByRole("link").first().click();
   await expect(portal.getByText("Proposed by you")).toBeVisible();
@@ -184,6 +182,27 @@ test("product proposal listed and approved; cost proposal; dock booking", async 
     await expect(appointment).toContainText("At the dock");
     await appointment.getByRole("button", { name: "Unloaded" }).click();
     await expect(appointment).toContainText("Unloaded");
+
+    // The supplier books another slot that day from the portal; the full one is not offered.
+    await portal.goto("/supplier/delivery-slots");
+    await expect(portal.getByRole("list", { name: "Docks taking bookings" })).toContainText(
+      "09:00–17:00",
+    );
+    await portal.getByRole("button", { name: "Book a slot" }).click();
+    const own = portal.getByRole("dialog");
+    const branchPicker = own.locator("#dock-branch");
+    if ((await branchPicker.textContent())?.includes("Choose the branch")) {
+      await branchPicker.click();
+      await portal.getByRole("option").first().click();
+    }
+    await own.locator("#dock-date").fill(tomorrow());
+    await expect(own.getByRole("button", { name: new RegExp(`^${time}`) })).toHaveCount(0);
+    const first = own.getByRole("button", { name: /^\d\d:\d\d–\d\d:\d\d/ }).first();
+    const ownTime = ((await first.textContent()) ?? "").slice(0, 11);
+    await first.click();
+    await own.locator("#dock-driver").fill("Abdul Karim");
+    await own.getByRole("button", { name: "Book", exact: true }).click();
+    await expect(portal.getByRole("row").filter({ hasText: ownTime })).toContainText("Booked");
   } finally {
     await api.delete(`/settings/purchasing.dock?branchId=${branchId}`);
   }
