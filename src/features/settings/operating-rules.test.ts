@@ -263,4 +263,18 @@ describe("delivery appointments (SUP-16)", () => {
       }).error,
     ).toBe("The highest chilled temperature must be above the lowest");
   });
+
+  it("edits production planning as one value (PRD-02)", () => {
+    const planning = { lookbackWeeks: 4, safetyBp: 1000 };
+    expect(kindOf("inventory.productionPlanning", planning)).toBe("productionPlanning");
+    expect(
+      parseSettingInput("inventory.productionPlanning", "productionPlanning", "", null, planning),
+    ).toEqual({ value: planning });
+    expect(
+      parseSettingInput("inventory.productionPlanning", "productionPlanning", "", null, {
+        lookbackWeeks: 13,
+        safetyBp: 1000,
+      }).error,
+    ).toBe("1 to 12 weeks, and a margin of 0 to 100 %");
+  });
 });

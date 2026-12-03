@@ -19,6 +19,7 @@ import {
   type RailLimits,
   type ColdMonitoringConfig,
   type DispatchCheckConfig,
+  type ProductionPlanningConfig,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
@@ -828,6 +829,62 @@ export function ColdDispatchCheckEditor({
         {field("chilledMinDeci", "Chilled box at least (°C)")}
         {field("chilledMaxDeci", "Chilled box at most (°C)")}
       </div>
+    </div>
+  );
+}
+
+/** PRD-02: how many same-weekday weeks the forecast averages and the safety margin on top. */
+export function ProductionPlanningEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: ProductionPlanningConfig;
+  onChange: (value: ProductionPlanningConfig) => void;
+  disabled?: boolean;
+}) {
+  const [weeks, setWeeks] = useState(String(value.lookbackWeeks));
+  const [safety, setSafety] = useState(formatPercentBp(value.safetyBp));
+  const emit = (nextWeeks: string, nextSafety: string) => {
+    let safetyBp = Number.NaN;
+    try {
+      safetyBp = parsePercentBp(nextSafety);
+    } catch {
+      safetyBp = Number.NaN;
+    }
+    onChange({
+      lookbackWeeks: /^\d+$/.test(nextWeeks.trim()) ? Number(nextWeeks) : Number.NaN,
+      safetyBp,
+    });
+  };
+  return (
+    <div id={id} className="grid w-full gap-2 sm:grid-cols-2">
+      <label className="flex flex-col gap-1 text-sm">
+        Weeks of the same weekday
+        <Input
+          inputMode="numeric"
+          value={weeks}
+          disabled={disabled}
+          onChange={(event) => {
+            setWeeks(event.target.value);
+            emit(event.target.value, safety);
+          }}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        Safety margin (%)
+        <Input
+          inputMode="decimal"
+          value={safety}
+          disabled={disabled}
+          onChange={(event) => {
+            setSafety(event.target.value);
+            emit(weeks, event.target.value);
+          }}
+        />
+      </label>
     </div>
   );
 }

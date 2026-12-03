@@ -20,6 +20,7 @@ import {
   type DockConfig,
   type ColdMonitoringConfig,
   type DispatchCheckConfig,
+  type ProductionPlanningConfig,
   formatTemperature,
   type MatchTolerance,
   type RailLimits,
@@ -51,6 +52,7 @@ import {
   DockConfigEditor,
   ColdMonitoringEditor,
   ColdDispatchCheckEditor,
+  ProductionPlanningEditor,
   MatchToleranceEditor,
   RailLimitsEditor,
   ImagesEditor,
@@ -145,7 +147,8 @@ type Kind =
   | "matchTolerance"
   | "dock"
   | "coldMonitoring"
-  | "coldDispatch";
+  | "coldDispatch"
+  | "productionPlanning";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -200,6 +203,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "purchasing.dock") return "dock";
   if (key === "inventory.coldMonitoring") return "coldMonitoring";
   if (key === "online.coldDispatchCheck") return "coldDispatch";
+  if (key === "inventory.productionPlanning") return "productionPlanning";
   if (key === "purchasing.labelNonCompliance") return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
@@ -224,6 +228,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "dock",
   "coldMonitoring",
   "coldDispatch",
+  "productionPlanning",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -319,6 +324,8 @@ export function parseSettingInput(
         error:
           "A margin of 0.1–20 °C, escalation after 5–1,440 minutes and a grace of 0–240 minutes",
       };
+    if (kind === "productionPlanning")
+      return { error: "1 to 12 weeks, and a margin of 0 to 100 %" };
     if (kind === "coldDispatch")
       return {
         error:
@@ -374,6 +381,10 @@ function show(setting: SettingDto, value: unknown) {
   if (kind === "coldMonitoring") {
     const config = value as ColdMonitoringConfig;
     return `Critical beyond ${formatTemperature(config.criticalMarginDeci)} · escalate after ${config.escalateAfterMinutes} min · ${config.missedLogGraceMinutes} min grace`;
+  }
+  if (kind === "productionPlanning") {
+    const config = value as ProductionPlanningConfig;
+    return `Last ${config.lookbackWeeks} week${config.lookbackWeeks === 1 ? "" : "s"} · +${formatPercentBp(config.safetyBp)}% safety`;
   }
   if (kind === "coldDispatch") {
     const config = value as DispatchCheckConfig;
@@ -602,6 +613,16 @@ function SettingRow({
               <ColdMonitoringEditor
                 id={id}
                 value={structured as ColdMonitoringConfig}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "productionPlanning" ? (
+              <ProductionPlanningEditor
+                id={id}
+                value={structured as ProductionPlanningConfig}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

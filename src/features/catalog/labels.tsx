@@ -8,6 +8,7 @@ import {
   type CatalogSearchResultDto,
   type GoodsReceiptDto,
   type RepackLabelDto,
+  type ProductionLabelDto,
   type VariantDto,
 } from "@supershop/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -175,7 +176,7 @@ function BarcodeLabel({ data }: { data: ShelfLabelData }) {
   );
 }
 
-function RepackLabel({ data }: { data: RepackLabelDto }) {
+function RepackLabel({ data }: { data: RepackLabelDto | ProductionLabelDto }) {
   const name =
     data.variantName && data.variantName !== data.productName
       ? `${data.productName} · ${data.variantName}`
@@ -192,15 +193,20 @@ function RepackLabel({ data }: { data: RepackLabelDto }) {
         </span>
       </p>
       <p className="flex justify-between gap-[1mm]">
-        <span>Packed {formatDate(data.packDate)}</span>
+        <span>
+          {"ingredients" in data ? "Made" : "Packed"} {formatDate(data.packDate)}
+        </span>
         <span className="font-semibold">Use by {formatDate(data.expiryDate)}</span>
       </p>
       <p className="flex justify-between gap-[1mm]">
         <span>BFSA reg. {data.registrationNo}</span>
         {data.batchNo ? <span>Batch {data.batchNo}</span> : null}
       </p>
+      {"ingredients" in data && data.ingredients.length > 0 ? (
+        <p className="line-clamp-2 text-[5pt]">Ingredients: {data.ingredients.join(", ")}</p>
+      ) : null}
       <p className="line-clamp-2 text-[5pt]">
-        Packed by {data.packer.name}, {data.packer.address}
+        {"ingredients" in data ? "Made" : "Packed"} by {data.packer.name}, {data.packer.address}
       </p>
       {data.barcode ? <BarcodeSvg code={data.barcode} className="min-h-0 flex-1" /> : null}
     </div>
@@ -530,11 +536,22 @@ function fromReceipt(receipt: GoodsReceiptDto): LabelPick[] {
   });
 }
 
-/** CAT-19 / CAT-25: legal labels of a repack, refused by the API while incomplete. */
-function RepackLabels({ repackId }: { repackId: string }) {
+/**
+ * CAT-19 / CAT-25 / PRD-02: legal pack labels of a repack or a production order, refused by the
+ * API while incomplete.
+ */
+function PackLabels({ source }: { source: { kind: "repack" | "production"; id: string } }) {
   const labels = useQuery({
-    queryKey: ["inventory", "repacks", "labels", repackId],
-    queryFn: () => api.get<RepackLabelDto[]>(`/repacks/${repackId}/labels`),
+    queryKey:
+      source.kind === "repack"
+        ? ["inventory", "repacks", "labels", source.id]
+        : ["production", "orders", "labels", source.id],
+    queryFn: () =>
+      api.get<(RepackLabelDto | ProductionLabelDto)[]>(
+        source.kind === "repack"
+          ? `/repacks/${source.id}/labels`
+          : `/production/orders/${source.id}/labels`,
+      ),
     retry: false,
   });
   const [templateId, setTemplateId] = useState<TemplateId>("repack-thermal");
@@ -586,13 +603,17 @@ function RepackLabels({ repackId }: { repackId: string }) {
   }));
   const total = data.reduce((sum, entry) => sum + entry.copies, 0);
   const pages = paginate(data, template.perPage);
-  const render = (item: unknown) => <RepackLabel data={item as RepackLabelDto} />;
+  const render = (item: unknown) => (
+    <RepackLabel data={item as RepackLabelDto | ProductionLabelDto} />
+  );
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <Card className="self-start">
         <CardHeader>
-          <CardTitle className="text-base">Repack labels</CardTitle>
+          <CardTitle className="text-base">
+            {source.kind === "repack" ? "Repack labels" : "Production labels"}
+          </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
@@ -609,7 +630,8 @@ function RepackLabels({ repackId }: { repackId: string }) {
                 .map((id) => ({ value: id, label: TEMPLATES[id].label }))}
             />
             <p className="text-xs text-muted-foreground">
-              One label per pack made; the content is what the law requires (CAT-25).
+              One label per pack made; the content is what the law requires (CAT-25)
+              {source.kind === "production" ? ", with the ingredients, largest first" : ""}.
             </p>
           </div>
           <ul className="flex flex-col divide-y rounded-md border" aria-label="Labels to print">
@@ -643,25 +665,31 @@ function RepackLabels({ repackId }: { repackId: string }) {
 export function LabelsScreen({
   receiptId,
   repackId,
+  productionOrderId = null,
 }: {
   receiptId: string | null;
   repackId: string | null;
+  productionOrderId?: string | null;
 }) {
   const receipt = useQuery({
     queryKey: ["purchasing", "receipts", "detail", receiptId ?? "none"],
     queryFn: () => api.get<GoodsReceiptDto>(`/goods-receipts/${receiptId ?? ""}`),
     enabled: receiptId !== null,
   });
-  const description = repackId
-    ? "Legal labels for the packs made in a repack."
-    : receipt.data
-      ? `Labels for what came in on ${receipt.data.number ?? "the draft receipt"} from ${receipt.data.supplier.name}.`
-      : "Shelf-edge price labels and barcode stickers, on A4 label sheets or a thermal printer.";
+  const description = productionOrderId
+    ? "Legal labels for the goods made by a production order."
+    : repackId
+      ? "Legal labels for the packs made in a repack."
+      : receipt.data
+        ? `Labels for what came in on ${receipt.data.number ?? "the draft receipt"} from ${receipt.data.supplier.name}.`
+        : "Shelf-edge price labels and barcode stickers, on A4 label sheets or a thermal printer.";
   return (
     <>
       <PageHeader title="Print labels" description={description} />
-      {repackId ? (
-        <RepackLabels repackId={repackId} />
+      {productionOrderId ? (
+        <PackLabels source={{ kind: "production", id: productionOrderId }} />
+      ) : repackId ? (
+        <PackLabels source={{ kind: "repack", id: repackId }} />
       ) : receiptId !== null && receipt.isPending ? (
         <PageSkeleton />
       ) : receiptId !== null && receipt.isError ? (
