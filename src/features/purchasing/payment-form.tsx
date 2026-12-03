@@ -4,6 +4,7 @@ import {
   addPaisa,
   businessDateOf,
   CASH_ACCOUNT_TYPE_LABELS,
+  formatPercentBp,
   paisa,
   subtractPaisa,
   SUPPLIER_PAYMENT_ACCOUNT_TYPES,
@@ -12,9 +13,12 @@ import {
   uuidv7,
   type OpenBillDto,
   type Paisa,
+  type SupplierDto,
   type SupplierListItemDto,
   type SupplierPaymentDto,
   type SupplierPaymentMethod,
+  type WithholdingRuleDto,
+  type WithholdingType,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -40,6 +44,13 @@ import {
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
 import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
+import {
+  defaultRules,
+  rulesFor,
+  WITHHOLDING_SHORT,
+  WITHHOLDING_TYPE_LABELS,
+  withholdingPreview,
+} from "@/features/finance/withholding-model";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
@@ -68,19 +79,19 @@ export function advanceLeft(
 /** PAY-01: pay a supplier from a till, the safe, a bank (transfer or cheque) or a wallet. */
 export function SupplierPaymentNew({ supplierId }: { supplierId: string | null }) {
   const router = useRouter();
-  const { activeBranch } = useSession();
+  const { activeBranch, can } = useSession();
   const mutation = usePurchasingMutation();
   // The acting branch's own accounts and the company-wide ones (D-100).
   const accounts = useCashAccounts(activeBranch ? { branchId: activeBranch.id } : {});
   const today = businessDateOf(new Date());
   const [id] = useState(() => uuidv7());
-  const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
+  const [supplier, setSupplier] = useState<SupplierListItemDto | null>(null);
   const preset = useQuery({
     queryKey: ["suppliers", "detail", supplierId ?? "none"],
     queryFn: () => api.get<SupplierListItemDto>(`/suppliers/${supplierId ?? ""}`),
     enabled: supplierId !== null && supplier === null,
   });
-  const who = supplier ?? (preset.data ? { id: preset.data.id, name: preset.data.name } : null);
+  const who = supplier ?? preset.data ?? null;
   const [method, setMethod] = useState<SupplierPaymentMethod>("cash");
   const [accountId, setAccountId] = useState("");
   const [amount, setAmount] = useState<Paisa | null>(null);
@@ -89,6 +100,8 @@ export function SupplierPaymentNew({ supplierId }: { supplierId: string | null }
   const [note, setNote] = useState("");
   const [cheque, setCheque] = useState({ bank: "", number: "", dueDate: today });
   const [allocations, setAllocations] = useState<Record<string, Paisa | null>>({});
+  // FIN-08: the rule chosen per type; null until touched, when the applicable defaults stand.
+  const [picked, setPicked] = useState<Record<WithholdingType, string> | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -111,6 +124,29 @@ export function SupplierPaymentNew({ supplierId }: { supplierId: string | null }
   );
   const account = usable.find((entry) => entry.id === accountId) ?? null;
   const fromTill = account?.type === "till";
+  const rules = useQuery({
+    queryKey: ["finance", "withholding-rules", { supplierId: who?.id ?? null }],
+    queryFn: () =>
+      api.get<WithholdingRuleDto[]>("/withholding-rules", {
+        query: { supplierId: who?.id ?? "", status: "active" },
+      }),
+    enabled: who !== null && can("withholding.view"),
+  });
+  const businessDate = fromTill ? today : date;
+  // BIN and TIN decide the higher rate (FIN-18); they are on the supplier's own record.
+  const identity = useQuery({
+    queryKey: ["suppliers", "detail", who?.id ?? "none"],
+    queryFn: () => api.get<SupplierDto>(`/suppliers/${who?.id ?? ""}`),
+    enabled: who !== null && (rules.data?.length ?? 0) > 0,
+  });
+  const applicable = who ? rulesFor(rules.data ?? [], who.id, businessDate) : [];
+  const choice = picked ?? defaultRules(applicable, amount);
+  const withheldRules = applicable.filter((rule) => choice[rule.type] === rule.id);
+  const withholding = withholdingPreview(withheldRules, amount, {
+    supplierHasBin: Boolean(identity.data?.bin),
+    supplierHasTin: Boolean(identity.data?.tin),
+    viaBank: method !== "cash",
+  });
   const open = bills.data ?? [];
   const advance = advanceLeft(amount, allocations);
 
@@ -131,6 +167,8 @@ export function SupplierPaymentNew({ supplierId }: { supplierId: string | null }
     const chosen = Object.values(allocations).some((value) => value && value > 0);
     const allocationError = chosen ? allocationProblem(allocations, open, amount ?? 0) : null;
     if (allocationError) problems.allocations = allocationError;
+    const below = withholding.lines.find((line) => line.problem);
+    if (below?.problem) problems.withholding = below.problem;
     setErrors(problems);
     if (Object.keys(problems).length > 0 || !who || !account || amount === null) return;
     setFormError(null);
@@ -156,6 +194,9 @@ export function SupplierPaymentNew({ supplierId }: { supplierId: string | null }
                   dueDate: cheque.dueDate,
                 },
               }
+            : {}),
+          ...(withheldRules.length > 0
+            ? { withholdingRuleIds: withheldRules.map((rule) => rule.id) }
             : {}),
           allocations: Object.entries(allocations).flatMap(([goodsReceiptId, amountPaisa]) =>
             amountPaisa && amountPaisa > 0 ? [{ goodsReceiptId, amountPaisa }] : [],
@@ -199,8 +240,9 @@ export function SupplierPaymentNew({ supplierId }: { supplierId: string | null }
               id="pay-supplier"
               value={null}
               onChange={(value) => {
-                setSupplier(value ? { id: value.id, name: value.name } : null);
+                setSupplier(value);
                 setAllocations({});
+                setPicked(null);
               }}
               search={searchSuppliers}
               getKey={(value) => value.id}
@@ -341,6 +383,61 @@ export function SupplierPaymentNew({ supplierId }: { supplierId: string | null }
                 }
               />
             </Field>
+          </FormSection>
+        ) : null}
+        {applicable.length > 0 ? (
+          <FormSection
+            title="Withholding at source"
+            description="VAT and tax withheld from this payment are paid to the government, not the supplier; the supplier gets a certificate for each."
+          >
+            {(["vds", "tds"] as const).map((type) => {
+              const options = applicable.filter((rule) => rule.type === type);
+              if (options.length === 0) return null;
+              const line = withholding.lines.find((entry) => entry.rule.type === type);
+              return (
+                <Field
+                  key={type}
+                  id={`pay-withhold-${type}`}
+                  label={WITHHOLDING_TYPE_LABELS[type]}
+                  error={line?.problem ?? undefined}
+                  hint={
+                    line && !line.problem ? (
+                      <>
+                        {formatPercentBp(line.rateBp)}% ·{" "}
+                        <Money value={line.amountPaisa} className="text-inherit" />
+                        {line.rateBp !== line.rule.rateBp
+                          ? type === "vds" && !identity.data?.bin
+                            ? " · higher rate: no BIN on file"
+                            : type === "tds" && !identity.data?.tin
+                              ? " · higher rate: no TIN on file"
+                              : " · higher rate: not paid through a bank"
+                          : ""}
+                      </>
+                    ) : undefined
+                  }
+                >
+                  <SelectControl
+                    id={`pay-withhold-${type}`}
+                    value={choice[type]}
+                    onChange={(value) => setPicked({ ...choice, [type]: value })}
+                    placeholder="Not withheld"
+                    noneLabel="Not withheld"
+                    options={options.map((rule) => ({
+                      value: rule.id,
+                      label: `${rule.name} (${formatPercentBp(rule.rateBp)}%)`,
+                    }))}
+                  />
+                </Field>
+              );
+            })}
+            {withholding.withheldPaisa > 0 ? (
+              <p className="text-sm" aria-live="polite">
+                Withheld <Money value={withholding.withheldPaisa} className="font-medium" /> (
+                {withholding.lines.map((line) => WITHHOLDING_SHORT[line.rule.type]).join(" + ")}) ·
+                paid out <Money value={withholding.paidPaisa} className="font-medium" /> · the
+                supplier&apos;s balance goes down by the full amount.
+              </p>
+            ) : null}
           </FormSection>
         ) : null}
         <section className="flex flex-col gap-3" aria-labelledby="pay-bills-title">

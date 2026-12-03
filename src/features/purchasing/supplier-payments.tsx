@@ -50,6 +50,7 @@ import {
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
+import { PaymentWithholdings } from "@/features/finance/withholding";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { purchasingKeys, usePurchasingMutation } from "./api";
@@ -501,6 +502,15 @@ export function SupplierPaymentPage({ id }: { id: string }) {
             value: `${SUPPLIER_PAYMENT_METHOD_LABELS[data.method]} · ${data.cashAccount.name}`,
           },
           { label: "Amount", value: <Money value={paisa(data.amountPaisa)} /> },
+          ...(data.withheldPaisa
+            ? [
+                { label: "Withheld", value: <Money value={paisa(data.withheldPaisa)} /> },
+                {
+                  label: "Paid out",
+                  value: <Money value={paisa(data.paidPaisa ?? data.amountPaisa)} />,
+                },
+              ]
+            : []),
         ]}
         primaryAction={
           !voided && data.unallocatedPaisa > 0 && can("supplier_payment.create") ? (
@@ -594,6 +604,21 @@ export function SupplierPaymentPage({ id }: { id: string }) {
               </div>
             ),
           },
+          ...(data.withheldPaisa && can("withholding.view")
+            ? [
+                {
+                  value: "withheld",
+                  label: "Withheld",
+                  content: (
+                    <PaymentWithholdings
+                      paymentId={data.id}
+                      supplierId={data.supplier.id}
+                      businessDate={data.businessDate}
+                    />
+                  ),
+                },
+              ]
+            : []),
           {
             value: "details",
             label: "Details",
@@ -642,6 +667,9 @@ export function SupplierPaymentPage({ id }: { id: string }) {
             The supplier is credited back <Money value={paisa(data.amountPaisa)} />, its bills open
             again{data.cheque ? " and its cheque is cancelled" : ""}
             {data.cashAccount.type === "till" ? ", and the cash goes back into your drawer" : ""}.
+            {data.withheldPaisa
+              ? " Its withholding certificates are cancelled; once deposited to the treasury it cannot be voided."
+              : ""}{" "}
             The payment stays on record as void.
           </>
         }
