@@ -19,6 +19,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   FileDown,
+  FileSpreadsheet,
   HandCoins,
   Landmark,
   Pencil,
@@ -94,7 +95,13 @@ export function WithholdingNav() {
           icon: HandCoins,
           match: (pathname) =>
             pathname.startsWith("/accounting/withholding") &&
-            !pathname.startsWith("/accounting/withholding/rules"),
+            !pathname.startsWith("/accounting/withholding/rules") &&
+            !pathname.startsWith("/accounting/withholding/return"),
+        },
+        {
+          href: "/accounting/withholding/return",
+          label: "Quarterly return",
+          icon: FileSpreadsheet,
         },
         { href: "/accounting/withholding/rules", label: "Rules", icon: ScrollText },
       ]}

@@ -44,6 +44,7 @@ const formSchema = z.object({
   address: blankToNull(textSchema(500)),
   bin: blankToNull(binSchema),
   tin: blankToNull(tinSchema),
+  psrValidUntil: blankToNull(businessDateSchema),
   tradeLicenceNo: blankToNull(textSchema(60)),
   paymentTermsDays: wholeNumber({ min: 0, max: 365, label: "the credit days" }),
   notes: blankToNull(textSchema(2000)),
@@ -65,6 +66,7 @@ const FIELDS = [
   "address",
   "bin",
   "tin",
+  "psrValidUntil",
   "tradeLicenceNo",
   "paymentTermsDays",
   "notes",
@@ -85,6 +87,7 @@ function defaults(supplier: SupplierDto | null): FormInput {
     address: supplier?.address ?? "",
     bin: supplier?.bin ?? "",
     tin: supplier?.tin ?? "",
+    psrValidUntil: supplier?.psrValidUntil ?? "",
     tradeLicenceNo: supplier?.tradeLicenceNo ?? "",
     paymentTermsDays: String(supplier?.paymentTermsDays ?? 0),
     notes: supplier?.notes ?? "",
@@ -312,6 +315,19 @@ export function SupplierForm({
             inputMode="numeric"
             autoComplete="off"
             className="font-mono"
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field
+          id="supplier-psr"
+          label="PSR valid until"
+          hint="Proof of submission of the income tax return. Without one that covers the payment, TDS is withheld at the higher rate."
+          error={errors.psrValidUntil?.message}
+        >
+          <Input
+            {...describedBy("supplier-psr", errors.psrValidUntil?.message)}
+            {...form.register("psrValidUntil")}
+            type="date"
             disabled={!canEdit}
           />
         </Field>

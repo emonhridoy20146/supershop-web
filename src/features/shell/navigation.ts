@@ -478,7 +478,14 @@ export const NAVIGATION: readonly NavSection[] = [
         label: "Loans",
         icon: PiggyBank,
         anyOf: ["loan.view"],
-        keywords: ["loan", "lease", "instalment", "emi", "interest", "bank loan"],
+        keywords: ["loan", "instalment", "emi", "interest", "bank loan"],
+      },
+      {
+        href: "/accounting/leases",
+        label: "Leases",
+        icon: Store,
+        anyOf: ["asset.view"],
+        keywords: ["lease", "rent", "ifrs 16", "right-of-use", "landlord", "shop rent"],
       },
       {
         href: "/accounting/withholding",
@@ -493,7 +500,16 @@ export const NAVIGATION: readonly NavSection[] = [
           "mushak 6.6",
           "challan",
           "deduction",
+          "quarterly return",
+          "psr",
         ],
+      },
+      {
+        href: "/accounting/advance-tax",
+        label: "Advance tax",
+        icon: Landmark,
+        anyOf: ["withholding.view"],
+        keywords: ["advance tax", "ait", "advance income tax", "tax credit", "import tax"],
       },
       {
         href: "/accounting/year-end",

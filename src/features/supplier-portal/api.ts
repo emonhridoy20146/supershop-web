@@ -81,6 +81,8 @@ export const PORTAL_LEDGER_TYPES: Readonly<Record<SupplierLedgerType, string>> =
   adjustment: "Adjustment",
   debit_note: "Debit note",
   consignment: "Consignment sales",
+  rent: "Rent",
+  advance_tax: "Advance tax you collected",
 };
 
 /** What is still unpaid on a bill: total less paid and returned (never below zero). */
