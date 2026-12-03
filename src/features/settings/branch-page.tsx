@@ -56,6 +56,14 @@ export function BranchPage({ id }: { id: string }) {
         facts={[
           { label: "Terminals", value: data.terminalCount },
           { label: "Region", value: data.region?.name ?? "None" },
+          ...(data.legalEntity
+            ? [
+                {
+                  label: "Legal entity",
+                  value: `${data.legalEntity.code} · ${data.legalEntity.name}`,
+                },
+              ]
+            : []),
         ]}
         actions={
           canManage

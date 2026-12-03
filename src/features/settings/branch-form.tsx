@@ -44,6 +44,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatPhone } from "@/lib/format";
 import { useBranchMutation } from "./api";
 import { regionLabel, useActiveRegions } from "./branches-list";
+import { useLegalEntities } from "./legal-entities";
 import { isStale, ViewOnlyNotice } from "./common";
 import { SelectControl, SwitchRow } from "./form-controls";
 import { blankToNull, changedValues, wholeNumber } from "./form-values";
@@ -85,6 +86,8 @@ const branchFormSchema = z
     hoursSet: z.boolean(),
     hours: z.array(dayRowSchema),
     regionId: z.string(),
+    /** ORG-13: empty is the main entity. */
+    legalEntityId: z.string(),
     /** WMS-01: a shop with tills, or a warehouse (distribution centre) without. */
     type: z.enum(BRANCH_TYPES),
     format: z.string(),
@@ -172,6 +175,7 @@ function toFormValues(branch: BranchDto | null): BranchFormInput {
           })
         : defaultHours(),
     regionId: branch?.region?.id ?? "",
+    legalEntityId: branch?.legalEntity?.id ?? "",
     type: branch?.type ?? "store",
     format: branch?.format ?? "",
     sizeClass: branch?.sizeClass ?? "",
@@ -204,6 +208,7 @@ function toBody(values: BranchFormOutput) {
       ? [...toOpeningHours(values.hours)].sort((a, b) => a.day - b.day)
       : [],
     regionId: values.regionId === "" ? null : values.regionId,
+    ...(values.legalEntityId === "" ? {} : { legalEntityId: values.legalEntityId }),
     type: values.type,
     format: values.format === "" ? null : values.format,
     sizeClass: values.sizeClass === "" ? null : values.sizeClass,
@@ -231,6 +236,7 @@ function storedBody(branch: BranchDto) {
     ...branch,
     openingHours: [...branch.openingHours].sort((a, b) => a.day - b.day),
     regionId: branch.region?.id ?? null,
+    ...(branch.legalEntity ? { legalEntityId: branch.legalEntity.id } : {}),
     closingRuleExempt: branch.closingRule.exempt,
     closingRuleExemptionRef: branch.closingRule.exemptionRef,
     closingRuleExemptUntil: branch.closingRule.exemptUntil,
@@ -244,6 +250,7 @@ const FORM_FIELDS = [
   "phone",
   "email",
   "regionId",
+  "legalEntityId",
   "type",
   "format",
   "sizeClass",
@@ -535,6 +542,7 @@ export function BranchForm({ branch, canEdit }: { branch: BranchDto | null; canE
     () => `/branches/${branch?.id ?? ""}`,
   );
   const regions = useActiveRegions();
+  const entities = useLegalEntities();
   const [formError, setFormError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const form = useForm<BranchFormInput, unknown, BranchFormOutput>({
@@ -760,6 +768,44 @@ export function BranchForm({ branch, canEdit }: { branch: BranchDto | null; canE
                   placeholder="Kind of branch"
                 />
               )}
+            />
+          </Field>
+          <Field
+            id="branch-legalEntityId"
+            label="Legal entity"
+            hint="The company it trades under: its BIN, VAT return and name on receipts. Fixed once the branch has sales or purchases."
+            error={errors.legalEntityId?.message}
+          >
+            <Controller
+              control={form.control}
+              name="legalEntityId"
+              render={({ field }) => {
+                const main = (entities.data ?? []).find((entity) => entity.isDefault);
+                return (
+                  <SelectControl
+                    id="branch-legalEntityId"
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={(entities.data ?? [])
+                      .filter((entity) => entity.isActive || entity.id === branch?.legalEntity?.id)
+                      .map((entity) => ({
+                        value: entity.id,
+                        label: `${entity.code} · ${entity.name}${entity.isDefault ? " (main)" : ""}`,
+                      }))}
+                    placeholder={
+                      entities.isPending ? "Loading…" : `${main?.name ?? "The main entity"} (main)`
+                    }
+                    noneLabel={branch ? undefined : `${main?.name ?? "The main entity"} (main)`}
+                    invalid={Boolean(errors.legalEntityId)}
+                    describedById={
+                      errors.legalEntityId
+                        ? "branch-legalEntityId-error"
+                        : "branch-legalEntityId-hint"
+                    }
+                    disabled={!canEdit}
+                  />
+                );
+              }}
             />
           </Field>
           {select(

@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { api } from "@/lib/api";
+import { useLegalEntities } from "./legal-entities";
 import { formatPhone } from "@/lib/format";
 import { queryKeys } from "@/lib/query";
 import { useBranchAction } from "./api";
@@ -82,6 +83,16 @@ const columns: ColumnDef<BranchDto>[] = [
     meta: { label: "Region", lowPriority: true, csv: (branch) => branch.region?.name ?? "" },
   },
   {
+    id: "entity",
+    header: "Legal entity",
+    cell: ({ row }) => row.original.legalEntity?.code ?? "—",
+    meta: {
+      label: "Legal entity",
+      lowPriority: true,
+      csv: (branch) => branch.legalEntity?.code ?? "",
+    },
+  },
+  {
     id: "phone",
     header: "Phone",
     cell: ({ row }) => (row.original.phone ? formatPhone(row.original.phone) : "—"),
@@ -111,13 +122,14 @@ export function BranchesList() {
   const router = useRouter();
   const { can } = useSession();
   const regions = useActiveRegions();
+  const entities = useLegalEntities();
   const action = useBranchAction();
   const screen = useListScreen<BranchDto>({
     screen: "settings.branches",
     path: "/branches",
     queryKey: queryKeys.branches,
     sort: "code",
-    filters: { status: "active", regionId: "" },
+    filters: { status: "active", regionId: "", legalEntityId: "" },
   });
   const { state, update } = screen;
   const canManage = can("branch.manage");
@@ -174,6 +186,23 @@ export function BranchesList() {
                 ],
                 onChange: (regionId) => update({ regionId }),
               },
+              ...((entities.data?.length ?? 0) > 1
+                ? [
+                    {
+                      key: "legalEntityId",
+                      label: "Legal entity",
+                      value: state.filters.legalEntityId ?? "",
+                      options: [
+                        { value: "", label: "Every legal entity" },
+                        ...(entities.data ?? []).map((entity) => ({
+                          value: entity.id,
+                          label: `${entity.code} · ${entity.name}`,
+                        })),
+                      ],
+                      onChange: (legalEntityId: string) => update({ legalEntityId }),
+                    },
+                  ]
+                : []),
             ]}
             activeCount={screen.activeCount}
             onClear={screen.clearFilters}

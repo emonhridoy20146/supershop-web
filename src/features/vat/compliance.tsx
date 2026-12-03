@@ -38,6 +38,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
+import { useLegalEntities } from "@/features/settings/legal-entities";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
@@ -255,27 +256,39 @@ function ReturnSections({ data, print }: { data: VatReturnDto; print: boolean })
 export function VatReturn() {
   const { can, me } = useSession();
   const [filters, setFilters] = useQueryStates(
-    { month: parseAsString.withDefault(previousMonth(currentMonth())) },
+    {
+      month: parseAsString.withDefault(previousMonth(currentMonth())),
+      entity: parseAsString.withDefault(""),
+    },
     { history: "replace" },
   );
+  // ORG-13: each legal entity files its own return; the main one when none is picked.
+  const entities = useLegalEntities({ enabled: can("business.view") });
+  const entityQuery: Record<string, string> = filters.entity
+    ? { legalEntityId: filters.entity }
+    : {};
   const report = useQuery({
-    queryKey: [...vatKeys.all, "return", filters.month],
-    queryFn: () => api.get<VatReturnDto>("/vat/return-9-1", { query: { month: filters.month } }),
+    queryKey: [...vatKeys.all, "return", filters.month, filters.entity],
+    queryFn: () =>
+      api.get<VatReturnDto>("/vat/return-9-1", {
+        query: { month: filters.month, ...entityQuery },
+      }),
   });
   const data = report.data;
   const today = businessDateOf(new Date());
   const net = data?.netPayablePaisa ?? 0;
   const carried = net < 0;
   const exportAs = (format: "json" | "xlsx") =>
-    void download("/vat/return-9-1/export", `mushak-9.1-${filters.month}.${format}`, {
-      month: filters.month,
-      format,
-    });
+    void download(
+      "/vat/return-9-1/export",
+      `mushak-9.1-${data?.legalEntity?.code ? `${data.legalEntity.code}-` : ""}${filters.month}.${format}`,
+      { month: filters.month, format, ...entityQuery },
+    );
   return (
     <>
       <PageHeader
         title="VAT return (Mushak 9.1)"
-        description="The month's return for the whole business: supplies and output VAT, purchases and input VAT, the adjustments, and what is payable. Download it for eVAT, or as Excel for your consultant."
+        description="The month's return of a legal entity: supplies and output VAT, purchases and input VAT, the adjustments, and what is payable. Download it for eVAT, or as Excel for your consultant."
         actions={[
           ...(can("vat.export")
             ? [
@@ -301,6 +314,26 @@ export function VatReturn() {
             value={filters.month}
             onChange={(month) => void setFilters({ month })}
           />
+          {(entities.data?.length ?? 0) > 1 ? (
+            <div className="flex w-full flex-col gap-1.5 sm:w-72">
+              <label htmlFor="return-entity" className="text-sm font-medium">
+                Legal entity
+              </label>
+              <SelectControl
+                id="return-entity"
+                value={filters.entity}
+                onChange={(entity) => void setFilters({ entity })}
+                placeholder={`${entities.data?.find((entity) => entity.isDefault)?.name ?? "Main"} (main)`}
+                noneLabel={`${entities.data?.find((entity) => entity.isDefault)?.name ?? "Main"} (main)`}
+                options={(entities.data ?? [])
+                  .filter((entity) => !entity.isDefault)
+                  .map((entity) => ({
+                    value: entity.id,
+                    label: `${entity.code} · ${entity.name}`,
+                  }))}
+              />
+            </div>
+          ) : null}
         </div>
         {report.isPending ? (
           <PageSkeleton />
@@ -310,8 +343,8 @@ export function VatReturn() {
           <>
             {!data.business.vatRegistered ? (
               <Alert tone="info" title="Not VAT registered">
-                The business is not set as VAT registered, so no return is due. The figures are for
-                reference.
+                {data.legalEntity?.name ?? "The business"} is not set as VAT registered, so no
+                return is due. The figures are for reference.
               </Alert>
             ) : data.dueDate < today && filters.month < currentMonth() ? (
               <Alert tone="warning" title={`Was due on ${formatDate(data.dueDate)}`}>

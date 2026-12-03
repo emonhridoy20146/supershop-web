@@ -96,6 +96,14 @@ export const SETTINGS_NAV: readonly NavItem[] = [
       "VAT, VDS and TDS rates, thresholds, the return calendar and labour-law values by date.",
   },
   {
+    href: "/settings/legal-entities",
+    label: "Legal entities",
+    icon: Landmark,
+    anyOf: ["business.view"],
+    keywords: ["company", "companies", "entity", "bin", "tin", "vat return", "group"],
+    description: "The companies your branches trade under, each with its own BIN and VAT return.",
+  },
+  {
     href: "/settings/branches",
     label: "Branches",
     icon: Store,
