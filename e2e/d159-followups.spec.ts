@@ -290,3 +290,38 @@ test("a transfer to another legal entity is sold with a Mushak-6.3 and paid", as
   );
   expect(after.intercompany.outstandingPaisa).toBe(0);
 });
+
+test("the owner sets a role's discount limits; system roles show their defaults", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const owner = apiOf(page, () => null);
+  const roles = await owner.get<{ id: string; key: string }[]>("/roles?pageSize=100");
+  const cashier = roles.find((role) => role.key === "cashier");
+  if (!cashier) throw new Error("No cashier role");
+  // Q-PR4: the seeded cashier limits, with the default shown.
+  await page.goto(`/settings/roles/${cashier.id}`);
+  await page.getByRole("tab", { name: "Discount limits" }).click();
+  await expect(page.getByText(/Default for this role: 5% a line/)).toBeVisible();
+
+  // A custom role (a copy of nothing) gets 7.5 % a line up to ৳300 and 3 % a bill.
+  const role = await owner.post<{ id: string }>("/roles", {
+    id: uuidv7(),
+    name: `E2E senior cashier ${Date.now().toString(36)}`,
+    permissions: ["dashboard.view"],
+  });
+  await page.goto(`/settings/roles/${role.id}`);
+  await page.getByRole("tab", { name: "Discount limits" }).click();
+  await page.locator("#limit-line").fill("7.5");
+  await page.locator("#limit-line-cap").fill("300");
+  await page.locator("#limit-bill").fill("3");
+  await page.getByRole("button", { name: "Save limits" }).click();
+  await expect(page.getByText("Discount limits saved")).toBeVisible();
+  await expect(page.getByText("7.5% a line (up to ৳300.00), 3% a bill").first()).toBeVisible();
+  const saved = await owner.get<{ discountLimits: { maxLineDiscountBp: number } }>(
+    `/roles/${role.id}`,
+  );
+  expect(saved.discountLimits.maxLineDiscountBp).toBe(750);
+  await owner.post(`/roles/${role.id}/archive`, {}).catch(() => undefined);
+});

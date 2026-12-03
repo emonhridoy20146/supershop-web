@@ -229,12 +229,14 @@ export function useRoleMutation() {
       body,
     }: {
       id: string;
-      kind: "create" | "update" | "permissions" | "reset" | "archive" | "restore";
+      kind:
+        "create" | "update" | "permissions" | "discountLimits" | "reset" | "archive" | "restore";
       body?: Record<string, unknown>;
     }) => {
       if (kind === "create") return api.post<RoleDto>("/roles", body);
       if (kind === "update") return api.patch<RoleDto>(`/roles/${id}`, body);
       if (kind === "permissions") return api.put<RoleDto>(`/roles/${id}/permissions`, body);
+      if (kind === "discountLimits") return api.put<RoleDto>(`/roles/${id}/discount-limits`, body);
       return api.post<RoleDto>(`/roles/${id}/${kind}`);
     },
     onSuccess: (_role, { id }) => invalidate(queryKeys.roles(), queryKeys.role(id), queryKeys.me),

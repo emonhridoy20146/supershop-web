@@ -2,13 +2,16 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  DEFAULT_ROLE_DISCOUNT_LIMITS,
+  formatBDT,
   formatPercentBp,
   isPermission,
+  paisa,
+  parsePercentBp,
   textSchema,
   uuidv7,
+  type Paisa,
   type Permission,
-  type Role,
+  type RoleDiscountLimitsDto,
   type RoleDto,
 } from "@supershop/shared";
 import { Archive, ArchiveRestore, RotateCcw } from "lucide-react";
@@ -22,9 +25,11 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DocumentPage } from "@/components/document-page";
 import { applyServerErrors, describedBy, Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
+import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/page-header";
 import { ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
@@ -235,6 +240,166 @@ const CONFIRM_TEXT = {
 } as const;
 
 /** AUTH-07: one role — its permission matrix, details and history. */
+/** "5% a line (up to ৳500), 2% a bill" — a role's manual discount limits without a PIN. */
+function limitsText(limits: RoleDiscountLimitsDto): string {
+  const part = (bp: number, cap: number | null, what: string) =>
+    bp === 0
+      ? `none a ${what}`
+      : `${formatPercentBp(bp)}% a ${what}${cap === null ? "" : ` (up to ${formatBDT(paisa(cap))})`}`;
+  return `${part(limits.maxLineDiscountBp, limits.maxLineDiscountPaisa, "line")}, ${part(limits.maxBillDiscountBp, limits.maxBillDiscountPaisa, "bill")}`;
+}
+
+/**
+ * PRC-06, D-159 (Q-PR4, Q-P3a): the manual discount people with this role give at the counter
+ * before a manager's PIN is needed. Only the owner changes them: they widen what a role can give.
+ */
+function DiscountLimitsTab({ role, limits }: { role: RoleDto; limits: RoleDiscountLimitsDto }) {
+  const { me } = useSession();
+  const mutation = useRoleMutation();
+  const editable = Boolean(me?.isOwner) && !role.locked && role.isActive;
+  const [line, setLine] = useState(formatPercentBp(limits.maxLineDiscountBp));
+  const [bill, setBill] = useState(formatPercentBp(limits.maxBillDiscountBp));
+  const [lineCap, setLineCap] = useState<Paisa | null>(
+    limits.maxLineDiscountPaisa === null ? null : paisa(limits.maxLineDiscountPaisa),
+  );
+  const [billCap, setBillCap] = useState<Paisa | null>(
+    limits.maxBillDiscountPaisa === null ? null : paisa(limits.maxBillDiscountPaisa),
+  );
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = (body: RoleDiscountLimitsDto, done: string) =>
+    mutation.mutate(
+      {
+        id: role.id,
+        kind: "discountLimits",
+        body: { ...body, ifUnmodifiedSince: role.updatedAt },
+      },
+      {
+        onSuccess: () => toast.success(done),
+        onError: (error) =>
+          setProblem(
+            isStale(error)
+              ? "Someone else changed this role. Reload the page to see the latest limits."
+              : errorMessage(error),
+          ),
+      },
+    );
+  const bpOf = (text: string): number | null => {
+    try {
+      const bp = parsePercentBp(text.trim() === "" ? "0" : text);
+      return bp <= 10_000 ? bp : null;
+    } catch {
+      return null;
+    }
+  };
+  const defaults = role.defaultDiscountLimits ?? null;
+  return (
+    <form
+      noValidate
+      className="flex max-w-2xl flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const lineBp = bpOf(line);
+        const billBp = bpOf(bill);
+        if (lineBp === null || billBp === null) return setProblem("Percentages from 0 to 100");
+        setProblem(null);
+        save(
+          {
+            maxLineDiscountBp: lineBp,
+            maxBillDiscountBp: billBp,
+            maxLineDiscountPaisa: lineCap,
+            maxBillDiscountPaisa: billCap,
+          },
+          "Discount limits saved",
+        );
+      }}
+    >
+      <p className="text-sm text-muted-foreground">
+        A cashier with this role may give up to these discounts by hand; more needs a manager&apos;s
+        PIN. A user with several roles gets the largest. 0 means every manual discount needs a PIN.
+      </p>
+      {editable ? null : (
+        <Alert tone="info" title="Only the owner changes discount limits">
+          They widen what this role may give without a manager.
+        </Alert>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id="limit-line" label="On one line (%)" required>
+          <Input
+            id="limit-line"
+            inputMode="decimal"
+            value={line}
+            disabled={!editable}
+            onChange={(event) => setLine(event.target.value)}
+          />
+        </Field>
+        <Field id="limit-line-cap" label="On one line, at most" hint="Empty: no taka cap">
+          <MoneyInput
+            id="limit-line-cap"
+            value={lineCap}
+            onChange={setLineCap}
+            disabled={!editable}
+          />
+        </Field>
+        <Field id="limit-bill" label="On the whole bill (%)" required>
+          <Input
+            id="limit-bill"
+            inputMode="decimal"
+            value={bill}
+            disabled={!editable}
+            onChange={(event) => setBill(event.target.value)}
+          />
+        </Field>
+        <Field id="limit-bill-cap" label="On the whole bill, at most" hint="Empty: no taka cap">
+          <MoneyInput
+            id="limit-bill-cap"
+            value={billCap}
+            onChange={setBillCap}
+            disabled={!editable}
+          />
+        </Field>
+      </div>
+      {defaults ? (
+        <p className="text-sm text-muted-foreground">
+          Default for this role: {limitsText(defaults)}.
+        </p>
+      ) : null}
+      {problem ? <FormError message={problem} /> : null}
+      {editable ? (
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={mutation.isPending}>
+            Save limits
+          </Button>
+          {defaults ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => {
+                setLine(formatPercentBp(defaults.maxLineDiscountBp));
+                setBill(formatPercentBp(defaults.maxBillDiscountBp));
+                setLineCap(
+                  defaults.maxLineDiscountPaisa === null
+                    ? null
+                    : paisa(defaults.maxLineDiscountPaisa),
+                );
+                setBillCap(
+                  defaults.maxBillDiscountPaisa === null
+                    ? null
+                    : paisa(defaults.maxBillDiscountPaisa),
+                );
+                save(defaults, "Discount limits back to the default");
+              }}
+            >
+              <RotateCcw aria-hidden />
+              Reset to default
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </form>
+  );
+}
+
 export function RolePage({ id }: { id: string }) {
   const role = useRole(id);
   const { can } = useSession();
@@ -263,11 +428,6 @@ export function RolePage({ id }: { id: string }) {
     changedFromDefault !== null &&
     changedFromDefault.added.length + changedFromDefault.removed.length > 0;
 
-  /** PRC-06, D-159: the manual discount a system role gives before a manager's PIN is needed. */
-  const discountDefaults =
-    data.isSystem && data.audience === "staff"
-      ? DEFAULT_ROLE_DISCOUNT_LIMITS[data.key as Role]
-      : undefined;
   return (
     <>
       <DocumentPage
@@ -293,13 +453,8 @@ export function RolePage({ id }: { id: string }) {
           ...(changedFromDefault
             ? [{ label: "Defaults", value: differs ? "changed" : "unchanged" }]
             : []),
-          ...(discountDefaults
-            ? [
-                {
-                  label: "Discount without a PIN",
-                  value: `${formatPercentBp(discountDefaults.lineBp)}% a line, ${formatPercentBp(discountDefaults.billBp)}% a bill`,
-                },
-              ]
+          ...(data.discountLimits && data.audience === "staff"
+            ? [{ label: "Discount without a PIN", value: limitsText(data.discountLimits) }]
             : []),
         ]}
         actions={
@@ -343,6 +498,21 @@ export function RolePage({ id }: { id: string }) {
             label: "Permissions",
             content: <PermissionsTab key={data.updatedAt} role={data} canManage={canManage} />,
           },
+          ...(data.audience === "staff" && data.discountLimits
+            ? [
+                {
+                  value: "discounts",
+                  label: "Discount limits",
+                  content: (
+                    <DiscountLimitsTab
+                      key={data.updatedAt}
+                      role={data}
+                      limits={data.discountLimits}
+                    />
+                  ),
+                },
+              ]
+            : []),
           {
             value: "details",
             label: "Details",
