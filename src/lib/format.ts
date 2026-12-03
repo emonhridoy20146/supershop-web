@@ -43,6 +43,11 @@ export function formatDateTime(value: string | Date): string {
   return `${dateFormat.format(date)}, ${timeFormat.format(date)}`;
 }
 
+/** "3:45 PM" in Dhaka. */
+export function formatTime(value: string | Date): string {
+  return timeFormat.format(toDate(value));
+}
+
 /** "5 min ago" within the last 24 hours, otherwise the date-time. */
 export function formatRelative(value: string | Date, now: Date = new Date()): string {
   const date = toDate(value);
