@@ -3,6 +3,7 @@
 import {
   BookText,
   Calculator,
+  Factory,
   FileBadge,
   FileStack,
   FileText,
@@ -28,6 +29,7 @@ const TABS: readonly SectionTab[] = [
   { href: "/vat/input-credit", label: "Input credit", icon: ShieldCheck },
   { href: "/vat/adjustments", label: "Adjustments", icon: Scale },
   { href: "/vat/notes", label: "Credit and debit notes", icon: FileText },
+  { href: "/vat/coefficients", label: "Mushak 4.3", icon: Factory },
 ];
 
 export function VatNav() {
