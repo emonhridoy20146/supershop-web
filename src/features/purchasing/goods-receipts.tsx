@@ -87,6 +87,8 @@ import { useSupplier } from "@/features/suppliers/api";
 import { ApiError, api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { purchasingKeys, usePurchaseOrder, usePurchasingMutation } from "./api";
+import { LabelChecksPanel, useLabelChecks } from "./label-checks";
+import { issueText, labelRefusalOf, labelSummary } from "./label-model";
 import { orderNumber } from "./purchase-orders";
 import {
   ReceiptLinesEditor,
@@ -917,6 +919,8 @@ function PostDialog({
   /** CAT-15: serial-tracked lines the server asked serials for, one per piece. */
   const [asked, setAsked] = useState<readonly { itemId: string; required: number }[]>([]);
   const [serialTexts, setSerialTexts] = useState<Record<string, string>>({});
+  /** PUR-12: lines the server refused to post for their labels. */
+  const [labelRefusal, setLabelRefusal] = useState<ReturnType<typeof labelRefusalOf>>(null);
   const warnings = extra ?? receipt.warnings;
   const serialProblems = Object.fromEntries(
     asked.flatMap((entry) => {
@@ -934,6 +938,7 @@ function PostDialog({
       setExtra(null);
       setAsked([]);
       setSerialTexts({});
+      setLabelRefusal(null);
     }
     onOpenChange(next);
   };
@@ -1004,6 +1009,9 @@ function PostDialog({
                     );
                     setError(null);
                     return;
+                  }
+                  if (failure instanceof ApiError && failure.rule === "LABEL_CHECK") {
+                    setLabelRefusal(labelRefusalOf(failure.details));
                   }
                   setError(errorMessage(failure));
                 },
@@ -1084,6 +1092,27 @@ function PostDialog({
           {error ? (
             <p role="alert" className="text-sm font-medium text-destructive-strong">
               {error}
+            </p>
+          ) : null}
+          {labelRefusal && labelRefusal.nonCompliantLines.length > 0 ? (
+            <ul
+              className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md border border-destructive/40 p-3 text-sm"
+              aria-label="Label problems"
+            >
+              {labelRefusal.nonCompliantLines.map((entry) => (
+                <li key={entry.lineNo}>
+                  <span className="font-medium">Line {entry.lineNo}</span>
+                  <span className="block text-muted-foreground">
+                    {entry.issues.map(issueText).join("; ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {labelRefusal ? (
+            <p className="text-sm text-muted-foreground">
+              Open the Labels tab to check or fix them; a line that cannot pass is removed from the
+              draft and returned to the supplier.
             </p>
           ) : null}
           <DialogFooter>
@@ -1274,6 +1303,7 @@ export function GoodsReceiptPage({ id }: { id: string }) {
   const router = useRouter();
   const { can } = useSession();
   const receipt = useReceipt(id);
+  const labels = useLabelChecks(id);
   const mutation = usePurchasingMutation();
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [posting, setPosting] = useState(false);
@@ -1585,6 +1615,13 @@ export function GoodsReceiptPage({ id }: { id: string }) {
                 </ol>
               </div>
             ),
+          },
+          {
+            value: "labels",
+            label: labels.data
+              ? `Labels (${labelSummary(data.lines, labels.data).checked}/${data.lines.length})`
+              : "Labels",
+            content: <LabelChecksPanel receipt={data} />,
           },
           {
             value: "papers",

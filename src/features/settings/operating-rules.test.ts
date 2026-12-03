@@ -1,6 +1,6 @@
 import { paisa } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
-import { kindOf, parseSettingInput } from "./operating-rules";
+import { kindOf, parseSettingInput, settingDescription } from "./operating-rules";
 import { geofenceOf } from "./structured-settings";
 
 describe("kindOf", () => {
@@ -123,5 +123,36 @@ describe("phone clock-in area (HRM-04)", () => {
       expect(parseSettingInput("hr.clockInGeofence", "geofence", "", null, area).error).toMatch(
         /^Latitude 20–27/,
       );
+  });
+});
+
+describe("purchasing rules (PUR-12, PUR-13)", () => {
+  it("edits the grade prices as percentages and the bad-label rule as a choice", () => {
+    expect(kindOf("purchasing.farmGradeFactorsBp", { A: 10_000, B: 9_000, C: 7_500 })).toBe(
+      "grades",
+    );
+    expect(kindOf("purchasing.labelNonCompliance", "quarantine")).toBe("choice");
+    expect(
+      parseSettingInput("purchasing.farmGradeFactorsBp", "grades", "", null, {
+        A: 10_000,
+        B: 9_250,
+        C: 7_000,
+      }),
+    ).toEqual({ value: { A: 10_000, B: 9_250, C: 7_000 } });
+    expect(
+      parseSettingInput("purchasing.farmGradeFactorsBp", "grades", "", null, {
+        A: Number.NaN,
+        B: 9_000,
+        C: 7_500,
+      }).error,
+    ).toBe("Write each grade as a percentage from 0 to 200");
+  });
+
+  it("shows descriptions without feature codes or storage units", () => {
+    expect(
+      settingDescription(
+        "PUR-13: what each grade pays, as a share of the day's benchmark price (10,000 = the full benchmark).",
+      ),
+    ).toBe("What each grade pays, as a share of the day's benchmark price.");
   });
 });

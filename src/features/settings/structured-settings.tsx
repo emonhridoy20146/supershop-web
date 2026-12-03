@@ -8,6 +8,10 @@ import {
   type PaymentAccountMethod,
   type FileDto,
   type PaymentMethod,
+  FARM_GRADES,
+  formatPercentBp,
+  parsePercentBp,
+  type FarmGradeFactors,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
@@ -447,6 +451,58 @@ export function GeofenceEditor({
           </span>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** The typed percentages as grade factors; a value that is not a percentage stays NaN for the schema to refuse. */
+export function gradeFactorsOf(
+  texts: Readonly<Record<keyof FarmGradeFactors, string>>,
+): FarmGradeFactors {
+  const factor = (text: string) => {
+    try {
+      return parsePercentBp(text);
+    } catch {
+      return Number.NaN;
+    }
+  };
+  return { A: factor(texts.A), B: factor(texts.B), C: factor(texts.C) };
+}
+
+/** PUR-13: what each farm-produce grade pays, as a percentage of the day's benchmark price. */
+export function GradeFactorsEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: FarmGradeFactors;
+  onChange: (value: FarmGradeFactors) => void;
+  disabled?: boolean;
+}) {
+  const [texts, setTexts] = useState<Record<keyof FarmGradeFactors, string>>(() => ({
+    A: formatPercentBp(value.A),
+    B: formatPercentBp(value.B),
+    C: formatPercentBp(value.C),
+  }));
+  return (
+    <div id={id} className="grid w-full gap-2 sm:grid-cols-3">
+      {FARM_GRADES.map((grade) => (
+        <label key={grade} className="flex flex-col gap-1 text-sm">
+          Grade {grade} (% of benchmark)
+          <Input
+            inputMode="decimal"
+            value={texts[grade]}
+            disabled={disabled}
+            onChange={(event) => {
+              const next = { ...texts, [grade]: event.target.value };
+              setTexts(next);
+              onChange(gradeFactorsOf(next));
+            }}
+          />
+        </label>
+      ))}
     </div>
   );
 }

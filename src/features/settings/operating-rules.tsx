@@ -14,6 +14,8 @@ import {
   type Paisa,
   type SettingDto,
   type SettingGroup,
+  FARM_GRADES,
+  type FarmGradeFactors,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, RotateCcw } from "lucide-react";
@@ -37,6 +39,7 @@ import {
   AccountsEditor,
   ImageEditor,
   GeofenceEditor,
+  GradeFactorsEditor,
   ImagesEditor,
   MethodsEditor,
   type Geofence,
@@ -123,7 +126,8 @@ type Kind =
   | "warehouse"
   | "images"
   | "qrImages"
-  | "geofence";
+  | "geofence"
+  | "grades";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -172,6 +176,8 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "inventory.replenishFromWarehouseId") return "warehouse";
   if (key === "display.idleImageFileIds") return "images";
   if (key === "hr.clockInGeofence") return "geofence";
+  if (key === "purchasing.farmGradeFactorsBp") return "grades";
+  if (key === "purchasing.labelNonCompliance") return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
   if (key.endsWith("Paisa")) return "money";
@@ -189,6 +195,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "images",
   "qrImages",
   "geofence",
+  "grades",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -213,6 +220,10 @@ const CHOICES: Readonly<Record<string, readonly { value: string; label: string }
   "pos.scaleBarcodeValue": [
     { value: "weight", label: "The weight" },
     { value: "price", label: "The price" },
+  ],
+  "purchasing.labelNonCompliance": [
+    { value: "quarantine", label: "Quarantine them" },
+    { value: "block", label: "Refuse to post" },
   ],
 };
 
@@ -264,11 +275,20 @@ export function parseSettingInput(
         error:
           "Latitude 20–27, longitude 88–93 and a radius of 20–2,000 metres, or clear all three",
       };
+    if (kind === "grades") return { error: "Write each grade as a percentage from 0 to 200" };
     if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
     if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
     return { error: issue?.message ?? "Check the value" };
   }
   return { value: parsed.data };
+}
+
+/** The description as shown: no feature code in front, no storage units the editor hides. */
+export function settingDescription(text: string): string {
+  const plain = text
+    .replace(/^[A-Z]{2,4}-\d+:\s*/, "")
+    .replace(/\s*\((basis points|10,000 = the full benchmark)\)/, "");
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
 function show(setting: SettingDto, value: unknown) {
@@ -286,6 +306,10 @@ function show(setting: SettingDto, value: unknown) {
   if (kind === "geofence") {
     const area = value as Geofence | null;
     return area ? `${area.radiusMeters} m around ${area.lat}, ${area.lng}` : "Not set";
+  }
+  if (kind === "grades") {
+    const factors = value as FarmGradeFactors;
+    return FARM_GRADES.map((grade) => `${grade} ${formatPercentBp(factors[grade])}%`).join(" · ");
   }
   if (kind === "images" || kind === "qrImages") {
     const count = (value as unknown[]).length;
@@ -376,9 +400,7 @@ function SettingRow({
         <label htmlFor={id} className="text-sm font-medium">
           {setting.label}
         </label>
-        <p className="text-sm text-muted-foreground">
-          {setting.description.replace(/\s*\(basis points\)/, "")}
-        </p>
+        <p className="text-sm text-muted-foreground">{settingDescription(setting.description)}</p>
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {setting.source === "branch" ? (
             <Badge tone="info">This branch</Badge>
@@ -468,6 +490,16 @@ function SettingRow({
               <GeofenceEditor
                 id={id}
                 value={structured as Geofence | null}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "grades" ? (
+              <GradeFactorsEditor
+                id={id}
+                value={structured as FarmGradeFactors}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);
@@ -644,7 +676,7 @@ export function OperatingRules() {
                           <div className="flex min-w-0 flex-col gap-1">
                             <span className="text-sm font-medium">{setting.label}</span>
                             <p className="text-sm text-muted-foreground">
-                              {setting.description.replace(/\s*\(basis points\)/, "")}
+                              {settingDescription(setting.description)}
                             </p>
                           </div>
                           <Button asChild variant="outline" size="sm" className="self-start">
