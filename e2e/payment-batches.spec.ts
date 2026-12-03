@@ -152,17 +152,34 @@ test("batch → rails → approved by another → bank file → bank's answer", 
   );
   const refOf = (id: string) =>
     lines.lines.find((line) => line.supplier.id === id)?.reference ?? "";
+  // First the bank confirms Acme's transfer; a return needs its reason.
   await page.getByRole("button", { name: "Record the bank's answer" }).click();
   const answer = page.getByRole("dialog");
-  await answer.getByRole("combobox", { name: `Answer for ${refOf(acme.id)}` }).click();
-  await page.getByRole("option", { name: "Paid", exact: true }).click();
   await answer.getByRole("combobox", { name: `Answer for ${refOf(bengal.id)}` }).click();
   await page.getByRole("option", { name: "Returned", exact: true }).click();
   await answer.getByRole("button", { name: "Record answer" }).click();
   await expect(answer.getByText(`Give the bank's reason for ${refOf(bengal.id)}`)).toBeVisible();
-  await answer.getByLabel(`Reason for ${refOf(bengal.id)}`).fill("Account closed");
+  await answer.getByRole("combobox", { name: `Answer for ${refOf(bengal.id)}` }).click();
+  await page.getByRole("option", { name: "No answer yet" }).click();
+  await answer.getByRole("combobox", { name: `Answer for ${refOf(acme.id)}` }).click();
+  await page.getByRole("option", { name: "Paid", exact: true }).click();
   await answer.getByRole("button", { name: "Record answer" }).click();
   await expect(page.getByText("The bank's answer is recorded")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: acme.name })).toContainText("Paid");
+  await expect(page.getByText("Sent to the bank").first()).toBeVisible();
+
+  // Then its return file: Bengal's transfer came back, and a line from another batch is named.
+  await page.getByRole("button", { name: "Record the bank's answer" }).click();
+  await answer.getByLabel("Return file").setInputFiles({
+    name: "returns.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      `reference,status,reason\r\n${refOf(bengal.id)},returned,Account closed\r\nPB-OTHER-1,paid,\r\n`,
+    ),
+  });
+  await answer.getByRole("button", { name: "Upload return file" }).click();
+  await expect(page.getByText("Not in this batch: PB-OTHER-1")).toBeVisible();
+  await expect(page.getByText("The bank's answer is recorded").first()).toBeVisible();
   await expect(page.getByText("Settled").first()).toBeVisible();
   const bengalRow = page.getByRole("row").filter({ hasText: bengal.name });
   await expect(bengalRow).toContainText("Returned");
