@@ -1,6 +1,7 @@
 import { paisa } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import { kindOf, parseSettingInput } from "./operating-rules";
+import { geofenceOf } from "./structured-settings";
 
 describe("kindOf", () => {
   it("picks the editor from the key and default value", () => {
@@ -94,5 +95,33 @@ describe("account lines", () => {
         { method: "bkash", label: "", number: "01711000000" },
       ]).error,
     ).toBe("Line 1: give it a label");
+  });
+});
+
+describe("phone clock-in area (HRM-04)", () => {
+  it("is edited as a geofence", () => {
+    expect(kindOf("hr.clockInGeofence", null)).toBe("geofence");
+  });
+
+  it("takes a point in Bangladesh and a radius, or nothing", () => {
+    const area = geofenceOf("24.374", "88.601", "150");
+    expect(parseSettingInput("hr.clockInGeofence", "geofence", "", null, area)).toEqual({
+      value: { lat: 24.374, lng: 88.601, radiusMeters: 150 },
+    });
+    expect(geofenceOf(" ", "", "")).toBeNull();
+    expect(parseSettingInput("hr.clockInGeofence", "geofence", "", null, null)).toEqual({
+      value: null,
+    });
+  });
+
+  it("refuses a half-filled or out-of-country area", () => {
+    for (const area of [
+      geofenceOf("24.374", "", "150"),
+      geofenceOf("51.5", "88.6", "150"),
+      geofenceOf("24.3", "88.6", "5"),
+    ])
+      expect(parseSettingInput("hr.clockInGeofence", "geofence", "", null, area).error).toMatch(
+        /^Latitude 20–27/,
+      );
   });
 });

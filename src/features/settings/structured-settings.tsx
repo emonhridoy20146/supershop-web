@@ -10,8 +10,9 @@ import {
   type PaymentMethod,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ImageIcon, Plus, Trash2 } from "lucide-react";
+import { ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
+import { useState } from "react";
 import { ImageUploadButton } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -333,6 +334,119 @@ export function QrImagesEditor({
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** HRM-04: where staff may clock in from a phone — a point and a radius; none means "anywhere, with approval". */
+export interface Geofence {
+  readonly lat: number;
+  readonly lng: number;
+  readonly radiusMeters: number;
+}
+
+/** The typed fields as a geofence; null when all are empty. A field that is not a number stays NaN for the schema to refuse. */
+export function geofenceOf(lat: string, lng: string, radius: string): Geofence | null {
+  if (lat.trim() === "" && lng.trim() === "" && radius.trim() === "") return null;
+  const number = (text: string) => (text.trim() === "" ? Number.NaN : Number(text.trim()));
+  return { lat: number(lat), lng: number(lng), radiusMeters: number(radius) };
+}
+
+export function GeofenceEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: Geofence | null;
+  onChange: (value: Geofence | null) => void;
+  disabled?: boolean;
+}) {
+  const [lat, setLat] = useState(value ? String(value.lat) : "");
+  const [lng, setLng] = useState(value ? String(value.lng) : "");
+  const [radius, setRadius] = useState(value ? String(value.radiusMeters) : "");
+  const [locating, setLocating] = useState<string | null>(null);
+  const update = (next: { lat?: string; lng?: string; radius?: string }) => {
+    const values = { lat, lng, radius, ...next };
+    setLat(values.lat);
+    setLng(values.lng);
+    setRadius(values.radius);
+    onChange(geofenceOf(values.lat, values.lng, values.radius));
+  };
+  const here = () => {
+    if (!("geolocation" in navigator)) return setLocating("This device cannot share its location.");
+    setLocating("Finding this device…");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(null);
+        update({
+          lat: position.coords.latitude.toFixed(6),
+          lng: position.coords.longitude.toFixed(6),
+          radius: radius || "100",
+        });
+      },
+      () => setLocating("The location was not shared."),
+      { enableHighAccuracy: true, timeout: 15_000 },
+    );
+  };
+  return (
+    <div id={id} className="flex w-full flex-col gap-2">
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="flex flex-col gap-1 text-sm">
+          Latitude
+          <Input
+            inputMode="decimal"
+            value={lat}
+            placeholder="e.g. 24.374"
+            disabled={disabled}
+            onChange={(event) => update({ lat: event.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Longitude
+          <Input
+            inputMode="decimal"
+            value={lng}
+            placeholder="e.g. 88.601"
+            disabled={disabled}
+            onChange={(event) => update({ lng: event.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Radius (metres)
+          <Input
+            inputMode="numeric"
+            value={radius}
+            placeholder="e.g. 100"
+            disabled={disabled}
+            onChange={(event) => update({ radius: event.target.value })}
+          />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={here} disabled={disabled}>
+          <MapPin aria-hidden />
+          Use this device&apos;s location
+        </Button>
+        {lat || lng || radius ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => update({ lat: "", lng: "", radius: "" })}
+            disabled={disabled}
+          >
+            <Trash2 aria-hidden />
+            Clear
+          </Button>
+        ) : null}
+        {locating ? (
+          <span className="text-xs text-muted-foreground" role="status">
+            {locating}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

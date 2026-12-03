@@ -36,8 +36,10 @@ import { SelectControl } from "./form-controls";
 import {
   AccountsEditor,
   ImageEditor,
+  GeofenceEditor,
   ImagesEditor,
   MethodsEditor,
+  type Geofence,
   QrImagesEditor,
   type QrImage,
 } from "./structured-settings";
@@ -80,6 +82,10 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
       description:
         "Whether a branch sells online, store pickup, and how much stock is held back from the website.",
     },
+    hr: {
+      title: "Staff and attendance",
+      description: "When a clock-in counts as late, and where staff may clock in from a phone.",
+    },
     sms: {
       title: "SMS",
       description:
@@ -98,6 +104,7 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "payments",
   "display",
   "online",
+  "hr",
   "sms",
 ];
 
@@ -115,7 +122,8 @@ type Kind =
   | "image"
   | "warehouse"
   | "images"
-  | "qrImages";
+  | "qrImages"
+  | "geofence";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -163,6 +171,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "display.logoFileId") return "image";
   if (key === "inventory.replenishFromWarehouseId") return "warehouse";
   if (key === "display.idleImageFileIds") return "images";
+  if (key === "hr.clockInGeofence") return "geofence";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
   if (key.endsWith("Paisa")) return "money";
@@ -179,6 +188,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "image",
   "images",
   "qrImages",
+  "geofence",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -249,6 +259,11 @@ export function parseSettingInput(
             : issue.message;
       return { error: `Line ${Number(issue.path[0]) + 1}: ${message}` };
     }
+    if (kind === "geofence")
+      return {
+        error:
+          "Latitude 20–27, longitude 88–93 and a radius of 20–2,000 metres, or clear all three",
+      };
     if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
     if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
     return { error: issue?.message ?? "Check the value" };
@@ -268,6 +283,10 @@ function show(setting: SettingDto, value: unknown) {
   if (kind === "longtext") return String(value) || "(empty)";
   if (kind === "image") return value ? "A picture" : "None";
   if (kind === "warehouse") return value ? "A warehouse" : "None";
+  if (kind === "geofence") {
+    const area = value as Geofence | null;
+    return area ? `${area.radiusMeters} m around ${area.lat}, ${area.lng}` : "Not set";
+  }
   if (kind === "images" || kind === "qrImages") {
     const count = (value as unknown[]).length;
     return count === 0 ? "None" : `${count} picture${count === 1 ? "" : "s"}`;
@@ -445,6 +464,16 @@ function SettingRow({
                 }}
                 disabled={!editable}
               />
+            ) : kind === "geofence" ? (
+              <GeofenceEditor
+                id={id}
+                value={structured as Geofence | null}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
             ) : kind === "longtext" ? (
               <Textarea
                 id={id}
@@ -469,7 +498,7 @@ function SettingRow({
                 className="md:w-40"
               />
             ) : kind === "warehouse" ? (
-              <div className="w-full md:w-56">
+              <div className="min-w-0 flex-1 md:w-56 md:flex-none">
                 <WarehouseSelect
                   id={id}
                   value={text}

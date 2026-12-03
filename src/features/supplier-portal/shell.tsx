@@ -30,8 +30,14 @@ export interface PortalNavItem {
   readonly icon: LucideIcon;
 }
 
-/** The portal's sections; products only when the shop shares stock and sales (SUP-06). */
-export function portalNav(showStock: boolean): PortalNavItem[] {
+/**
+ * The portal's sections; products only when the shop shares stock and sales (SUP-06), and
+ * consignment unless the supplier is known not to consign (SRM-09).
+ */
+export function portalNav(
+  showStock: boolean,
+  isConsignment: boolean | undefined = undefined,
+): PortalNavItem[] {
   return [
     { href: "/supplier", label: "Overview", icon: LayoutDashboard },
     { href: "/supplier/orders", label: "Orders", icon: ClipboardList },
@@ -40,7 +46,9 @@ export function portalNav(showStock: boolean): PortalNavItem[] {
     { href: "/supplier/returns", label: "Returns", icon: Undo2 },
     { href: "/supplier/payments", label: "Payments", icon: Wallet },
     { href: "/supplier/statement", label: "Statement", icon: BookText },
-    { href: "/supplier/consignment", label: "Consignment", icon: PackageOpen },
+    ...(isConsignment === false
+      ? []
+      : [{ href: "/supplier/consignment", label: "Consignment", icon: PackageOpen }]),
     { href: "/supplier/documents", label: "Documents", icon: FileBadge2 },
     ...(showStock ? [{ href: "/supplier/products", label: "Products", icon: PackageSearch }] : []),
   ];
@@ -92,7 +100,7 @@ export function SupplierShell({ children }: { children: ReactNode }) {
         />
       </div>
     );
-  const nav = portalNav(supplier.data?.showStock ?? false);
+  const nav = portalNav(supplier.data?.showStock ?? false, supplier.data?.isConsignment);
   return (
     <div className="flex min-h-dvh flex-col bg-muted/30">
       <header className="border-b bg-background">

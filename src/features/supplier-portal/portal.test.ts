@@ -19,6 +19,14 @@ describe("portal navigation", () => {
     expect(portalNav(true).at(-1)?.href).toBe("/supplier/products");
   });
 
+  it("hides consignment only from a supplier known not to consign", () => {
+    const hrefs = (isConsignment: boolean | undefined) =>
+      portalNav(false, isConsignment).map((item) => item.href);
+    expect(hrefs(false)).not.toContain("/supplier/consignment");
+    expect(hrefs(true)).toContain("/supplier/consignment");
+    expect(hrefs(undefined)).toContain("/supplier/consignment");
+  });
+
   it("marks the overview only on itself and a section on its sub-pages", () => {
     expect(isCurrent("/supplier", "/supplier")).toBe(true);
     expect(isCurrent("/supplier", "/supplier/bills")).toBe(false);
