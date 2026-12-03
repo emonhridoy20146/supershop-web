@@ -295,6 +295,9 @@ export function ExpensePage({ id }: { id: string }) {
           { label: "Category", value: data.category.name },
           { label: "Date", value: formatDate(data.businessDate) },
           { label: "Amount", value: <Money value={paisa(data.amountPaisa)} /> },
+          ...(data.costCentre
+            ? [{ label: "Cost centre", value: `${data.costCentre.code} · ${data.costCentre.name}` }]
+            : []),
         ]}
         actions={
           !reversed && can("expense.manage")

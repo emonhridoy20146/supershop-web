@@ -180,7 +180,11 @@ export function ReportView({ reportKey }: { reportKey: string }) {
   const [params, setParams] = useQueryStates(REPORT_PARAMS, { history: "replace" });
   const [downloading, setDownloading] = useState(false);
   const takes = new Set(definition?.filters ?? []);
-  const allowed = definition ? can(REPORT_GROUP_PERMISSIONS[definition.group]) : false;
+  // A report may name a permission of its own on top of its group's (consolidation, FIN-06).
+  const allowed = definition
+    ? can(REPORT_GROUP_PERMISSIONS[definition.group]) &&
+      (!("permission" in definition) || !definition.permission || can(definition.permission))
+    : false;
   const query = definition ? reportQuery(definition, params, today) : {};
   const missing = definition ? missingFilter(definition, params) : null;
   const report = useQuery({
@@ -216,7 +220,11 @@ export function ReportView({ reportKey }: { reportKey: string }) {
           breadcrumbs={[{ label: "Reports", href: "/reports" }, { label: definition.title }]}
         />
         <Alert tone="warning" title="Not in your role">
-          This report needs the permission to see {definition.group} reports.
+          This report needs the permission to see {definition.group} reports
+          {"permission" in definition && definition.permission === "consolidation.view"
+            ? " and consolidated reports, and access to every branch"
+            : ""}
+          .
         </Alert>
       </>
     );

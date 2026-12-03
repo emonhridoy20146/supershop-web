@@ -18,7 +18,7 @@ export const financeKeys = {
 export function useFinanceMutation<T = unknown>() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { method: "post" | "patch"; path: string; body?: unknown }) =>
+    mutationFn: (input: { method: "post" | "patch" | "put"; path: string; body?: unknown }) =>
       api[input.method]<T>(input.path, input.body),
     onSuccess: () =>
       Promise.all(

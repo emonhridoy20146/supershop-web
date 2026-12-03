@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
 import { ledgerKeys, useChartAccounts, useLedgerMutation } from "@/features/expenses/api";
+import { CostCentreSelect } from "@/features/finance/cost-centres";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -112,6 +113,8 @@ export interface DraftLine {
   readonly debitPaisa: Paisa | null;
   readonly creditPaisa: Paisa | null;
   readonly memo: string;
+  /** FIN-05: optional, for income and expense lines. */
+  readonly costCentreId: string;
 }
 
 export const emptyLine = (): DraftLine => ({
@@ -120,6 +123,7 @@ export const emptyLine = (): DraftLine => ({
   debitPaisa: null,
   creditPaisa: null,
   memo: "",
+  costCentreId: "",
 });
 
 /** Debit and credit totals of the lines and what is out of balance (debits less credits). */
@@ -431,6 +435,11 @@ export function JournalEntryPage({ id }: { id: string }) {
                           <TableCell>
                             <span className="font-mono text-sm">{line.account.code}</span>{" "}
                             {line.account.name}
+                            {line.costCentre ? (
+                              <span className="block text-xs text-muted-foreground">
+                                Cost centre {line.costCentre.code} · {line.costCentre.name}
+                              </span>
+                            ) : null}
                           </TableCell>
                           <TableCell className="text-sm">{line.memo ?? "—"}</TableCell>
                           <TableCell className="text-right">
@@ -530,6 +539,10 @@ export function JournalEntryNew() {
   const mutation = useLedgerMutation();
   const accounts = useChartAccounts();
   const choices = journalAccounts(accounts.data ?? []);
+  const profitAndLoss = (accountId: string) => {
+    const type = choices.find((account) => account.id === accountId)?.type;
+    return type === "income" || type === "expense";
+  };
   const today = businessDateOf(new Date());
   const [id] = useState(() => uuidv7());
   const [date, setDate] = useState(today);
@@ -571,6 +584,9 @@ export function JournalEntryNew() {
             debitPaisa: line.debitPaisa ?? 0,
             creditPaisa: line.creditPaisa ?? 0,
             ...(line.memo.trim() ? { memo: line.memo.trim() } : {}),
+            ...(line.costCentreId && profitAndLoss(line.accountId)
+              ? { costCentreId: line.costCentreId }
+              : {}),
           })),
         },
       })
@@ -679,7 +695,7 @@ export function JournalEntryNew() {
             {lines.map((line, index) => (
               <li
                 key={line.key}
-                className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,2fr)_9rem_9rem_minmax(0,1.5fr)_auto] md:items-end"
+                className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,2fr)_9rem_9rem_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] md:items-end"
               >
                 <Field id={`line-account-${line.key}`} label={`Line ${index + 1} account`}>
                   <SelectControl
@@ -724,6 +740,20 @@ export function JournalEntryNew() {
                     value={line.memo}
                     onChange={(event) => setLine(line.key, { memo: event.target.value })}
                   />
+                </Field>
+                <Field id={`line-centre-${line.key}`} label="Cost centre">
+                  {profitAndLoss(line.accountId) ? (
+                    <CostCentreSelect
+                      id={`line-centre-${line.key}`}
+                      value={line.costCentreId}
+                      branchId={branchId || null}
+                      onChange={(costCentreId) => setLine(line.key, { costCentreId })}
+                    />
+                  ) : (
+                    <p className="flex h-10 items-center text-xs text-muted-foreground">
+                      Income and expense lines only
+                    </p>
+                  )}
                 </Field>
                 <Button
                   type="button"

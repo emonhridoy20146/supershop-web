@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { CostCentreSelect } from "@/features/finance/cost-centres";
 import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
@@ -86,6 +87,7 @@ export function ExpenseNew() {
   const [payee, setPayee] = useState("");
   const [staff, setStaff] = useState<{ id: string; name: string } | null>(null);
   const [note, setNote] = useState("");
+  const [costCentreId, setCostCentreId] = useState("");
   const [attachment, setAttachment] = useState<{ id: string; url: string } | null>(null);
   // After the first try, problems follow the fields as they are corrected.
   const [tried, setTried] = useState(false);
@@ -126,6 +128,7 @@ export function ExpenseNew() {
           ...(!forStaff && payee.trim() ? { payee: payee.trim() } : {}),
           ...(forStaff && staff ? { staffUserId: staff.id } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
+          ...(!forStaff && costCentreId ? { costCentreId } : {}),
           ...(attachment ? { attachmentFileId: attachment.id } : {}),
         },
       })
@@ -292,6 +295,20 @@ export function ExpenseNew() {
               onChange={(event) => setDate(event.target.value || today)}
             />
           </Field>
+          {forStaff ? null : (
+            <Field
+              id="expense-centre"
+              label="Cost centre"
+              hint="Optional: the department it is charged to"
+            >
+              <CostCentreSelect
+                id="expense-centre"
+                value={costCentreId}
+                branchId={activeBranch?.id ?? null}
+                onChange={setCostCentreId}
+              />
+            </Field>
+          )}
           <Field id="expense-note" label="Note" className="md:col-span-2">
             <Textarea
               id="expense-note"

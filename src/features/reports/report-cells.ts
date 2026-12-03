@@ -115,6 +115,7 @@ const GROUP_BY_LABELS: Readonly<Record<string, string>> = {
   brand: "By brand",
   supplier: "By supplier",
   month: "By month",
+  cost_centre: "By cost centre (departments)",
   none: "Whole period",
 };
 

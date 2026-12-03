@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, FileSpreadsheet, Landmark, Smartphone, Wallet } from "lucide-react";
+import { ArrowLeftRight, Coins, FileSpreadsheet, Landmark, Smartphone, Wallet } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
@@ -23,9 +23,15 @@ const BANK_TAB: SectionTab = {
   icon: FileSpreadsheet,
 };
 
+/** FIN-11: shown to those who keep the petty cash floats. */
+const PETTY_TAB: SectionTab = { href: "/cash/petty-cash", label: "Petty cash", icon: Coins };
+
 export function CashNav() {
   const { can } = useSession();
-  return (
-    <SectionTabs label="Cash and bank" tabs={can("bank_rec.manage") ? [...TABS, BANK_TAB] : TABS} />
-  );
+  const tabs = [
+    ...TABS,
+    ...(can("petty_cash.manage") ? [PETTY_TAB] : []),
+    ...(can("bank_rec.manage") ? [BANK_TAB] : []),
+  ];
+  return <SectionTabs label="Cash and bank" tabs={tabs} />;
 }
