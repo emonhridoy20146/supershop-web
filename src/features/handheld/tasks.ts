@@ -45,6 +45,12 @@ export const HANDHELD_TASKS: readonly HandheldTask[] = [
     anyOf: ["shipment.receive"],
   },
   {
+    href: "/m/farm",
+    label: "Farm produce",
+    description: "Weigh and grade a farmer's produce at today's benchmark price.",
+    anyOf: ["farm.collect"],
+  },
+  {
     href: "/m/count",
     label: "Count",
     description: "Count the bins of an open cycle count, place by place, and send it.",

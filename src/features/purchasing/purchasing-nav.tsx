@@ -15,6 +15,7 @@ import {
   PackageCheck,
   PackageOpen,
   PackageSearch,
+  Sprout,
   Undo2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -96,6 +97,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Consignment",
     icon: PackageOpen,
     anyOf: ["consignment.manage"],
+  },
+  {
+    href: "/purchasing/farm",
+    label: "Farm produce",
+    icon: Sprout,
+    anyOf: ["farm.manage", "farm.collect", "farm.payout"],
   },
   {
     href: "/purchasing/payments",

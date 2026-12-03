@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   PackageCheck,
+  Sprout,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -27,6 +28,7 @@ const ICONS: Readonly<Record<string, typeof House>> = {
   "/m/pick": ClipboardList,
   "/m/receive": PackageCheck,
   "/m/count": ClipboardCheck,
+  "/m/farm": Sprout,
 };
 
 /** Registers the staff service worker for `/m/` (installable, last screens readable offline). */

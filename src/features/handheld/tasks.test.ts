@@ -19,6 +19,9 @@ describe("handheld tasks", () => {
     expect(tasksFor((permission) => permission === "stock.count").map((task) => task.href)).toEqual(
       ["/m/count"],
     );
+    expect(
+      tasksFor((permission) => permission === "farm.collect").map((task) => task.href),
+    ).toEqual(["/m/farm"]);
     expect(tasksFor((permission) => permission === "hr.self").map((task) => task.href)).toEqual([
       "/m/me",
     ]);
