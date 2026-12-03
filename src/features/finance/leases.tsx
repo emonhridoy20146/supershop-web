@@ -6,6 +6,7 @@ import {
   uuidv7,
   formatPercentBp,
   type LeaseDto,
+  type LeaseRunResultDto,
   type LeaseTaxRowDto,
   type Paisa,
   type SupplierListItemDto,
@@ -276,7 +277,7 @@ export function LeasesList() {
 }
 
 function RunForm({ initial, onDone }: { initial?: string; onDone: () => void }) {
-  const mutation = useFinanceMutation<{ booked: string[] }>();
+  const mutation = useFinanceMutation<LeaseRunResultDto>();
   const [today] = useState(financeToday);
   const thisMonth = monthOf(today);
   const [month, setMonth] = useState(initial ?? previousMonth(thisMonth));
@@ -293,6 +294,17 @@ function RunForm({ initial, onDone }: { initial?: string; onDone: () => void }) 
               toast.success(
                 `${monthLabel(month)}: ${result.booked.length} lease${result.booked.length === 1 ? "" : "s"} booked`,
               );
+              // A lease with an earlier month still open is left for later, not booked out of order.
+              if (result.skipped.length > 0)
+                toast.warning(
+                  `Not booked: ${result.skipped
+                    .map(
+                      (entry) =>
+                        `${entry.code} (book ${monthLabel(entry.firstUnbookedMonth)} first)`,
+                    )
+                    .join(", ")}`,
+                  { duration: 15_000 },
+                );
               onDone();
             },
           },

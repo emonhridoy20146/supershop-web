@@ -112,6 +112,30 @@ test("lease → months booked in order → tax reconciliation; PSR; return; adva
       .getByRole("cell", { name: "Booked", exact: true }),
   ).toHaveCount(2);
 
+  // A second lease of the branch with its first month still open is skipped, not booked out of
+  // order, when the next month is run for every lease.
+  const second = `M${stamp.slice(-6)}`;
+  await owner.post("/leases", {
+    id: uuidv7(),
+    code: second,
+    description: "Back store room",
+    branchId: branch.id,
+    landlordId: landlord.id,
+    startOn: `${first}-01`,
+    termMonths: 6,
+    monthlyRentPaisa: 1_000_000,
+    discountRateBp: 1_000,
+  });
+  await clerk.goto("/accounting/leases");
+  await clerk.getByRole("button", { name: "Book a month" }).click();
+  const run = clerk.getByRole("dialog");
+  await run.locator("#lease-run-month").fill(month(-1));
+  await run.getByRole("button", { name: "Book" }).click();
+  await expect(clerk.getByText(`${monthName(month(-1))}: 0 leases booked`)).toBeVisible();
+  await expect(
+    clerk.getByText(`Not booked: ${second} (book ${monthName(first)} first)`),
+  ).toBeVisible();
+
   // The tax reconciliation: rent against depreciation and interest.
   const fiscal = (period: string) => {
     const [year, mm] = period.split("-").map(Number) as [number, number];
