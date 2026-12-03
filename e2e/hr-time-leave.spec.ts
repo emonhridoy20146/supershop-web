@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { apiOf, requirePassword, signIn, uuidv7 } from "./helpers";
+import { apiOf, e2eLeaveType, requirePassword, signIn, uuidv7 } from "./helpers";
 
 /**
  * Task 6.22 on API 6.16 (HRM-03, HRM-04, HRM-05, HRM-13): next week's roster for a new cashier
  * (six morning shifts, 48 hours); a 12-hour day is refused as over the legal limit; a day is
  * entered by hand and approved; a holiday is added and three days of leave around it count as
- * two, leaving 8 of 10.
+ * two, leaving 8 of 10 (the shared "E2E leave" kind; the holiday is removed again).
  */
 test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
 
@@ -104,20 +104,14 @@ test("roster → limits → attendance → holiday → leave", async ({ page }) 
   await expect(attendance).not.toContainText("Waiting for approval");
 
   // HRM-05: a holiday on the Monday, a kind of leave, and Sunday–Tuesday off counts two days.
-  const code = `T${stamp
-    .replace(/[^A-Z]/g, "")
-    .padEnd(3, "X")
-    .slice(0, 5)}`;
+  const { name: leaveType } = await e2eLeaveType(page);
   await page.goto("/hr/leave/types");
-  await page.getByRole("button", { name: "New kind" }).click();
-  const type = page.getByRole("dialog");
-  await type.locator("#type-code").fill(code);
-  await type.locator("#type-name").fill(`Test leave ${stamp}`);
-  await type.locator("#type-days").fill("10");
-  await type.getByRole("button", { name: "Add" }).click();
-  await expect(page.getByRole("list", { name: "Kinds of leave" })).toContainText(
-    `Test leave ${stamp}`,
-  );
+  await expect(
+    page
+      .getByRole("list", { name: "Kinds of leave" })
+      .getByRole("listitem")
+      .filter({ hasText: leaveType }),
+  ).toContainText("10 days a year");
 
   await page.goto("/hr/holidays");
   const year = Number(monday.slice(0, 4));
@@ -144,7 +138,7 @@ test("roster → limits → attendance → holiday → leave", async ({ page }) 
     await page.getByPlaceholder("Search…").fill(stamp);
     await page.getByRole("option", { name: new RegExp(name) }).click();
     await leave.getByRole("combobox", { name: /^Kind of leave/ }).click();
-    await page.getByRole("option", { name: `Test leave ${stamp}` }).click();
+    await page.getByRole("option", { name: leaveType, exact: true }).click();
     await leave.locator("#leave-from").fill(sunday);
     await leave.locator("#leave-to").fill(tuesday);
     await expect(leave.getByText("Counts as 2 days")).toBeVisible();
@@ -163,7 +157,7 @@ test("roster → limits → attendance → holiday → leave", async ({ page }) 
     const balance = page
       .getByRole("list", { name: /^Leave balance/ })
       .getByRole("listitem")
-      .filter({ hasText: `Test leave ${stamp}` });
+      .filter({ hasText: leaveType });
     await expect(balance).toContainText("8");
     await expect(balance).toContainText("of 10 left");
   } finally {

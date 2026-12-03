@@ -15,6 +15,12 @@ export interface HandheldTask {
  */
 export const HANDHELD_TASKS: readonly HandheldTask[] = [
   {
+    href: "/m/me",
+    label: "Me",
+    description: "Clock in and out, see your leave and ask for more.",
+    anyOf: ["hr.self"],
+  },
+  {
     href: "/m/delivery",
     label: "My deliveries",
     description: "Orders given to you: call, find the address, hand over, collect the cash.",

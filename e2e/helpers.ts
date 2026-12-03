@@ -218,3 +218,22 @@ export async function purchaser(browser: Browser, page: Page, branchId: string) 
   }
   return other;
 }
+
+/** The one kind of leave the HR specs share (10 days a year), made on first use. */
+export async function e2eLeaveType(page: Page): Promise<{ id: string; name: string }> {
+  const owner = apiOf(page, () => null);
+  const name = "E2E leave";
+  const types =
+    await owner.get<{ id: string; name: string; isActive: boolean }[]>("/leave-types?status=all");
+  const found = types.find((type) => type.name === name);
+  if (found) {
+    if (!found.isActive) await owner.patch(`/leave-types/${found.id}`, { isActive: true });
+    return found;
+  }
+  return owner.post<{ id: string; name: string }>("/leave-types", {
+    id: uuidv7(),
+    code: "EZE",
+    name,
+    daysPerYear: 10,
+  });
+}

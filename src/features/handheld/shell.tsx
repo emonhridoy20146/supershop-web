@@ -3,6 +3,7 @@
 import {
   ArrowDownToLine,
   Bike,
+  CircleUserRound,
   ClipboardCheck,
   ClipboardList,
   House,
@@ -20,6 +21,7 @@ import { cn } from "@/lib/cn";
 import { tasksFor } from "./tasks";
 
 const ICONS: Readonly<Record<string, typeof House>> = {
+  "/m/me": CircleUserRound,
   "/m/delivery": Bike,
   "/m/putaway": ArrowDownToLine,
   "/m/pick": ClipboardList,

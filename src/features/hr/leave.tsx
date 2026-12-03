@@ -74,9 +74,9 @@ export function LeaveStatusBadge({ status }: { status: LeaveRequestStatus }) {
   return <StatusBadge status={LEAVE_TONE[status]} label={LEAVE_STATUS_LABELS[status]} />;
 }
 
-const daysText = (days: number) => `${days} day${days === 1 ? "" : "s"}`;
+export const daysText = (days: number) => `${days} day${days === 1 ? "" : "s"}`;
 
-function dateRange(fromDate: string, toDate: string) {
+export function dateRange(fromDate: string, toDate: string) {
   return fromDate === toDate
     ? formatDate(fromDate)
     : `${formatDate(fromDate)} – ${formatDate(toDate)}`;
@@ -388,7 +388,7 @@ export function LeaveRequestsList({ mine = false }: { mine?: boolean }) {
   );
 }
 
-function LeaveForm({ mine, onDone }: { mine: boolean; onDone: () => void }) {
+export function LeaveForm({ mine, onDone }: { mine: boolean; onDone: () => void }) {
   const mutation = useHrMutation<LeaveRequestDto>();
   const types = useLeaveTypes();
   const [id] = useState(uuidv7);
