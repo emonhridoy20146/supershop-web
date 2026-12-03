@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 
 /** Shared steps for the end-to-end tests: sign-in, API set-up through the browser's session. */
@@ -236,4 +237,43 @@ export async function e2eLeaveType(page: Page): Promise<{ id: string; name: stri
     name,
     daysPerYear: 10,
   });
+}
+
+/** The API's log, where the development SMS provider prints each text (AUTH-13 codes). */
+const apiLog = () => process.env.E2E_API_LOG ?? "/tmp/api.log";
+
+/** Where the API log ends now, to read only what is written after. */
+export function apiLogMark(): number {
+  return existsSync(apiLog()) ? statSync(apiLog()).size : 0;
+}
+
+/** The newest 6-digit code the development SMS provider sent to a mobile after `from`. */
+export async function smsCodeAfter(from: number, phone: string): Promise<string> {
+  const last10 = phone.replace(/\D/g, "").slice(-10);
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const text = readFileSync(apiLog()).subarray(from).toString("utf8");
+    const codes = [...text.matchAll(/\[dev SMS to \+?(\d+)\][^\n]*?(\d{6})/g)]
+      .filter((match) => (match[1] ?? "").endsWith(last10))
+      .map((match) => match[2] ?? "");
+    const code = codes.at(-1);
+    if (code) return code;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`No sign-in code for ${phone} in ${apiLog()}`);
+}
+
+/**
+ * AUTH-13: a supplier-portal sign-in — password, then the code sent by SMS, read from the API's
+ * development log. Leaves the page wherever the sign-in goes (change-password or `next`).
+ */
+export async function portalSignIn(page: Page, phone: string, password: string) {
+  const from = apiLogMark();
+  await page.getByLabel("Phone number or e-mail").fill(phone);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Enter the code" })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByLabel("Code from the SMS").fill(await smsCodeAfter(from, phone));
+  await page.getByRole("button", { name: "Sign in" }).click();
 }

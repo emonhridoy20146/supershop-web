@@ -1,6 +1,6 @@
 "use client";
 
-import type { LoginResultDto, MeDto, SessionDto } from "@supershop/shared";
+import type { LoginResultDto, MeDto, SecondStepRequiredDto, SessionDto } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
@@ -13,6 +13,13 @@ export function useMe() {
   });
 }
 
+/** AUTH-13: a portal sign-in answers with this when a code went by SMS instead of a session. */
+export function isSecondStep(
+  result: LoginResultDto | SecondStepRequiredDto,
+): result is SecondStepRequiredDto {
+  return "twoStep" in result && result.twoStep === true;
+}
+
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -21,7 +28,30 @@ export function useLogin() {
       password: string;
       /** AUTH-05: supplier-portal users sign in with `supplier`. */
       audience?: "staff" | "supplier";
-    }) => api.post<LoginResultDto>("/auth/login", { ...body, client: "web" }, { branchId: null }),
+    }) =>
+      api.post<LoginResultDto | SecondStepRequiredDto>(
+        "/auth/login",
+        { ...body, client: "web" },
+        { branchId: null },
+      ),
+    onSuccess: (result) => {
+      if (isSecondStep(result)) return;
+      queryClient.clear();
+      queryClient.setQueryData(queryKeys.me, result);
+    },
+  });
+}
+
+/** AUTH-13: the second step of a portal sign-in — the code from the SMS. */
+export function useLoginVerify() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { identifier: string; code: string }) =>
+      api.post<LoginResultDto>(
+        "/auth/login/verify",
+        { ...body, client: "web" },
+        { branchId: null },
+      ),
     onSuccess: (me) => {
       queryClient.clear();
       queryClient.setQueryData(queryKeys.me, me);

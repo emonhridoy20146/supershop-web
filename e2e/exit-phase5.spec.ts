@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { devices, expect, test, type APIRequestContext } from "@playwright/test";
-import { apiOf, openCounter, requirePassword, signIn, uuidv7 } from "./helpers";
+import {
+  apiOf,
+  openCounter,
+  requirePassword,
+  signIn,
+  uuidv7,
+  apiLogMark,
+  smsCodeAfter,
+} from "./helpers";
 
 /**
  * Phase 5 exit check (docs/PROGRESS.md):
@@ -98,11 +106,20 @@ async function portalSignIn(
   temporary: string,
 ) {
   const headers = { Origin: origin, "X-Client": "web" };
+  const from = apiLogMark();
   const login = await request.post("/api/v1/auth/login", {
     headers,
     data: { identifier: phone, password: temporary, audience: "supplier" },
   });
   expect(login.ok(), await login.text()).toBe(true);
+  // AUTH-13: the portal sign-in finishes with the code sent by SMS.
+  if (((await login.json()) as { data: { twoStep?: boolean } }).data.twoStep) {
+    const verify = await request.post("/api/v1/auth/login/verify", {
+      headers,
+      data: { identifier: phone, code: await smsCodeAfter(from, phone), client: "web" },
+    });
+    expect(verify.ok(), await verify.text()).toBe(true);
+  }
   const change = await request.post("/api/v1/auth/password", {
     headers,
     data: { currentPassword: temporary, newPassword: `Portal-${Date.now()}!x` },

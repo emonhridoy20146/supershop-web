@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
+import { productWithStock, requirePassword, signIn, uuidv7, portalSignIn } from "./helpers";
 
 /**
  * Task 5.9: the supplier portal (AUTH-05, SUP-01…06). The shop makes a portal user for the
@@ -33,9 +33,8 @@ test("a supplier signs in, changes the password and reads bills and the statemen
   // Signed out, a portal page sends the supplier to the portal's own sign-in.
   await portal.goto("/supplier/bills");
   await expect(portal).toHaveURL(/\/supplier\/login\?next=%2Fsupplier%2Fbills/);
-  await portal.getByLabel("Phone number or e-mail").fill(phone);
-  await portal.getByLabel("Password", { exact: true }).fill(temporary);
-  await portal.getByRole("button", { name: "Sign in" }).click();
+  // AUTH-13: password, then the code sent by SMS.
+  await portalSignIn(portal, phone, temporary);
 
   // The temporary password must be replaced first.
   await expect(portal).toHaveURL(/\/supplier\/change-password/);

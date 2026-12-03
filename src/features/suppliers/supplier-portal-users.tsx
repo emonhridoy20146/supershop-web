@@ -48,8 +48,9 @@ export function portalUserProblems(input: {
   if (!input.name.trim()) problems.name = "Enter the person's name";
   const phone = input.phone.trim();
   const email = input.email.trim();
-  if (!phone && !email) problems.phone = "Give a mobile number or an e-mail address";
-  if (phone) {
+  // AUTH-13: every portal sign-in needs a code sent by SMS, so a mobile is required.
+  if (!phone) problems.phone = "Enter their mobile: the sign-in code is sent to it";
+  else {
     const normalised = normalizeBdPhone(phone);
     if (!normalised || !isBdMobile(normalised))
       problems.phone = "Enter a Bangladeshi mobile number";
@@ -118,7 +119,7 @@ function UserForm({
         <DialogDescription>
           {user
             ? "Changing the phone or e-mail signs the person out everywhere."
-            : "They sign in at /supplier/login with the phone or e-mail and a temporary password, then choose their own."}
+            : "They sign in at /supplier/login with the phone or e-mail, a temporary password and a code sent to their mobile, then choose their own password."}
         </DialogDescription>
       </DialogHeader>
       <Field id="portal-name" label="Name" required error={shown("name")}>
@@ -129,7 +130,13 @@ function UserForm({
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
-      <Field id="portal-phone" label="Mobile number" error={shown("phone")}>
+      <Field
+        id="portal-phone"
+        label="Mobile number"
+        required
+        hint="Each sign-in sends a code to it by SMS."
+        error={shown("phone")}
+      >
         <Input
           id="portal-phone"
           type="tel"

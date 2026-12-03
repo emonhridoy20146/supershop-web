@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { apiOf, productWithStock, purchaser, requirePassword, signIn, uuidv7 } from "./helpers";
+import {
+  apiOf,
+  productWithStock,
+  purchaser,
+  requirePassword,
+  signIn,
+  uuidv7,
+  portalSignIn,
+} from "./helpers";
 
 /**
  * Task 6.20 on API 6.8 (SRM-07, 08, 10): a purchaser orders from a supplier and the owner
@@ -53,9 +61,8 @@ test("supplier answers, sends a notice and a document; the shop receives", async
   const context = await browser.newContext();
   const portal = await context.newPage();
   await portal.goto(`/supplier/orders/${order.id}`);
-  await portal.getByLabel("Phone number or e-mail").fill(phone);
-  await portal.getByLabel("Password", { exact: true }).fill(created.temporaryPassword);
-  await portal.getByRole("button", { name: "Sign in" }).click();
+  // AUTH-13: password, then the code sent by SMS.
+  await portalSignIn(portal, phone, created.temporaryPassword);
   await expect(portal).toHaveURL(/\/supplier\/change-password/, { timeout: 60_000 });
   const chosen = `Portal-${Date.now()}!`;
   await portal.getByLabel("Temporary password").fill(created.temporaryPassword);

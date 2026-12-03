@@ -176,12 +176,14 @@ export function useUserMutation() {
       body,
     }: {
       id: string;
-      kind: "update" | "roles" | "branches" | "deactivate" | "activate" | "pin";
+      kind: "update" | "roles" | "branches" | "scopes" | "deactivate" | "activate" | "pin";
       body?: Record<string, unknown>;
     }) => {
       if (kind === "update") return api.patch<UserDto>(`/users/${id}`, body);
       if (kind === "roles") return api.put<UserDto>(`/users/${id}/roles`, body);
       if (kind === "branches") return api.put<UserDto>(`/users/${id}/branches`, body);
+      // AUTH-11: regions and legal entities granted besides branches.
+      if (kind === "scopes") return api.put<UserDto>(`/users/${id}/scopes`, body);
       if (kind === "pin") return api.post<UserDto>(`/users/${id}/pin`, body);
       return api.post<UserDto>(`/users/${id}/${kind}`, body);
     },

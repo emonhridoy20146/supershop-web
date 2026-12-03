@@ -15,8 +15,37 @@ describe("portal navigation", () => {
       "Statement",
       "Consignment",
       "Documents",
+      "Users",
     ]);
-    expect(portalNav(true).at(-1)?.href).toBe("/supplier/products");
+    expect(portalNav(true).map((item) => item.href)).toContain("/supplier/products");
+    expect(portalNav(false).map((item) => item.href)).not.toContain("/supplier/products");
+  });
+
+  it("shows each section only to a portal role that includes it (AUTH-12)", () => {
+    const labels = (granted: readonly string[]) =>
+      portalNav(false, true, (permission) => granted.includes(permission)).map(
+        (item) => item.label,
+      );
+    // Sales: orders, deliveries and documents; no money, no users.
+    expect(labels(["supplier_portal.asn", "supplier_portal.documents"])).toEqual([
+      "Overview",
+      "Orders",
+      "Deliveries",
+      "Bills",
+      "Returns",
+      "Consignment",
+      "Documents",
+    ]);
+    // Accounts: payments and the statement.
+    expect(labels(["supplier_portal.finance"])).toEqual([
+      "Overview",
+      "Orders",
+      "Bills",
+      "Returns",
+      "Payments",
+      "Statement",
+      "Consignment",
+    ]);
   });
 
   it("hides consignment only from a supplier known not to consign", () => {
@@ -60,7 +89,11 @@ describe("portal user form", () => {
     expect(portalUserProblems({ name: "Rahim", phone: "01711000000", email: "" })).toEqual({});
     expect(portalUserProblems({ name: "", phone: "", email: "" })).toEqual({
       name: "Enter the person's name",
-      phone: "Give a mobile number or an e-mail address",
+      phone: "Enter their mobile: the sign-in code is sent to it",
+    });
+    // AUTH-13: an e-mail alone is not enough; the sign-in code goes by SMS.
+    expect(portalUserProblems({ name: "Rahim", phone: "", email: "r@example.com" })).toEqual({
+      phone: "Enter their mobile: the sign-in code is sent to it",
     });
     expect(portalUserProblems({ name: "A", phone: "12345", email: "nope" })).toEqual({
       phone: "Enter a Bangladeshi mobile number",

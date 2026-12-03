@@ -5,11 +5,13 @@ import {
   ClipboardList,
   FileBadge2,
   LayoutDashboard,
+  Lock,
   LogOut,
   PackageOpen,
   PackageSearch,
   ReceiptText,
   Truck,
+  UsersRound,
   Undo2,
   Wallet,
   type LucideIcon,
@@ -31,27 +33,67 @@ export interface PortalNavItem {
 }
 
 /**
- * The portal's sections; products only when the shop shares stock and sales (SUP-06), and
- * consignment unless the supplier is known not to consign (SRM-09).
+ * The portal's sections; products only when the shop shares stock and sales (SUP-06),
+ * consignment unless the supplier is known not to consign (SRM-09), and each section only for a
+ * portal user whose role allows it (AUTH-12: sales, accounts and the main user).
  */
 export function portalNav(
   showStock: boolean,
   isConsignment: boolean | undefined = undefined,
+  can: (permission: string) => boolean = () => true,
 ): PortalNavItem[] {
   return [
     { href: "/supplier", label: "Overview", icon: LayoutDashboard },
     { href: "/supplier/orders", label: "Orders", icon: ClipboardList },
-    { href: "/supplier/deliveries", label: "Deliveries", icon: Truck },
+    ...(can("supplier_portal.asn")
+      ? [{ href: "/supplier/deliveries", label: "Deliveries", icon: Truck }]
+      : []),
     { href: "/supplier/bills", label: "Bills", icon: ReceiptText },
     { href: "/supplier/returns", label: "Returns", icon: Undo2 },
-    { href: "/supplier/payments", label: "Payments", icon: Wallet },
-    { href: "/supplier/statement", label: "Statement", icon: BookText },
+    ...(can("supplier_portal.finance")
+      ? [
+          { href: "/supplier/payments", label: "Payments", icon: Wallet },
+          { href: "/supplier/statement", label: "Statement", icon: BookText },
+        ]
+      : []),
     ...(isConsignment === false
       ? []
       : [{ href: "/supplier/consignment", label: "Consignment", icon: PackageOpen }]),
-    { href: "/supplier/documents", label: "Documents", icon: FileBadge2 },
+    ...(can("supplier_portal.documents")
+      ? [{ href: "/supplier/documents", label: "Documents", icon: FileBadge2 }]
+      : []),
     ...(showStock ? [{ href: "/supplier/products", label: "Products", icon: PackageSearch }] : []),
+    ...(can("supplier_portal.users")
+      ? [{ href: "/supplier/users", label: "Users", icon: UsersRound }]
+      : []),
   ];
+}
+
+/** Whether the signed-in portal user's role allows something (AUTH-12). */
+export function usePortalCan(): (permission: string) => boolean {
+  const me = useMe();
+  const granted = new Set(me.data?.permissions ?? []);
+  return (permission) => granted.has(permission);
+}
+
+/** AUTH-12: a portal section the user's role does not include. */
+export function PortalAllowed({
+  permission,
+  children,
+}: {
+  permission: string;
+  children: ReactNode;
+}) {
+  const me = useMe();
+  if (me.isPending) return <PageSkeleton rows={3} />;
+  if (me.data?.permissions.includes(permission)) return <>{children}</>;
+  return (
+    <EmptyState
+      icon={Lock}
+      title="Not for your account"
+      description="Your role at the supplier does not include this. The supplier's main user can change it."
+    />
+  );
 }
 
 /** The nav entry a path belongs to: the overview only for itself, others for their sub-pages. */
@@ -100,7 +142,12 @@ export function SupplierShell({ children }: { children: ReactNode }) {
         />
       </div>
     );
-  const nav = portalNav(supplier.data?.showStock ?? false, supplier.data?.isConsignment);
+  const permissions = new Set(me.data.permissions);
+  const nav = portalNav(
+    supplier.data?.showStock ?? false,
+    supplier.data?.isConsignment,
+    (permission) => permissions.has(permission),
+  );
   return (
     <div className="flex min-h-dvh flex-col bg-muted/30">
       <header className="border-b bg-background">

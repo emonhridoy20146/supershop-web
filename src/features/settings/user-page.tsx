@@ -64,9 +64,11 @@ import {
   useEveryRole,
   ViewOnlyNotice,
 } from "./common";
+import { useActiveRegions } from "./branches-list";
 import { DetailList } from "./detail-list";
 import { CheckboxList } from "./form-controls";
 import { blankToNull, changedValues } from "./form-values";
+import { useLegalEntities } from "./legal-entities";
 import { ChoiceSkeleton } from "./user-new";
 import { isLocked } from "./users-list";
 
@@ -400,7 +402,134 @@ function AccessTab({ user, canEdit }: { user: UserDto; canEdit: boolean }) {
           </div>
         ) : null}
       </section>
+      {user.isOwner ? null : <ScopeSection key={user.updatedAt} user={user} editable={editable} />}
     </div>
+  );
+}
+
+/**
+ * AUTH-11: access by region (with its sub-regions) and by legal entity, on top of branches. A
+ * grant covers the branches there now and any opened later.
+ */
+function ScopeSection({ user, editable }: { user: UserDto; editable: boolean }) {
+  const regions = useActiveRegions();
+  const entities = useLegalEntities();
+  const mutation = useUserMutation();
+  const currentRegions = (user.scopes?.regions ?? []).map((region) => region.id);
+  const currentEntities = (user.scopes?.legalEntities ?? []).map((entity) => entity.id);
+  const [regionIds, setRegionIds] = useState<string[]>(currentRegions);
+  const [entityIds, setEntityIds] = useState<string[]>(currentEntities);
+  const [problem, setProblem] = useState<string | null>(null);
+  const unchanged = sameSet(regionIds, currentRegions) && sameSet(entityIds, currentEntities);
+  const held = (
+    ids: readonly string[],
+    list: readonly { id: string; code: string; name: string }[],
+  ) => list.filter((entry) => ids.includes(entry.id));
+  // Granted regions and entities stay listed even if since stopped, so they can be taken away.
+  const regionOptions = [
+    ...(regions.data ?? []),
+    ...held(currentRegions, user.scopes?.regions ?? []).filter(
+      (entry) => !(regions.data ?? []).some((region) => region.id === entry.id),
+    ),
+  ].map((region) => ({
+    value: region.id,
+    label: (
+      <>
+        <span className="font-mono">{region.code}</span> · {region.name}
+      </>
+    ),
+  }));
+  const entityOptions = (entities.data ?? [])
+    .filter((entity) => entity.isActive || currentEntities.includes(entity.id))
+    .map((entity) => ({
+      value: entity.id,
+      label: (
+        <>
+          <span className="font-mono">{entity.code}</span> · {entity.name}
+          {entity.isDefault ? " (main)" : ""}
+        </>
+      ),
+    }));
+  return (
+    <section className="flex flex-col gap-4 border-t pt-6" aria-labelledby="scope-title">
+      <div className="flex flex-col gap-1">
+        <h2 id="scope-title" className="text-base font-semibold">
+          Regions and legal entities
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {user.isOwner
+            ? "An owner works in every branch."
+            : "Every branch of a ticked region (with its sub-regions) or company, now and later, on top of the branches above. Set by someone who works in every branch."}
+        </p>
+      </div>
+      <FormError message={problem} />
+      {regions.isError ? (
+        <ErrorState error={regions.error} onRetry={() => void regions.refetch()} />
+      ) : regions.isPending ? (
+        <ChoiceSkeleton />
+      ) : (
+        <CheckboxList
+          id="user-regions"
+          legend="Regions"
+          columns
+          value={regionIds}
+          onChange={setRegionIds}
+          disabled={!editable}
+          options={regionOptions}
+          empty="No regions set up."
+        />
+      )}
+      {entities.isError ? (
+        <ErrorState error={entities.error} onRetry={() => void entities.refetch()} />
+      ) : entities.isPending ? (
+        <ChoiceSkeleton />
+      ) : (
+        <CheckboxList
+          id="user-entities"
+          legend="Legal entities"
+          columns
+          value={entityIds}
+          onChange={setEntityIds}
+          disabled={!editable}
+          options={entityOptions}
+          empty="No legal entities."
+        />
+      )}
+      {editable ? (
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setRegionIds(currentRegions);
+              setEntityIds(currentEntities);
+            }}
+            disabled={unchanged || mutation.isPending}
+          >
+            Undo changes
+          </Button>
+          <Button
+            onClick={() => {
+              setProblem(null);
+              mutation.mutate(
+                {
+                  id: user.id,
+                  kind: "scopes",
+                  body: { regionIds, legalEntityIds: entityIds },
+                },
+                {
+                  onSuccess: () => toast.success("Regions and legal entities saved"),
+                  onError: (error) => setProblem(errorMessage(error)),
+                },
+              );
+            }}
+            disabled={unchanged || mutation.isPending}
+            aria-busy={mutation.isPending}
+          >
+            {mutation.isPending ? "Saving…" : "Save regions and entities"}
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
