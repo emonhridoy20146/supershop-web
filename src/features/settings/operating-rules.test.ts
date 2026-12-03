@@ -156,3 +156,27 @@ describe("purchasing rules (PUR-12, PUR-13)", () => {
     ).toBe("What each grade pays, as a share of the day's benchmark price.");
   });
 });
+
+describe("bank transfer rails (PAY-08)", () => {
+  it("edits the rail limits as three amounts", () => {
+    expect(
+      kindOf("payments.railLimits", {
+        rtgsMinPaisa: 10_000_000,
+        npsbMaxPaisa: 50_000_000,
+        beftnMaxPaisa: 5_000_000_000,
+      }),
+    ).toBe("railLimits");
+    expect(
+      parseSettingInput("payments.railLimits", "railLimits", "", null, {
+        rtgsMinPaisa: Number.NaN,
+        npsbMaxPaisa: 50_000_000,
+        beftnMaxPaisa: 5_000_000_000,
+      }).error,
+    ).toBe("Enter all three amounts");
+    expect(
+      settingDescription(
+        "PAY-08: RTGS from this amount, NPSB up to this amount, BEFTN up to this amount (paisa).",
+      ),
+    ).toBe("RTGS from this amount, NPSB up to this amount, BEFTN up to this amount.");
+  });
+});

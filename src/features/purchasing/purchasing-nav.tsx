@@ -12,6 +12,7 @@ import {
   Tags,
   Truck,
   HandCoins,
+  Landmark,
   PackageCheck,
   PackageOpen,
   PackageSearch,
@@ -108,6 +109,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     href: "/purchasing/payments",
     label: "Supplier payments",
     icon: HandCoins,
+    anyOf: ["supplier_payment.view"],
+  },
+  {
+    href: "/purchasing/payment-batches",
+    label: "Payment batches",
+    icon: Landmark,
     anyOf: ["supplier_payment.view"],
   },
   {

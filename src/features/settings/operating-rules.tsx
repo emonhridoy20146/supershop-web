@@ -15,7 +15,9 @@ import {
   type SettingDto,
   type SettingGroup,
   FARM_GRADES,
+  formatBDT,
   type FarmGradeFactors,
+  type RailLimits,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, RotateCcw } from "lucide-react";
@@ -40,6 +42,7 @@ import {
   ImageEditor,
   GeofenceEditor,
   GradeFactorsEditor,
+  RailLimitsEditor,
   ImagesEditor,
   MethodsEditor,
   type Geofence,
@@ -127,7 +130,8 @@ type Kind =
   | "images"
   | "qrImages"
   | "geofence"
-  | "grades";
+  | "grades"
+  | "railLimits";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -177,6 +181,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "display.idleImageFileIds") return "images";
   if (key === "hr.clockInGeofence") return "geofence";
   if (key === "purchasing.farmGradeFactorsBp") return "grades";
+  if (key === "payments.railLimits") return "railLimits";
   if (key === "purchasing.labelNonCompliance") return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
@@ -196,6 +201,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "qrImages",
   "geofence",
   "grades",
+  "railLimits",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -276,6 +282,7 @@ export function parseSettingInput(
           "Latitude 20–27, longitude 88–93 and a radius of 20–2,000 metres, or clear all three",
       };
     if (kind === "grades") return { error: "Write each grade as a percentage from 0 to 200" };
+    if (kind === "railLimits") return { error: "Enter all three amounts" };
     if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
     if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
     return { error: issue?.message ?? "Check the value" };
@@ -287,7 +294,7 @@ export function parseSettingInput(
 export function settingDescription(text: string): string {
   const plain = text
     .replace(/^[A-Z]{2,4}-\d+:\s*/, "")
-    .replace(/\s*\((basis points|10,000 = the full benchmark)\)/, "");
+    .replace(/\s*\((basis points|10,000 = the full benchmark|paisa)\)/, "");
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
@@ -310,6 +317,10 @@ function show(setting: SettingDto, value: unknown) {
   if (kind === "grades") {
     const factors = value as FarmGradeFactors;
     return FARM_GRADES.map((grade) => `${grade} ${formatPercentBp(factors[grade])}%`).join(" · ");
+  }
+  if (kind === "railLimits") {
+    const limits = value as RailLimits;
+    return `RTGS from ${formatBDT(paisa(limits.rtgsMinPaisa))} · NPSB up to ${formatBDT(paisa(limits.npsbMaxPaisa))} · BEFTN up to ${formatBDT(paisa(limits.beftnMaxPaisa))}`;
   }
   if (kind === "images" || kind === "qrImages") {
     const count = (value as unknown[]).length;
@@ -500,6 +511,16 @@ function SettingRow({
               <GradeFactorsEditor
                 id={id}
                 value={structured as FarmGradeFactors}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "railLimits" ? (
+              <RailLimitsEditor
+                id={id}
+                value={structured as RailLimits}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

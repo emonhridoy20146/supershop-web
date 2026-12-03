@@ -12,12 +12,16 @@ import {
   formatPercentBp,
   parsePercentBp,
   type FarmGradeFactors,
+  paisa,
+  type Paisa,
+  type RailLimits,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import { ImageUploadButton } from "@/components/image-upload";
+import { MoneyInput } from "@/components/money-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -499,6 +503,53 @@ export function GradeFactorsEditor({
               const next = { ...texts, [grade]: event.target.value };
               setTexts(next);
               onChange(gradeFactorsOf(next));
+            }}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+const RAIL_FIELDS: readonly { key: keyof RailLimits; label: string }[] = [
+  { key: "rtgsMinPaisa", label: "RTGS from" },
+  { key: "npsbMaxPaisa", label: "NPSB up to" },
+  { key: "beftnMaxPaisa", label: "BEFTN up to" },
+];
+
+/** PAY-08: the amounts that decide a bank transfer's rail. An empty amount stays NaN for the schema to refuse. */
+export function RailLimitsEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: RailLimits;
+  onChange: (value: RailLimits) => void;
+  disabled?: boolean;
+}) {
+  const [amounts, setAmounts] = useState<Record<keyof RailLimits, Paisa | null>>(() => ({
+    rtgsMinPaisa: paisa(value.rtgsMinPaisa),
+    npsbMaxPaisa: paisa(value.npsbMaxPaisa),
+    beftnMaxPaisa: paisa(value.beftnMaxPaisa),
+  }));
+  return (
+    <div id={id} className="grid w-full gap-2 sm:grid-cols-3">
+      {RAIL_FIELDS.map((field) => (
+        <label key={field.key} className="flex flex-col gap-1 text-sm">
+          {field.label}
+          <MoneyInput
+            value={amounts[field.key]}
+            disabled={disabled}
+            onChange={(amount) => {
+              const next = { ...amounts, [field.key]: amount };
+              setAmounts(next);
+              onChange({
+                rtgsMinPaisa: next.rtgsMinPaisa ?? Number.NaN,
+                npsbMaxPaisa: next.npsbMaxPaisa ?? Number.NaN,
+                beftnMaxPaisa: next.beftnMaxPaisa ?? Number.NaN,
+              });
             }}
           />
         </label>

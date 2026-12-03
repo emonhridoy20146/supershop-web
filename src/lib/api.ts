@@ -213,6 +213,23 @@ export const api = {
     (await request<T>("DELETE", path, options)).data,
   upload: async <T>(path: string, formData: FormData, options?: RequestOptions): Promise<T> =>
     (await request<T>("POST", path, { ...options, formData })).data,
+  /** A POST whose answer carries `meta` beside the record (e.g. references a file did not match). */
+  postWithMeta: async <T, M>(
+    path: string,
+    body?: unknown,
+    options?: RequestOptions,
+  ): Promise<{ data: T; meta: M | undefined }> => {
+    const result = await request<T>("POST", path, { ...options, body });
+    return { data: result.data, meta: result.meta as M | undefined };
+  },
+  uploadWithMeta: async <T, M>(
+    path: string,
+    formData: FormData,
+    options?: RequestOptions,
+  ): Promise<{ data: T; meta: M | undefined }> => {
+    const result = await request<T>("POST", path, { ...options, formData });
+    return { data: result.data, meta: result.meta as M | undefined };
+  },
   /** A file (PDF, CSV, XLSX) with the name the server gives it; errors arrive as `ApiError`. */
   download: async (
     path: string,
