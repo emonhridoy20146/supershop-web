@@ -74,7 +74,7 @@ export function PayslipView({
             {payslip.branch.code} · {payslip.branch.name}
           </span>
         </div>
-        <div className="flex flex-col text-right">
+        <div className="flex flex-col sm:text-right">
           <span className="font-semibold">Payslip</span>
           <span className="text-sm">{periodLabel(payslip.period)}</span>
         </div>

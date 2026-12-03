@@ -19,13 +19,16 @@ import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   BadgeCheck,
+  Banknote,
   Briefcase,
   Building,
   CalendarDays,
   CalendarHeart,
   ClipboardCheck,
+  DoorOpen,
   FilePlus2,
   FileText,
+  HandCoins,
   ListChecks,
   PartyPopper,
   Pencil,
@@ -82,6 +85,7 @@ import {
 } from "./api";
 import { EmployeeForm } from "./employee-form";
 import { LeaveBalances } from "./leave";
+import { PayslipList } from "./payroll";
 
 const route = (id: string) => `/hr/employees/${id}`;
 
@@ -110,6 +114,14 @@ export function HrNav() {
       label: "Holidays",
       icon: PartyPopper,
       show: can("leave.view") || can("roster.view"),
+    },
+    { href: "/hr/payroll", label: "Payroll", icon: Banknote, show: can("payroll.view") },
+    { href: "/hr/advances", label: "Advances", icon: HandCoins, show: can("payroll.view") },
+    {
+      href: "/hr/settlements",
+      label: "Final settlements",
+      icon: DoorOpen,
+      show: can("payroll.view"),
     },
     { href: "/hr/departments", label: "Departments", icon: Building, show: can("employee.view") },
     {
@@ -385,6 +397,15 @@ export function EmployeePage({ id }: { id: string }) {
           : []),
         ...(can("salary.view")
           ? [{ value: "salary", label: "Salary", content: <Salary employee={data} /> }]
+          : []),
+        ...(can("payroll.view")
+          ? [
+              {
+                value: "payslips",
+                label: "Payslips",
+                content: <PayslipList employeeId={data.id} />,
+              },
+            ]
           : []),
       ]}
       timeline={{ entityType: "employee", entityId: data.id }}

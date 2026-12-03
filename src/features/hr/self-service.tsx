@@ -21,6 +21,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import { hrKeys, useHrMutation } from "./api";
 import { AttendanceStatusBadge } from "./attendance";
+import { PayslipList } from "./payroll";
 import { dateRange, daysText, LeaveBalances, LeaveForm, LeaveStatusBadge } from "./leave";
 
 /** Where the phone is, when it says; null when it will not (a phone clock-in needs it). */
@@ -223,7 +224,7 @@ function MyLeave() {
   );
 }
 
-/** HRM-11: a staff member's own page on the phone — clock in, leave. */
+/** HRM-11: a staff member's own page on the phone — clock in, leave, payslips. */
 export function SelfService() {
   const { me } = useSession();
   return (
@@ -231,6 +232,12 @@ export function SelfService() {
       <p className="text-sm text-muted-foreground">{me.user.name}</p>
       <ClockCard />
       <MyLeave />
+      <section aria-labelledby="payslips-title" className="flex flex-col gap-3">
+        <h2 id="payslips-title" className="text-lg font-semibold">
+          Payslips
+        </h2>
+        <PayslipList mine />
+      </section>
     </>
   );
 }

@@ -65,6 +65,9 @@ test("staff: clock in → clock out → ask for leave → approved", async ({ pa
   await staff.goto("/m/me");
   await expect(staff.getByRole("heading", { name: "Me" })).toBeVisible({ timeout: 60_000 });
 
+  // HRM-07: no salary yet, so no payslip.
+  await expect(staff.getByText("No payslips yet")).toBeVisible();
+
   // HRM-04: no branch area is set, so a phone clock-in waits for the manager.
   await staff.getByRole("button", { name: "Clock in" }).click();
   await expect(staff.getByText(/^Clocked in at/)).toBeVisible();

@@ -562,6 +562,22 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ["leave.view"],
         keywords: ["leave", "holiday", "casual", "sick", "annual", "maternity", "balance"],
       },
+      {
+        href: "/hr/payroll",
+        label: "Payroll",
+        icon: Banknote,
+        anyOf: ["payroll.view"],
+        keywords: [
+          "payroll",
+          "salary",
+          "payslip",
+          "wages",
+          "bonus",
+          "advance",
+          "final settlement",
+          "bank file",
+        ],
+      },
     ],
   },
   {

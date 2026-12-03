@@ -17,7 +17,7 @@ export const HANDHELD_TASKS: readonly HandheldTask[] = [
   {
     href: "/m/me",
     label: "Me",
-    description: "Clock in and out, see your leave and ask for more.",
+    description: "Clock in and out, your leave and your payslips.",
     anyOf: ["hr.self"],
   },
   {
