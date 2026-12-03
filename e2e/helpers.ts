@@ -180,23 +180,30 @@ const PURCHASER_PERMISSIONS = [
   "report.purchase",
 ];
 
-/** A purchaser at the first branch, signed in in a browser of their own. */
-export async function purchaser(browser: Browser, page: Page, branchId: string) {
+/**
+ * A staff member at a branch, signed in in a browser of their own: with the system role `roleKey`
+ * when the database has it, else a custom role with `permissions`.
+ */
+export async function staffUser(
+  browser: Browser,
+  page: Page,
+  branchId: string,
+  options: { roleKey: string; permissions: readonly string[]; label: string },
+) {
   const owner = apiOf(page, () => null);
   const roles = await owner.get<{ id: string; key: string }[]>("/roles?pageSize=100");
-  // A database seeded before the purchaser role existed gets a custom role with its permissions.
   const role =
-    roles.find((entry) => entry.key === "purchaser") ??
+    roles.find((entry) => entry.key === options.roleKey) ??
     (await owner.post<{ id: string }>("/roles", {
       id: uuidv7(),
-      name: `E2E purchaser ${Date.now().toString(36)}`,
-      permissions: PURCHASER_PERMISSIONS,
+      name: `E2E ${options.label} ${Date.now().toString(36)}`,
+      permissions: options.permissions,
     }));
-  const username = `e2ebuyer${Date.now().toString(36)}`;
-  const password = `Buyer-${Date.now()}!x`;
+  const username = `e2e${options.label.replace(/\W/g, "").toLowerCase()}${Date.now().toString(36)}`;
+  const password = `Staff-${Date.now()}!x`;
   await owner.post("/users", {
     id: uuidv7(),
-    name: "E2E Purchaser",
+    name: `E2E ${options.label}`,
     username,
     roleIds: [role.id],
     branchIds: [branchId],
@@ -218,6 +225,16 @@ export async function purchaser(browser: Browser, page: Page, branchId: string) 
     await expect(other).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
   }
   return other;
+}
+
+/** A purchaser at the first branch, signed in in a browser of their own. */
+export async function purchaser(browser: Browser, page: Page, branchId: string) {
+  // A database seeded before the purchaser role existed gets a custom role with its permissions.
+  return staffUser(browser, page, branchId, {
+    roleKey: "purchaser",
+    permissions: PURCHASER_PERMISSIONS,
+    label: "Purchaser",
+  });
 }
 
 /** The one kind of leave the HR specs share (10 days a year), made on first use. */

@@ -48,6 +48,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { useLocations } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/stock-list";
+import { serialsRefusal, useSerialPrompt } from "@/features/serials/serial-prompt";
 import { errorMessage, useAllBranches } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -566,8 +567,23 @@ export function ShipmentsScreen() {
 }
 
 /** WMS-06: sends the shipment — vehicle, driver, and the gate pass is numbered. */
+/** Q-SER1: a serial-tracked line the API wants named adds its serial field to the form. */
+function askSerials(
+  failure: unknown,
+  shipment: ShipmentDto,
+  ask: ReturnType<typeof useSerialPrompt>["ask"],
+) {
+  const refusal = serialsRefusal(failure);
+  const line = refusal
+    ? shipment.lines.find((entry) => entry.itemId === refusal.itemId)
+    : undefined;
+  if (refusal && line)
+    ask({ key: line.itemId, label: itemName(line.variant), required: refusal.required });
+}
+
 function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () => void }) {
   const mutation = useWarehouseMutation<ShipmentDto>();
+  const serials = useSerialPrompt("shipment-dispatch");
   const drivers = useWarehouseStaff("drivers", shipment.fromBranch.id);
   const vehicles = useQuery({
     queryKey: warehouseKeys.vehicles({ every: true, status: "active" }),
@@ -596,7 +612,7 @@ function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () 
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (Object.keys(problems).length > 0) return;
+        if (Object.keys(problems).length > 0 || !serials.complete) return;
         const driver =
           kind === "staff"
             ? {
@@ -613,13 +629,19 @@ function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () 
           {
             method: "post",
             path: `/shipments/${shipment.id}/dispatch`,
-            body: { vehicleId, ...driver, fromLocationId: fromLocationId || null },
+            body: {
+              vehicleId,
+              ...driver,
+              fromLocationId: fromLocationId || null,
+              serials: serials.serialList(),
+            },
           },
           {
             onSuccess: (sent) => {
               toast.success(`Dispatched — gate pass ${sent.gatePassNo ?? ""}`);
               onDone();
             },
+            onError: (failure) => askSerials(failure, shipment, serials.ask),
           },
         );
       }}
@@ -735,6 +757,7 @@ function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () 
             }))}
         />
       </Field>
+      {serials.fields}
       <FormError message={mutation.error ? errorMessage(mutation.error) : null} />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
@@ -752,6 +775,7 @@ function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () 
 /** WMS-07: the store counts each line in; short, over or damaged lines become claims. */
 function ReceiveForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () => void }) {
   const mutation = useWarehouseMutation<ShipmentDto>();
+  const serials = useSerialPrompt("shipment-receive");
   const locations = useLocations(shipment.toBranch.id);
   const [counts, setCounts] = useState<Record<string, ReceiveCount>>(() =>
     Object.fromEntries(
@@ -779,7 +803,7 @@ function ReceiveForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () =
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (Object.keys(problems).length > 0) return;
+        if (Object.keys(problems).length > 0 || !serials.complete) return;
         mutation.mutate(
           {
             method: "post",
@@ -791,6 +815,7 @@ function ReceiveForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () =
                 receivedMilli: counts[line.itemId]?.receivedMilli ?? 0,
                 damagedMilli: counts[line.itemId]?.damagedMilli ?? 0,
                 note: notes[line.itemId]?.trim() || null,
+                serialNos: serials.serialsOf(line.itemId),
               })),
               note: note.trim() || null,
             },
@@ -804,6 +829,7 @@ function ReceiveForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () =
               );
               onDone();
             },
+            onError: (failure) => askSerials(failure, shipment, serials.ask),
           },
         );
       }}
@@ -902,6 +928,7 @@ function ReceiveForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () =
           onChange={(event) => setNote(event.target.value)}
         />
       </Field>
+      {serials.fields}
       <FormError message={mutation.error ? errorMessage(mutation.error) : null} />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>

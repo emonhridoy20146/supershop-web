@@ -204,7 +204,8 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "inventory.coldMonitoring") return "coldMonitoring";
   if (key === "online.coldDispatchCheck") return "coldDispatch";
   if (key === "inventory.productionPlanning") return "productionPlanning";
-  if (key === "purchasing.labelNonCompliance") return "choice";
+  if (key === "purchasing.labelNonCompliance" || key === "sales.electronicRefundMethod")
+    return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
   if (key.endsWith("Paisa")) return "money";
@@ -253,6 +254,11 @@ const CHOICES: Readonly<Record<string, readonly { value: string; label: string }
   "pos.scaleBarcodeValue": [
     { value: "weight", label: "The weight" },
     { value: "price", label: "The price" },
+  ],
+  "sales.electronicRefundMethod": [
+    { value: "cash", label: "Cash from the drawer" },
+    { value: "store_credit", label: "Store credit" },
+    { value: "original_method_manual", label: "Back by the same method (sent by staff)" },
   ],
   "purchasing.labelNonCompliance": [
     { value: "quarantine", label: "Quarantine them" },

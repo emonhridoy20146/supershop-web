@@ -63,12 +63,20 @@ export const NOTE_FORM: Readonly<Record<VatNoteKind, string>> = {
   debit: "Mushak 6.8",
 };
 
-/** The page of the return a note is for. */
+/** The page of the document a note is for: a return, or a supplier's price claim (D-159). */
 export function noteSourceHref(note: Pick<VatNoteDto, "sourceType" | "sourceId">): string {
   return note.sourceType === "sale_return"
     ? `/sales/returns/${note.sourceId}`
-    : `/purchasing/returns/${note.sourceId}`;
+    : note.sourceType === "supplier_claim"
+      ? `/purchasing/claims/${note.sourceId}`
+      : `/purchasing/returns/${note.sourceId}`;
 }
+
+const SOURCE_WORDS: Readonly<Record<VatNoteSource, { one: string; empty: string }>> = {
+  sale_return: { one: "Return", empty: "Every return has its note" },
+  purchase_return: { one: "Return", empty: "Every return has its note" },
+  supplier_claim: { one: "Claim", empty: "Every settled price claim has its note" },
+};
 
 function KindBadge({ kind }: { kind: VatNoteKind }) {
   return <Badge tone={kind === "credit" ? "info" : "warning"}>{NOTE_KIND_LABELS[kind]}</Badge>;
@@ -211,6 +219,10 @@ function IssueNote({ onDone }: { onDone: (note: VatNoteDto) => void }) {
           options={[
             { value: "sale_return", label: "A sale return (credit note)" },
             { value: "purchase_return", label: "A purchase return (debit note)" },
+            {
+              value: "supplier_claim",
+              label: "A price claim on a VAT-invoiced purchase (debit note)",
+            },
           ]}
         />
       </Field>
@@ -221,12 +233,16 @@ function IssueNote({ onDone }: { onDone: (note: VatNoteDto) => void }) {
       ) : rows.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title="Every return has its note"
-          description="Returns with VAT that have no note yet appear here."
+          title={SOURCE_WORDS[sourceType].empty}
+          description={
+            sourceType === "supplier_claim"
+              ? "Settled price-difference claims whose purchase had its input VAT claimed, and no note yet, appear here. Settling normally issues the note; it appears here when that failed, for example for a missing BIN."
+              : "Returns with VAT that have no note yet appear here."
+          }
         />
       ) : (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium">Return</legend>
+          <legend className="mb-1 text-sm font-medium">{SOURCE_WORDS[sourceType].one}</legend>
           <ul className="flex max-h-[40dvh] flex-col gap-2 overflow-auto">
             {rows.map((row) => (
               <li key={row.sourceId}>

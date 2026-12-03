@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { serialsRefusal, useSerialPrompt } from "@/features/serials/serial-prompt";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -352,10 +353,32 @@ function DestructionForm({ record }: { record?: DestructionDto }) {
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  /** Q-SER1: one serial per piece of a serial-tracked line, checked when the draft is saved. */
+  const serials = useSerialPrompt(
+    "destruction",
+    (current?.lines ?? [])
+      .filter((line) => (line.serialNos ?? []).length > 0)
+      .map((line) => ({
+        key: line.variant.id,
+        label: itemName(line.variant),
+        required: (line.serialNos ?? []).length,
+        serialNos: line.serialNos ?? [],
+      })),
+  );
   const [touched, setTouched] = useState(false);
   const [saved, setSaved] = useState(false);
   const today = businessDateOf(new Date());
   const touch = () => setTouched(true);
+
+  /** Q-SER1: the API names the draft line that needs serials; its field is added below. */
+  const askSerials = (error: unknown) => {
+    const refusal = serialsRefusal(error);
+    const line = refusal?.lineNo ? lines[refusal.lineNo - 1] : undefined;
+    if (!refusal || !line) return false;
+    serials.ask({ key: line.key, label: line.item.name, required: refusal.required });
+    setFormError("Scan the serial of each piece of the serial-tracked items");
+    return true;
+  };
 
   const submit = () => {
     const problems: Record<string, string> = { ...lineErrors(lines) };
@@ -367,6 +390,10 @@ function DestructionForm({ record }: { record?: DestructionDto }) {
     setErrors(problems);
     if (Object.values(problems).some(Boolean)) {
       setFormError("Check the highlighted fields");
+      return;
+    }
+    if (!serials.complete) {
+      setFormError("Scan the serial of every piece first");
       return;
     }
     setFormError(null);
@@ -382,6 +409,7 @@ function DestructionForm({ record }: { record?: DestructionDto }) {
       notes: notes.trim() || null,
       lines: lines.map((line) => ({
         variantId: line.item.variantId,
+        serialNos: serials.serialsOf(line.key),
         batchId: batches[line.key] || null,
         qtyMilli: line.qty ?? 0,
         note: null,
@@ -404,6 +432,7 @@ function DestructionForm({ record }: { record?: DestructionDto }) {
           router.push(`/inventory/destructions/${id}`);
         },
         onError: (error) => {
+          if (askSerials(error)) return;
           if (error instanceof ApiError) {
             const fields: Record<string, string> = {};
             for (const issue of error.fieldErrors) {
@@ -608,6 +637,7 @@ function DestructionForm({ record }: { record?: DestructionDto }) {
             />
           )}
         />
+        {serials.fields}
       </section>
       <FormSection title="Evidence and notes">
         <div className="flex flex-col gap-2 md:col-span-2">
@@ -909,6 +939,11 @@ export function DestructionPage({ id }: { id: string }) {
                               <span className="font-mono text-xs text-muted-foreground">
                                 {line.variant.sku}
                               </span>
+                              {(line.serialNos ?? []).length > 0 ? (
+                                <span className="font-mono text-xs text-muted-foreground">
+                                  Serials: {(line.serialNos ?? []).join(", ")}
+                                </span>
+                              ) : null}
                             </div>
                           </TableCell>
                           <TableCell className="text-xs">

@@ -1,7 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { isPermission, textSchema, uuidv7, type Permission, type RoleDto } from "@supershop/shared";
+import {
+  DEFAULT_ROLE_DISCOUNT_LIMITS,
+  formatPercentBp,
+  isPermission,
+  textSchema,
+  uuidv7,
+  type Permission,
+  type Role,
+  type RoleDto,
+} from "@supershop/shared";
 import { Archive, ArchiveRestore, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -108,6 +117,7 @@ function PermissionsTab({ role, canManage }: { role: RoleDto; canManage: boolean
       ) : canManage ? null : (
         <ViewOnlyNotice permission="role.manage" />
       )}
+      <h2 className="sr-only">Permissions of {role.name}</h2>
       <DiffSummary added={diff.added.length} removed={diff.removed.length} />
       <PermissionMatrix
         audience={role.audience}
@@ -253,6 +263,11 @@ export function RolePage({ id }: { id: string }) {
     changedFromDefault !== null &&
     changedFromDefault.added.length + changedFromDefault.removed.length > 0;
 
+  /** PRC-06, D-159: the manual discount a system role gives before a manager's PIN is needed. */
+  const discountDefaults =
+    data.isSystem && data.audience === "staff"
+      ? DEFAULT_ROLE_DISCOUNT_LIMITS[data.key as Role]
+      : undefined;
   return (
     <>
       <DocumentPage
@@ -277,6 +292,14 @@ export function RolePage({ id }: { id: string }) {
           },
           ...(changedFromDefault
             ? [{ label: "Defaults", value: differs ? "changed" : "unchanged" }]
+            : []),
+          ...(discountDefaults
+            ? [
+                {
+                  label: "Discount without a PIN",
+                  value: `${formatPercentBp(discountDefaults.lineBp)}% a line, ${formatPercentBp(discountDefaults.billBp)}% a bill`,
+                },
+              ]
             : []),
         ]}
         actions={

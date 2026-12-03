@@ -9,6 +9,7 @@ import {
   returnableMilli,
   uuidv7,
   type PaymentMethod,
+  type RefundChannelValue,
   type SaleDto,
   type SaleReturnDto,
 } from "@supershop/shared";
@@ -68,10 +69,12 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | undefined>();
-  const [refundTo, setRefundTo] = useState<"cash" | "store_credit">("cash");
+  /** "" = the branch's usual way (`sales.electronicRefundMethod`); another needs a manager. */
+  const [refundTo, setRefundTo] = useState<RefundChannelValue | "">("");
   const [formError, setFormError] = useState<string | null>(null);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [lateDays, setLateDays] = useState<number | null>(null);
+  const [usualWay, setUsualWay] = useState<RefundChannelValue | null>(null);
   const create = useMoneyMutation<SaleReturnDto>();
   const slip = useWarrantySlip(sale.id);
   /** POS-24: the serials sold on this bill, per product; their lines return by serial. */
@@ -116,7 +119,7 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
           id,
           lines,
           reason: reason.trim(),
-          nonCashRefundTo: refundTo,
+          ...(refundTo ? { nonCashRefundTo: refundTo } : {}),
           approvalId,
         },
       });
@@ -126,6 +129,14 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
       if (error instanceof ApiError && error.rule === "RETURN_WINDOW") {
         const details = error.details as { daysSinceSale?: number };
         setLateDays(details.daysSinceSale ?? null);
+        setApprovalOpen(true);
+        return;
+      }
+      // D-159 (Q-PR6): refunding MFS, card or bank money another way than the branch's needs a
+      // manager; the same approval also covers a late return.
+      if (error instanceof ApiError && error.rule === "APPROVAL_REQUIRED" && !approvalId) {
+        const details = error.details as { defaultChannel?: RefundChannelValue };
+        setUsualWay(details.defaultChannel ?? null);
         setApprovalOpen(true);
         return;
       }
@@ -299,18 +310,23 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
               <Field
                 id="return-refund-to"
                 label="Money paid by mobile wallet, card or bank goes back as"
-                hint="Wallet and card payments cannot be reversed from the till."
+                hint="The branch's usual way unless a manager approves another."
               >
                 <SelectControl
                   id="return-refund-to"
                   value={refundTo}
-                  onChange={(value) => setRefundTo(value as "cash" | "store_credit")}
-                  placeholder="Refund as"
+                  onChange={(value) => setRefundTo(value as RefundChannelValue | "")}
+                  placeholder="As this branch refunds them"
+                  noneLabel="As this branch refunds them"
                   options={[
                     { value: "cash", label: "Cash from the drawer" },
                     ...(sale.customer
                       ? [{ value: "store_credit", label: "Store credit for the customer" }]
                       : []),
+                    {
+                      value: "original_method",
+                      label: "Back by the same method (sent from the merchant account)",
+                    },
                   ]}
                 />
               </Field>
@@ -354,14 +370,16 @@ function ReturnForm({ sale }: { sale: SaleDto }) {
       <ApprovalDialog
         open={approvalOpen}
         onOpenChange={setApprovalOpen}
-        type="return_window"
-        title="Late return"
+        type={refundTo ? "return" : "return_window"}
+        title={usualWay ? "Refund another way" : "Late return"}
         approveLabel="Approve the return"
-        details={{ saleId: sale.id, amountPaisa: value.amountPaisa }}
+        details={{ saleId: sale.id, amountPaisa: value.amountPaisa, refundTo: refundTo || null }}
         description={
-          lateDays === null
-            ? "This sale is past the return window. A manager must approve taking it back."
-            : `This sale was ${lateDays} days ago, past the return window. A manager must approve taking it back.`
+          usualWay
+            ? `This branch refunds wallet, card and bank payments as ${REFUND_TO_LABELS[usualWay].toLowerCase()}. A manager must approve refunding them another way.`
+            : lateDays === null
+              ? "This sale is past the return window. A manager must approve taking it back."
+              : `This sale was ${lateDays} days ago, past the return window. A manager must approve taking it back.`
         }
         onApproved={async (approval) => {
           await submit(approval.id);
@@ -404,6 +422,7 @@ const REFUND_TO_LABELS: Readonly<Record<(typeof REFUND_CHANNEL_VALUES)[number], 
   cash: "Cash",
   store_credit: "Store credit",
   cod: "Off the cash to collect",
+  original_method: "Sent back by the same method",
 };
 
 /** A recorded return: what came back and where the money went. */
@@ -522,6 +541,16 @@ export function SaleReturnPage({ id }: { id: string }) {
                     <Money value={paisa(Number(amount))} />
                   </div>
                 ))}
+                {data.rewardDeductionPaisa ? (
+                  <div className="flex justify-between gap-4 py-1">
+                    <span className="text-muted-foreground">
+                      {data.rewardDeductionPaisa > 0
+                        ? "Free item kept: its value is taken off"
+                        : "Free item came back too: its value is given back"}
+                    </span>
+                    <Money value={paisa(-data.rewardDeductionPaisa)} />
+                  </div>
+                ) : null}
                 {data.refunds.map((refund, index) => (
                   <div
                     key={`${refund.againstMethod}-${index}`}

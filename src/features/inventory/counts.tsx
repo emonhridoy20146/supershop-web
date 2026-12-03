@@ -814,7 +814,7 @@ type Confirming = "review" | "reopen" | "cancel" | "post" | null;
 
 /** INV-06: one count sheet — scan or type what is found, review the differences, post them. */
 export function CountPage({ id }: { id: string }) {
-  const { can } = useSession();
+  const { can, me } = useSession();
   const router = useRouter();
   const mutation = useInventoryMutation();
   const count = useQuery({
@@ -838,6 +838,8 @@ export function CountPage({ id }: { id: string }) {
     );
   const data = count.data;
   const editable = data.status === "open" && can("stock.count");
+  /** Q-P2e (D-159): whoever started a count cannot post it; a second person does. */
+  const startedByMe = data.createdBy !== null && data.createdBy.id === me?.user.id;
   const { summary } = data;
 
   const run = (kind: Exclude<Confirming, null>, reason: string) =>
@@ -860,7 +862,12 @@ export function CountPage({ id }: { id: string }) {
                   : "Count cancelled",
           );
         },
-        onError: (error) => toast.error(errorMessage(error)),
+        onError: (error) =>
+          toast.error(
+            error instanceof ApiError && error.rule === "SELF_APPROVAL"
+              ? "You started this count: someone else must post it"
+              : errorMessage(error),
+          ),
       },
     );
 
@@ -894,7 +901,7 @@ export function CountPage({ id }: { id: string }) {
         <Send aria-hidden />
         Send to review
       </Button>
-    ) : data.status === "review" && can("stock.count.post") ? (
+    ) : data.status === "review" && can("stock.count.post") && !startedByMe ? (
       <Button onClick={() => setConfirming("post")}>
         <CheckCircle2 aria-hidden />
         Post count
@@ -970,8 +977,10 @@ export function CountPage({ id }: { id: string }) {
                 ) : null}
                 {data.status === "review" ? (
                   <Alert tone="warning" title="In review">
-                    Check the differences. Posting needs the “post stock counts” permission; send it
-                    back to counting if something looks wrong.
+                    {startedByMe
+                      ? "You started this count, so another person with the “post stock counts” permission checks and posts it. "
+                      : "Check the differences. Posting needs the “post stock counts” permission and must be done by someone other than the person who started the count. "}
+                    Send it back to counting if something looks wrong.
                   </Alert>
                 ) : null}
                 <CountLines count={data} editable={editable} />

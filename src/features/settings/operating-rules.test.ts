@@ -277,4 +277,14 @@ describe("delivery appointments (SUP-16)", () => {
       }).error,
     ).toBe("1 to 12 weeks, and a margin of 0 to 100 %");
   });
+
+  it("chooses how electronic payments are refunded (D-159, Q-PR6)", () => {
+    expect(kindOf("sales.electronicRefundMethod", "cash")).toBe("choice");
+    expect(
+      parseSettingInput("sales.electronicRefundMethod", "choice", "store_credit", null),
+    ).toEqual({ value: "store_credit" });
+    expect(
+      parseSettingInput("sales.electronicRefundMethod", "choice", "bkash", null).error,
+    ).toBeTruthy();
+  });
 });

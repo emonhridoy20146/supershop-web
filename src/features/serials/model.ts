@@ -34,6 +34,7 @@ export const SERIAL_STATUS: Readonly<Record<SerialStatus, { status: Status; labe
   returned: { status: "pending", label: "Returned (damaged)" },
   scrapped: { status: "voided", label: "Scrapped" },
   in_transit: { status: "approved", label: "In transit" },
+  supplier_returned: { status: "cancelled", label: "Returned to the supplier" },
 };
 
 export const SERIAL_EVENT_LABELS: Readonly<Record<SerialEvent, string>> = {
@@ -43,6 +44,8 @@ export const SERIAL_EVENT_LABELS: Readonly<Record<SerialEvent, string>> = {
   returned: "Returned damaged",
   restocked: "Returned to stock",
   moved: "Moved to another branch",
+  dispatched: "Sent to another branch",
+  supplier_returned: "Returned to the supplier",
   corrected: "Serial corrected",
   scrapped: "Scrapped",
 };

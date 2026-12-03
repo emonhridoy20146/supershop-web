@@ -52,6 +52,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { serialsRefusal, useSerialPrompt } from "@/features/serials/serial-prompt";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -283,16 +284,42 @@ export function AdjustmentForm({ adjustment }: { adjustment?: AdjustmentDto }) {
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  /** Q-SER1: one serial per piece of a serial-tracked line, checked when the draft is saved. */
+  const serials = useSerialPrompt(
+    "adjustment",
+    (current?.lines ?? [])
+      .filter((line) => (line.serialNos ?? []).length > 0)
+      .map((line) => ({
+        key: line.variant.id,
+        label: itemName(line.variant),
+        required: (line.serialNos ?? []).length,
+        serialNos: line.serialNos ?? [],
+      })),
+  );
   const [saved, setSaved] = useState(false);
   const fixed = ADJUSTMENT_REASON_DIRECTION[reason];
   const directionOf = (key: string): Direction =>
     fixed === "either" ? (directions[key] ?? "out") : fixed;
+
+  /** Q-SER1: the API names the draft line that needs serials; its field is added below. */
+  const askSerials = (error: unknown) => {
+    const refusal = serialsRefusal(error);
+    const line = refusal?.lineNo ? lines[refusal.lineNo - 1] : undefined;
+    if (!refusal || !line) return false;
+    serials.ask({ key: line.key, label: line.item.name, required: refusal.required });
+    setFormError("Scan the serial of each piece of the serial-tracked items");
+    return true;
+  };
 
   const submit = () => {
     const problems: Record<string, string> = { ...lineErrors(lines) };
     if (lines.length === 0) problems.lines = "Add at least one item";
     setErrors(problems);
     if (Object.keys(problems).length > 0) return;
+    if (!serials.complete) {
+      setFormError("Scan the serial of every piece first");
+      return;
+    }
     setFormError(null);
     const body = {
       reason,
@@ -300,6 +327,7 @@ export function AdjustmentForm({ adjustment }: { adjustment?: AdjustmentDto }) {
       attachmentFileId: attachment?.id ?? null,
       lines: lines.map((line) => ({
         variantId: line.item.variantId,
+        serialNos: serials.serialsOf(line.key),
         locationId: locationId || null,
         qtyMilli: directionOf(line.key) === "out" ? -(line.qty ?? 0) : (line.qty ?? 0),
       })),
@@ -318,12 +346,14 @@ export function AdjustmentForm({ adjustment }: { adjustment?: AdjustmentDto }) {
           toast.success(current ? "Draft saved" : "Adjustment saved as a draft");
           router.push(`/inventory/adjustments/${id}`);
         },
-        onError: (error) =>
+        onError: (error) => {
+          if (askSerials(error)) return;
           setFormError(
             isStale(error)
               ? "Someone else changed this draft. Reload the page and try again."
               : errorMessage(error),
-          ),
+          );
+        },
       },
     );
   };
@@ -456,6 +486,7 @@ export function AdjustmentForm({ adjustment }: { adjustment?: AdjustmentDto }) {
               : undefined
           }
         />
+        {serials.fields}
       </section>
     </FormLayout>
   );
@@ -711,6 +742,11 @@ export function AdjustmentPage({ id }: { id: string }) {
                                 {line.batch?.batchNo ? ` · batch ${line.batch.batchNo}` : ""}
                                 {line.note ? ` · ${line.note}` : ""}
                               </span>
+                              {(line.serialNos ?? []).length > 0 ? (
+                                <span className="font-mono text-xs text-muted-foreground">
+                                  Serials: {(line.serialNos ?? []).join(", ")}
+                                </span>
+                              ) : null}
                             </div>
                           </TableCell>
                           <TableCell className="font-mono">{line.location.code}</TableCell>

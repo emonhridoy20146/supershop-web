@@ -605,6 +605,7 @@ export function Mushak610() {
 const MOVEMENT_LABELS: Readonly<Record<string, string>> = {
   purchase: "Purchase",
   purchase_return: "Purchase return",
+  supplier_claim: "Supplier price claim",
   sale: "Sale",
   sale_return: "Sale return",
   transfer_in: "Transfer in",

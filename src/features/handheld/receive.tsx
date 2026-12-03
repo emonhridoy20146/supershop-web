@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { useSession } from "@/features/auth/session";
 import { itemName } from "@/features/inventory/stock-list";
 import { receiveScan } from "@/features/purchasing/receipt-lines";
+import { serialsRefusal } from "@/features/serials/serial-prompt";
 import { errorMessage } from "@/features/settings/common";
 import { warehouseKeys } from "@/features/warehouse/api";
 import {
@@ -116,7 +117,12 @@ function CountStep({
         } else {
           writeDraft(shipment.id, current, false);
           setPending(false);
-          setMessage({ text: errorMessage(error), tone: "error" });
+          setMessage({
+            text: serialsRefusal(error)
+              ? `${errorMessage(error)}. Less of a serial-tracked item arrived: receive this shipment on the back office (Warehouse → Shipments), where each serial is scanned.`
+              : errorMessage(error),
+            tone: "error",
+          });
         }
       } finally {
         sending.current = false;

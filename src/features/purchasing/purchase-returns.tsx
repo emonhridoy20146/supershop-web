@@ -42,6 +42,14 @@ import { StatusBadge } from "@/components/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -56,6 +64,7 @@ import { useSession } from "@/features/auth/session";
 import { useFractionUnits, useLocations, useVariantStock } from "@/features/inventory/api";
 import { itemRefOf, searchResultName, type ItemRef } from "@/features/inventory/line-items";
 import { itemName } from "@/features/inventory/stock-list";
+import { serialsRefusal, useSerialPrompt } from "@/features/serials/serial-prompt";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -884,6 +893,9 @@ export function PurchaseReturnPage({ id }: { id: string }) {
   const entry = usePurchaseReturn(id);
   const mutation = usePurchasingMutation();
   const [confirming, setConfirming] = useState<Confirming>(null);
+  /** Q-SER1: the serials of serial-tracked units going back, asked when posting. */
+  const serials = useSerialPrompt("return-post");
+  const [serialsOpen, setSerialsOpen] = useState(false);
   const crumbs = [{ label: "Purchase returns", href: "/purchasing/returns" }];
 
   if (entry.isPending || entry.isError)
@@ -1119,7 +1131,11 @@ export function PurchaseReturnPage({ id }: { id: string }) {
           mutation.mutate(
             kind === "delete"
               ? { method: "delete", path: `/purchase-returns/${data.id}` }
-              : { method: "post", path: `/purchase-returns/${data.id}/post` },
+              : {
+                  method: "post",
+                  path: `/purchase-returns/${data.id}/post`,
+                  body: { serials: serials.serialList() },
+                },
             {
               onSuccess: (result) => {
                 setConfirming(null);
@@ -1130,11 +1146,60 @@ export function PurchaseReturnPage({ id }: { id: string }) {
                   toast.success(`Return ${returnNumber(result as PurchaseReturnDto)} posted`);
                 }
               },
-              onError: (error) => toast.error(errorMessage(error)),
+              onError: (error) => {
+                const refusal = serialsRefusal(error);
+                const line = refusal
+                  ? data.lines.find(
+                      (entry) => entry.id === refusal.itemId || entry.lineNo === refusal.lineNo,
+                    )
+                  : undefined;
+                if (refusal && line) {
+                  serials.ask({
+                    key: line.id,
+                    label: `Line ${line.lineNo}: ${itemName(line.variant)}`,
+                    required: refusal.required,
+                  });
+                  setConfirming(null);
+                  setSerialsOpen(true);
+                  return;
+                }
+                toast.error(errorMessage(error));
+              },
             },
           )
         }
       />
+      <Dialog open={serialsOpen} onOpenChange={setSerialsOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <form
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!serials.complete) return;
+              setSerialsOpen(false);
+              setConfirming("post");
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Serials going back</DialogTitle>
+              <DialogDescription>
+                Each serial-tracked unit sent back to the supplier is named, so it leaves stock and
+                shows as returned to the supplier.
+              </DialogDescription>
+            </DialogHeader>
+            {serials.fields}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSerialsOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!serials.complete}>
+                Continue to post
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

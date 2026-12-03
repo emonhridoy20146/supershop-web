@@ -55,6 +55,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { serialsRefusal, useSerialPrompt } from "@/features/serials/serial-prompt";
 import { errorMessage, useAllBranches } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -416,6 +417,7 @@ function QuantitiesDialog({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const serials = useSerialPrompt(`transfer-${mode}`);
   const lines =
     mode === "receive"
       ? transfer.lines.filter((line) => (line.dispatchedMilli ?? 0) > 0)
@@ -432,6 +434,7 @@ function QuantitiesDialog({
     }
     setErrors(problems);
     if (Object.keys(problems).length > 0) return;
+    if (!serials.complete) return setFormError("Scan the serial of every piece first");
     setFormError(null);
     const body =
       mode === "dispatch"
@@ -439,12 +442,20 @@ function QuantitiesDialog({
             fromLocationId: locationId || null,
             vehicleNo: vehicleNo.trim() || null,
             carrierName: carrierName.trim() || null,
-            lines: lines.map((line) => ({ itemId: line.id, qtyMilli: qty[line.id] })),
+            lines: lines.map((line) => ({
+              itemId: line.id,
+              qtyMilli: qty[line.id],
+              serialNos: serials.serialsOf(line.id),
+            })),
           }
         : {
             toLocationId: locationId || null,
             note: note.trim() || null,
-            lines: lines.map((line) => ({ itemId: line.id, receivedMilli: qty[line.id] })),
+            lines: lines.map((line) => ({
+              itemId: line.id,
+              receivedMilli: qty[line.id],
+              serialNos: serials.serialsOf(line.id),
+            })),
           };
     mutation.mutate(
       { method: "post", path: `/transfers/${transfer.id}/${mode}`, body },
@@ -453,7 +464,25 @@ function QuantitiesDialog({
           toast.success(mode === "dispatch" ? "Transfer dispatched" : "Transfer received");
           onClose();
         },
-        onError: (error) => setFormError(errorMessage(error)),
+        onError: (error) => {
+          // Q-SER1: serial-tracked units are named, one serial per piece.
+          const refusal = serialsRefusal(error);
+          const line = refusal ? lines.find((entry) => entry.id === refusal.itemId) : undefined;
+          if (refusal && line) {
+            serials.ask({
+              key: line.id,
+              label: itemName(line.variant),
+              required: refusal.required,
+            });
+            setFormError(
+              mode === "dispatch"
+                ? "Scan the serial of each piece sent"
+                : "Less arrived than was sent: scan the serial of each piece that arrived",
+            );
+            return;
+          }
+          setFormError(errorMessage(error));
+        },
       },
     );
   };
@@ -528,6 +557,7 @@ function QuantitiesDialog({
               </li>
             ))}
           </ul>
+          {serials.fields}
           {mode === "dispatch" ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field

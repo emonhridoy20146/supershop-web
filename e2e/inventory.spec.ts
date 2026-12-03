@@ -1,16 +1,19 @@
 import { expect, test } from "@playwright/test";
-import { productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
+import { productWithStock, requirePassword, signIn, staffUser, uuidv7 } from "./helpers";
 
 /**
  * INV-06 on a phone: a stock-taker scans shelf items into a cycle count, corrects a figure by
- * hand, sends the sheet to review, and the manager posts it. Runs on both projects; the phone
- * project is the one the shop floor uses.
+ * hand and sends the sheet to review; whoever started the count cannot post it (D-159, Q-P2e),
+ * so a manager posts it. Runs on both projects; the phone project is the one the
+ * shop floor uses.
  */
 test.beforeAll(requirePassword);
 
-test("cycle count: scan, correct, review and post", async ({ page }) => {
+test("cycle count: scan, correct, review and post", async ({ page, browser }) => {
+  test.setTimeout(180_000);
   await signIn(page);
-  const { api, barcode, variantId, name } = await productWithStock(page);
+  const { api, barcode, variantId, name, branchId } = await productWithStock(page);
+  if (!branchId) throw new Error("The owner has no branch");
   // One open sheet per location: close what an earlier, interrupted run left behind.
   for (const status of ["open", "review"]) {
     const open = await api.get<{ id: string }[]>(`/stock-counts?status=${status}&pageSize=50`);
@@ -48,9 +51,24 @@ test("cycle count: scan, correct, review and post", async ({ page }) => {
   await page.getByRole("button", { name: "Send to review" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Send to review" }).click();
   await expect(page.getByText("In review").first()).toBeVisible();
-  await page.getByRole("button", { name: "Post count" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Post count" }).click();
-  await expect(page.getByText("Posted").first()).toBeVisible();
+  // Whoever started the count cannot post it (D-159, Q-P2e): a manager does.
+  await expect(page.getByText(/You started this count/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Post count" })).toHaveCount(0);
+  const refused = await api
+    .post(`/stock-counts/${count.id}/post`, { uncounted: "skip" })
+    .then(() => "posted")
+    .catch((error: unknown) => String(error));
+  expect(refused).toContain("SELF_APPROVAL");
+  const manager = await staffUser(browser, page, branchId, {
+    roleKey: "manager",
+    permissions: ["stock.view", "stock.count", "stock.count.post"],
+    label: "Manager",
+  });
+  await manager.goto(`/inventory/counts/${count.id}`);
+  await manager.getByRole("button", { name: "Post count" }).click();
+  await manager.getByRole("dialog").getByRole("button", { name: "Post count" }).click();
+  await expect(manager.getByText("Posted").first()).toBeVisible();
+  await manager.context().close();
 
   const stock = await api.get<{ onHandMilli: number }>(`/stock/variants/${variantId}`);
   expect(stock.onHandMilli).toBe(18_000);

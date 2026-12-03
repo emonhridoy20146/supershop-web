@@ -6,6 +6,7 @@ import {
   returnableMilli,
   uuidv7,
   type PaymentMethod,
+  type RefundChannelValue,
   type SaleDto,
   type SaleReturnDto,
 } from "@supershop/shared";
@@ -21,6 +22,14 @@ import { PosAlert, PosField, PosInput } from "../ui/field";
 import { PosMoney } from "../ui/money";
 import { PosSelect } from "../ui/select";
 import { ApprovalDialog } from "./approval-dialog";
+
+/** Where a refund went, as the cashier says it. */
+const REFUND_TO: Readonly<Record<string, string>> = {
+  cash: "Cash back",
+  store_credit: "Store credit",
+  original_method: "Send back by the same method",
+  cod: "Off the cash to collect",
+};
 
 const CHOOSABLE: readonly PaymentMethod[] = [
   "bkash",
@@ -52,7 +61,9 @@ function ReturnDialogBody({
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [damaged, setDamaged] = useState<Record<string, boolean>>({});
   const [reason, setReason] = useState("");
-  const [refundTo, setRefundTo] = useState<"cash" | "store_credit">("cash");
+  /** "" = the branch's usual way; another way needs a manager's approval (D-159). */
+  const [refundTo, setRefundTo] = useState<RefundChannelValue | "">("");
+  const [usualWay, setUsualWay] = useState<RefundChannelValue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
@@ -106,7 +117,7 @@ function ReturnDialogBody({
         id,
         lines,
         reason: reason.trim(),
-        nonCashRefundTo: refundTo,
+        ...(refundTo ? { nonCashRefundTo: refundTo } : {}),
         approvalId,
       });
       if (saved.refunds.some((refund) => refund.to === "cash" && refund.amountPaisa > 0)) {
@@ -115,6 +126,12 @@ function ReturnDialogBody({
       setDone(saved);
     } catch (failure) {
       if (failure instanceof PosDataError && failure.rule === "RETURN_WINDOW") {
+        setLate(true);
+        return;
+      }
+      if (failure instanceof PosDataError && failure.rule === "APPROVAL_REQUIRED" && !approvalId) {
+        const details = failure.details as { defaultChannel?: RefundChannelValue } | null;
+        setUsualWay(details?.defaultChannel ?? "cash");
         setLate(true);
         return;
       }
@@ -171,12 +188,28 @@ function ReturnDialogBody({
                 className="flex justify-between text-lg"
               >
                 <span>
-                  {refund.to === "cash" ? "Cash back" : "Store credit"} for{" "}
+                  {REFUND_TO[refund.to] ?? refund.to} for{" "}
                   {PAYMENT_METHOD_LABELS[refund.againstMethod]}
                 </span>
                 <PosMoney value={refund.amountPaisa} className="font-semibold" />
               </div>
             ))}
+            {done.rewardDeductionPaisa ? (
+              <div className="flex justify-between">
+                <span>
+                  {done.rewardDeductionPaisa > 0
+                    ? "Free item kept: its value is taken off"
+                    : "Free item back too: its value is given back"}
+                </span>
+                <PosMoney value={-done.rewardDeductionPaisa} />
+              </div>
+            ) : null}
+            {done.refunds.some((refund) => refund.to === "original_method") ? (
+              <PosAlert tone="info">
+                Send the money marked &quot;same method&quot; back from the merchant account and
+                keep the transaction ID.
+              </PosAlert>
+            ) : null}
             {done.creditReducedPaisa > 0 ? (
               <div className="flex justify-between">
                 <span>Taken off their credit (baki)</span>
@@ -308,10 +341,12 @@ function ReturnDialogBody({
                 <PosSelect
                   id="pos-return-refund"
                   value={refundTo}
-                  onChange={(event) => setRefundTo(event.target.value as "cash" | "store_credit")}
+                  onChange={(event) => setRefundTo(event.target.value as RefundChannelValue | "")}
                 >
+                  <option value="">As this branch refunds them</option>
                   <option value="cash">Cash from the drawer</option>
                   {sale.customer ? <option value="store_credit">Store credit</option> : null}
+                  <option value="original_method">Back by the same method</option>
                 </PosSelect>
               </PosField>
             ) : null}
@@ -328,10 +363,14 @@ function ReturnDialogBody({
         source={pos.source}
         open={late}
         onOpenChange={setLate}
-        type="return_window"
-        title="Late return"
-        description="This sale is past the return window. A manager must approve taking it back."
-        details={{ saleId: sale?.id ?? null }}
+        type={refundTo ? "return" : "return_window"}
+        title={usualWay ? "Refund another way" : "Late return"}
+        description={
+          usualWay
+            ? `This branch refunds wallet, card and bank payments as ${(REFUND_TO[usualWay] ?? usualWay).toLowerCase()}. A manager must approve another way.`
+            : "This sale is past the return window. A manager must approve taking it back."
+        }
+        details={{ saleId: sale?.id ?? null, refundTo: refundTo || null }}
         onApproved={async (approval) => {
           await submit(approval.id);
         }}
