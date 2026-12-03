@@ -14,6 +14,7 @@ import {
   type FarmGradeFactors,
   paisa,
   type Paisa,
+  type MatchTolerance,
   type RailLimits,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -554,6 +555,56 @@ export function RailLimitsEditor({
           />
         </label>
       ))}
+    </div>
+  );
+}
+
+/** SUP-08: how far a receipt cost may exceed the order and an invoice may differ, and still match. */
+export function MatchToleranceEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: MatchTolerance;
+  onChange: (value: MatchTolerance) => void;
+  disabled?: boolean;
+}) {
+  const [percent, setPercent] = useState(formatPercentBp(value.costBp));
+  const [amount, setAmount] = useState<Paisa | null>(paisa(value.amountPaisa));
+  const costBp = (text: string) => {
+    try {
+      return parsePercentBp(text);
+    } catch {
+      return Number.NaN;
+    }
+  };
+  return (
+    <div id={id} className="grid w-full gap-2 sm:grid-cols-2">
+      <label className="flex flex-col gap-1 text-sm">
+        Cost above the order (%)
+        <Input
+          inputMode="decimal"
+          value={percent}
+          disabled={disabled}
+          onChange={(event) => {
+            setPercent(event.target.value);
+            onChange({ costBp: costBp(event.target.value), amountPaisa: amount ?? Number.NaN });
+          }}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        Invoice differing from the receipt by
+        <MoneyInput
+          value={amount}
+          disabled={disabled}
+          onChange={(next) => {
+            setAmount(next);
+            onChange({ costBp: costBp(percent), amountPaisa: next ?? Number.NaN });
+          }}
+        />
+      </label>
     </div>
   );
 }

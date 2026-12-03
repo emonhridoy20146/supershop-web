@@ -180,3 +180,30 @@ describe("bank transfer rails (PAY-08)", () => {
     ).toBe("RTGS from this amount, NPSB up to this amount, BEFTN up to this amount.");
   });
 });
+
+describe("bill matching tolerance (SUP-08)", () => {
+  it("edits the tolerance as a percentage and an amount", () => {
+    expect(kindOf("purchasing.matchTolerance", { costBp: 0, amountPaisa: 100 })).toBe(
+      "matchTolerance",
+    );
+    expect(
+      parseSettingInput("purchasing.matchTolerance", "matchTolerance", "", null, {
+        costBp: 250,
+        amountPaisa: 5_000,
+      }),
+    ).toEqual({ value: { costBp: 250, amountPaisa: 5_000 } });
+    expect(
+      parseSettingInput("purchasing.matchTolerance", "matchTolerance", "", null, {
+        costBp: Number.NaN,
+        amountPaisa: 0,
+      }).error,
+    ).toBe("A cost tolerance of 0 to 50 % and an amount, or 0");
+    expect(
+      settingDescription(
+        "SUP-08: how far a receipt cost may exceed the order cost (basis points) and an invoice total may differ from the receipt (paisa) and still match.",
+      ),
+    ).toBe(
+      "How far a receipt cost may exceed the order cost and an invoice total may differ from the receipt and still match.",
+    );
+  });
+});

@@ -17,6 +17,7 @@ import {
   FARM_GRADES,
   formatBDT,
   type FarmGradeFactors,
+  type MatchTolerance,
   type RailLimits,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,6 +43,7 @@ import {
   ImageEditor,
   GeofenceEditor,
   GradeFactorsEditor,
+  MatchToleranceEditor,
   RailLimitsEditor,
   ImagesEditor,
   MethodsEditor,
@@ -131,7 +133,8 @@ type Kind =
   | "qrImages"
   | "geofence"
   | "grades"
-  | "railLimits";
+  | "railLimits"
+  | "matchTolerance";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -182,6 +185,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "hr.clockInGeofence") return "geofence";
   if (key === "purchasing.farmGradeFactorsBp") return "grades";
   if (key === "payments.railLimits") return "railLimits";
+  if (key === "purchasing.matchTolerance") return "matchTolerance";
   if (key === "purchasing.labelNonCompliance") return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
@@ -202,6 +206,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "geofence",
   "grades",
   "railLimits",
+  "matchTolerance",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -283,6 +288,8 @@ export function parseSettingInput(
       };
     if (kind === "grades") return { error: "Write each grade as a percentage from 0 to 200" };
     if (kind === "railLimits") return { error: "Enter all three amounts" };
+    if (kind === "matchTolerance")
+      return { error: "A cost tolerance of 0 to 50 % and an amount, or 0" };
     if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
     if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
     return { error: issue?.message ?? "Check the value" };
@@ -294,7 +301,7 @@ export function parseSettingInput(
 export function settingDescription(text: string): string {
   const plain = text
     .replace(/^[A-Z]{2,4}-\d+:\s*/, "")
-    .replace(/\s*\((basis points|10,000 = the full benchmark|paisa)\)/, "");
+    .replace(/\s*\((basis points|10,000 = the full benchmark|paisa)\)/g, "");
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
@@ -317,6 +324,10 @@ function show(setting: SettingDto, value: unknown) {
   if (kind === "grades") {
     const factors = value as FarmGradeFactors;
     return FARM_GRADES.map((grade) => `${grade} ${formatPercentBp(factors[grade])}%`).join(" · ");
+  }
+  if (kind === "matchTolerance") {
+    const tolerance = value as MatchTolerance;
+    return `Cost +${formatPercentBp(tolerance.costBp)}% · invoice ±${formatBDT(paisa(tolerance.amountPaisa))}`;
   }
   if (kind === "railLimits") {
     const limits = value as RailLimits;
@@ -511,6 +522,16 @@ function SettingRow({
               <GradeFactorsEditor
                 id={id}
                 value={structured as FarmGradeFactors}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "matchTolerance" ? (
+              <MatchToleranceEditor
+                id={id}
+                value={structured as MatchTolerance}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

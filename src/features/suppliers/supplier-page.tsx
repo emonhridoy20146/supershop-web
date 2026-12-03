@@ -1,7 +1,8 @@
 "use client";
 
 import { paisa } from "@supershop/shared";
-import { Ban, RotateCcw } from "lucide-react";
+import { Ban, RotateCcw, Scale } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -33,6 +34,7 @@ export function SupplierPage({ id }: { id: string }) {
   const supplier = useSupplier(id);
   const mutation = useSupplierMutation();
   const { can } = useSession();
+  const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const canManage = can("supplier.manage");
 
@@ -74,8 +76,17 @@ export function SupplierPage({ id }: { id: string }) {
                 },
               ]),
         ]}
-        actions={
-          canManage
+        actions={[
+          ...(can("supplier_payment.view")
+            ? [
+                {
+                  label: "Bills and matching",
+                  icon: Scale,
+                  onSelect: () => router.push(`/purchasing/bills?supplierId=${data.id}`),
+                },
+              ]
+            : []),
+          ...(canManage
             ? [
                 deactivating
                   ? {
@@ -90,8 +101,8 @@ export function SupplierPage({ id }: { id: string }) {
                       onSelect: () => setConfirming(true),
                     },
               ]
-            : []
-        }
+            : []),
+        ]}
         tabs={[
           {
             value: "details",

@@ -6,6 +6,7 @@ import {
   Container,
   FileMinus2,
   FileQuestion,
+  FileText,
   FileWarning,
   Percent,
   ListChecks,
@@ -16,6 +17,7 @@ import {
   PackageCheck,
   PackageOpen,
   PackageSearch,
+  Scale,
   Sprout,
   Undo2,
 } from "lucide-react";
@@ -109,6 +111,18 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     href: "/purchasing/payments",
     label: "Supplier payments",
     icon: HandCoins,
+    anyOf: ["supplier_payment.view"],
+  },
+  {
+    href: "/purchasing/invoices",
+    label: "Supplier invoices",
+    icon: FileText,
+    anyOf: ["grn.view"],
+  },
+  {
+    href: "/purchasing/bills",
+    label: "Bills and matching",
+    icon: Scale,
     anyOf: ["supplier_payment.view"],
   },
   {

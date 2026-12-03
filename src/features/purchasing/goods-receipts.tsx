@@ -87,6 +87,7 @@ import { useSupplier } from "@/features/suppliers/api";
 import { ApiError, api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { purchasingKeys, usePurchaseOrder, usePurchasingMutation } from "./api";
+import { ReceiptBillPanel } from "@/features/supplier-bills/staff";
 import { LabelChecksPanel, useLabelChecks } from "./label-checks";
 import { issueText, labelRefusalOf, labelSummary } from "./label-model";
 import { orderNumber } from "./purchase-orders";
@@ -1623,6 +1624,15 @@ export function GoodsReceiptPage({ id }: { id: string }) {
               : "Labels",
             content: <LabelChecksPanel receipt={data} />,
           },
+          ...(draft
+            ? []
+            : [
+                {
+                  value: "bill",
+                  label: "Invoice and outcome",
+                  content: <ReceiptBillPanel receipt={data} />,
+                },
+              ]),
           {
             value: "papers",
             label: `Papers (${data.attachments.length})`,

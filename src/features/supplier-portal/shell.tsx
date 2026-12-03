@@ -2,8 +2,10 @@
 
 import {
   BookText,
+  CalendarClock,
   ClipboardList,
   FileBadge2,
+  FileText,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -11,8 +13,8 @@ import {
   PackageSearch,
   ReceiptText,
   Truck,
-  UsersRound,
   Undo2,
+  UsersRound,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -52,6 +54,8 @@ export function portalNav(
     { href: "/supplier/returns", label: "Returns", icon: Undo2 },
     ...(can("supplier_portal.finance")
       ? [
+          { href: "/supplier/due", label: "Due", icon: CalendarClock },
+          { href: "/supplier/invoices", label: "Invoices", icon: FileText },
           { href: "/supplier/payments", label: "Payments", icon: Wallet },
           { href: "/supplier/statement", label: "Statement", icon: BookText },
         ]
