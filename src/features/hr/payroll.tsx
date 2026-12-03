@@ -65,7 +65,7 @@ import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
 import { detailedError } from "@/features/finance/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { hrKeys, useHrMutation } from "./api";
@@ -703,6 +703,20 @@ function PaymentForm({
             onSuccess: () => {
               toast.success(`${PAY_METHOD_LABELS[method]} salaries recorded as paid`);
               onDone();
+            },
+            onError: (failure) => {
+              if (failure instanceof ApiError && failure.rule === "DIGITAL_WAGE_CONSENT") {
+                const ids = (failure.details as { employeeIds?: string[] }).employeeIds ?? [];
+                const names = ids.map(
+                  (employeeId) =>
+                    run.payslips?.find((slip) => slip.employee.id === employeeId)?.employee
+                      .name ?? "an employee",
+                );
+                return setProblem(
+                  `Wages go to a bank account or wallet only with the worker's written consent. None is on record for ${names.join(", ")}. Record it on their Consents tab, or pay them in cash.`,
+                );
+              }
+              setProblem(detailedError(failure));
             },
           },
         );

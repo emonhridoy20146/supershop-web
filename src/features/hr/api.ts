@@ -5,6 +5,7 @@ import {
   type EmployeeStatus,
   type SalaryComponent,
   type SalaryPaymentMethod,
+  type EmployeeListItemDto,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -89,3 +90,12 @@ export const COMPONENT_ORDER: readonly SalaryComponent[] = [
   "other",
   "deduction",
 ];
+
+/** Current employees by name or code, for pickers. */
+export async function searchEmployees(q: string): Promise<readonly EmployeeListItemDto[]> {
+  return (
+    await api.list<EmployeeListItemDto>("/employees", {
+      query: { q, status: "current", pageSize: 20, sort: "name" },
+    })
+  ).data;
+}

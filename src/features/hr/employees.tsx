@@ -37,6 +37,8 @@ import {
   UserPlus,
   Users,
   Wallet,
+  Scale,
+  ShieldAlert,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -83,6 +85,7 @@ import {
   useDesignations,
   useHrMutation,
 } from "./api";
+import { EmployeeConsentsTab } from "./compliance";
 import { EmployeeForm } from "./employee-form";
 import { LeaveBalances } from "./leave";
 import { PayslipList } from "./payroll";
@@ -123,6 +126,13 @@ export function HrNav() {
       icon: DoorOpen,
       show: can("payroll.view"),
     },
+    {
+      href: "/hr/committee",
+      label: "Complaints committee",
+      icon: Scale,
+      show: can("employee.view") || can("hr.case.manage"),
+    },
+    { href: "/hr/cases", label: "Complaints", icon: ShieldAlert, show: can("hr.case.manage") },
     { href: "/hr/departments", label: "Departments", icon: Building, show: can("employee.view") },
     {
       href: "/hr/designations",
@@ -386,6 +396,7 @@ export function EmployeePage({ id }: { id: string }) {
       tabs={[
         { value: "profile", label: "Profile", content: <Profile employee={data} /> },
         { value: "documents", label: "Documents", content: <Documents employee={data} /> },
+        { value: "consents", label: "Consents", content: <EmployeeConsentsTab employee={data} /> },
         ...(can("leave.view")
           ? [
               {

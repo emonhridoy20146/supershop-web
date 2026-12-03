@@ -4,6 +4,7 @@ import {
   addBusinessDays,
   businessDateOf,
   clockTimeSchema,
+  shiftTouchesNight,
   type EmployeeListItemDto,
   type HolidayDto,
   type RosterEntryDto,
@@ -39,7 +40,7 @@ import {
 import { useSession } from "@/features/auth/session";
 import { detailedError } from "@/features/finance/common";
 import { SelectControl } from "@/features/settings/form-controls";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { hrKeys, useHrMutation } from "./api";
@@ -93,6 +94,21 @@ function useHolidays(branchId: string, years: readonly number[]) {
     enabled: branchId !== "",
     staleTime: 300_000,
   });
+}
+
+/** A refused roster as words; night shifts without consent name the people and days (HRM-14). */
+function rosterError(failure: unknown, rows: readonly EmployeeListItemDto[]): string {
+  if (failure instanceof ApiError && failure.rule === "NIGHT_WORK_CONSENT") {
+    const details = failure.details as { shifts?: { employeeId: string; workDate: string }[] };
+    const shifts = (details.shifts ?? [])
+      .map(
+        (shift) =>
+          `${rows.find((row) => row.id === shift.employeeId)?.name ?? "An employee"} on ${formatDate(shift.workDate)}`,
+      )
+      .join(", ");
+    return `A woman can work between 10 pm and 6 am only with her written consent on record. Record it on her Consents tab, or change these shifts: ${shifts}.`;
+  }
+  return detailedError(failure);
 }
 
 /** HRM-03/13: who works when, a week (Saturday–Friday) at a time, within the legal limits. */
@@ -202,7 +218,7 @@ export function RosterPlanner() {
           toast.success(`Roster for ${formatDate(weekStart)} to ${formatDate(weekEnd)} saved`);
           setDraft(new Map());
         },
-        onError: (failure) => setProblem(detailedError(failure)),
+        onError: (failure) => setProblem(rosterError(failure, rows)),
       },
     );
   };
@@ -514,6 +530,12 @@ function CellForm({
               />
             </Field>
           </div>
+          {start && end && shiftTouchesNight(start, end) ? (
+            <p className="rounded-md border border-warning/50 bg-warning-soft p-3 text-sm">
+              This shift runs between 10 pm and 6 am. A woman may work it only with her written
+              consent on record (Consents tab of her employee page).
+            </p>
+          ) : null}
         </>
       ) : null}
       <fieldset className="flex flex-col gap-2">

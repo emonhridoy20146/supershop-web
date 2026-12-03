@@ -51,15 +51,9 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { hrKeys, useHrMutation } from "./api";
+import { hrKeys, searchEmployees, useHrMutation } from "./api";
 import { payslipSections, SEPARATION_LABELS, type PayslipSection } from "./payroll-model";
 
-const searchEmployees = async (q: string) =>
-  (
-    await api.list<EmployeeListItemDto>("/employees", {
-      query: { q, status: "current", pageSize: 20, sort: "name" },
-    })
-  ).data;
 
 // Advances (HRM-07) ----------------------------------------------------------------------------
 

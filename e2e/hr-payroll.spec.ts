@@ -69,6 +69,12 @@ test("payroll draft → adjustment → approve by another → bank file → paid
         { component: "house_rent", amountPaisa: 600_000 },
       ],
     });
+    // HRM-18: wages go to the bank only with the worker's written consent.
+    await api.post(`/employees/${employee.id}/consents`, {
+      id: uuidv7(),
+      kind: "digital_wage",
+      grantedOn: joinedOn,
+    });
     return employee;
   };
   const cashier = await hire(`Mitu ${stamp}`);
