@@ -2,6 +2,9 @@
 
 import {
   BadgeCheck,
+  CalendarCheck,
+  PackagePlus,
+  Tags,
   Scissors,
   ShieldCheck,
   BookText,
@@ -51,7 +54,16 @@ export function portalNav(
     { href: "/supplier", label: "Overview", icon: LayoutDashboard },
     { href: "/supplier/orders", label: "Orders", icon: ClipboardList },
     ...(can("supplier_portal.asn")
-      ? [{ href: "/supplier/deliveries", label: "Deliveries", icon: Truck }]
+      ? [
+          { href: "/supplier/deliveries", label: "Deliveries", icon: Truck },
+          { href: "/supplier/delivery-slots", label: "Delivery slots", icon: CalendarCheck },
+        ]
+      : []),
+    ...(can("supplier_portal.respond")
+      ? [
+          { href: "/supplier/cost-proposals", label: "Cost changes", icon: Tags },
+          { href: "/supplier/product-proposals", label: "New products", icon: PackagePlus },
+        ]
       : []),
     { href: "/supplier/bills", label: "Bills", icon: ReceiptText },
     { href: "/supplier/returns", label: "Returns", icon: Undo2 },

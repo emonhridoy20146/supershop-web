@@ -17,6 +17,7 @@ import {
   FARM_GRADES,
   formatBDT,
   type FarmGradeFactors,
+  type DockConfig,
   type MatchTolerance,
   type RailLimits,
 } from "@supershop/shared";
@@ -36,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { closedDaysText } from "@/features/supplier-proposals/model";
 import { errorMessage, isStale, useAllBranches } from "./common";
 import { SelectControl } from "./form-controls";
 import {
@@ -43,6 +45,7 @@ import {
   ImageEditor,
   GeofenceEditor,
   GradeFactorsEditor,
+  DockConfigEditor,
   MatchToleranceEditor,
   RailLimitsEditor,
   ImagesEditor,
@@ -134,7 +137,8 @@ type Kind =
   | "geofence"
   | "grades"
   | "railLimits"
-  | "matchTolerance";
+  | "matchTolerance"
+  | "dock";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -186,6 +190,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "purchasing.farmGradeFactorsBp") return "grades";
   if (key === "payments.railLimits") return "railLimits";
   if (key === "purchasing.matchTolerance") return "matchTolerance";
+  if (key === "purchasing.dock") return "dock";
   if (key === "purchasing.labelNonCompliance") return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
@@ -207,6 +212,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "grades",
   "railLimits",
   "matchTolerance",
+  "dock",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -290,6 +296,13 @@ export function parseSettingInput(
     if (kind === "railLimits") return { error: "Enter all three amounts" };
     if (kind === "matchTolerance")
       return { error: "A cost tolerance of 0 to 50 % and an amount, or 0" };
+    if (kind === "dock")
+      return {
+        error:
+          issue?.path[0] === "closesAt"
+            ? "Closing must be after opening"
+            : "1–20 bays, slots of 15–240 minutes, and booking 1–90 days ahead",
+      };
     if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
     if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
     return { error: issue?.message ?? "Check the value" };
@@ -328,6 +341,12 @@ function show(setting: SettingDto, value: unknown) {
   if (kind === "matchTolerance") {
     const tolerance = value as MatchTolerance;
     return `Cost +${formatPercentBp(tolerance.costBp)}% · invoice ±${formatBDT(paisa(tolerance.amountPaisa))}`;
+  }
+  if (kind === "dock") {
+    const dock = value as DockConfig;
+    if (!dock.enabled) return "Off";
+    const closed = closedDaysText(dock.closedWeekdays);
+    return `${dock.docks} bay${dock.docks === 1 ? "" : "s"} · ${dock.opensAt}–${dock.closesAt} · ${dock.slotMinutes} min slots${closed ? ` · ${closed}` : ""} · ${dock.bookAheadDays} days ahead`;
   }
   if (kind === "railLimits") {
     const limits = value as RailLimits;
@@ -532,6 +551,16 @@ function SettingRow({
               <MatchToleranceEditor
                 id={id}
                 value={structured as MatchTolerance}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "dock" ? (
+              <DockConfigEditor
+                id={id}
+                value={structured as DockConfig}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

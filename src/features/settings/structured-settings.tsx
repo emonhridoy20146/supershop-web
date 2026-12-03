@@ -14,6 +14,7 @@ import {
   type FarmGradeFactors,
   paisa,
   type Paisa,
+  type DockConfig,
   type MatchTolerance,
   type RailLimits,
 } from "@supershop/shared";
@@ -26,6 +27,7 @@ import { MoneyInput } from "@/components/money-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { SelectControl } from "./form-controls";
@@ -605,6 +607,108 @@ export function MatchToleranceEditor({
           }}
         />
       </label>
+    </div>
+  );
+}
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/** SUP-16: a branch's receiving dock — on or off, bays, slot length, hours, closed days. */
+export function DockConfigEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: DockConfig;
+  onChange: (value: DockConfig) => void;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState({
+    docks: String(value.docks),
+    slotMinutes: String(value.slotMinutes),
+    bookAheadDays: String(value.bookAheadDays),
+  });
+  const whole = (input: string) => (/^\d+$/.test(input.trim()) ? Number(input) : Number.NaN);
+  const emit = (next: Partial<DockConfig>, nextText = text) =>
+    onChange({
+      ...value,
+      docks: whole(nextText.docks),
+      slotMinutes: whole(nextText.slotMinutes),
+      bookAheadDays: whole(nextText.bookAheadDays),
+      ...next,
+    });
+  const number = (key: keyof typeof text, label: string) => (
+    <label className="flex flex-col gap-1 text-sm">
+      {label}
+      <Input
+        inputMode="numeric"
+        value={text[key]}
+        disabled={disabled}
+        onChange={(event) => {
+          const nextText = { ...text, [key]: event.target.value };
+          setText(nextText);
+          emit({}, nextText);
+        }}
+      />
+    </label>
+  );
+  return (
+    <div id={id} className="flex w-full flex-col gap-3">
+      <label className="flex items-center gap-2 text-sm">
+        <Switch
+          checked={value.enabled}
+          disabled={disabled}
+          onCheckedChange={(enabled) => emit({ enabled })}
+        />
+        Suppliers book delivery slots
+      </label>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {number("docks", "Unloading bays")}
+        {number("slotMinutes", "Slot length (minutes)")}
+        {number("bookAheadDays", "Book up to (days ahead)")}
+        <label className="flex flex-col gap-1 text-sm">
+          Opens at
+          <Input
+            type="time"
+            value={value.opensAt}
+            disabled={disabled}
+            onChange={(event) => emit({ opensAt: event.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Closes at
+          <Input
+            type="time"
+            value={value.closesAt}
+            disabled={disabled}
+            onChange={(event) => emit({ closesAt: event.target.value })}
+          />
+        </label>
+      </div>
+      <fieldset className="flex flex-col gap-1 text-sm">
+        <legend className="mb-1">Closed on</legend>
+        <div className="flex flex-wrap gap-3">
+          {DAY_NAMES.map((day, index) => (
+            <label key={day} className="flex items-center gap-1.5">
+              <Checkbox
+                checked={value.closedWeekdays.includes(index)}
+                disabled={disabled}
+                onCheckedChange={(checked) =>
+                  emit({
+                    closedWeekdays:
+                      checked === true
+                        ? [...value.closedWeekdays, index].sort((a, b) => a - b)
+                        : value.closedWeekdays.filter((entry) => entry !== index),
+                  })
+                }
+              />
+              {day}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </div>
   );
 }

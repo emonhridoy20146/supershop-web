@@ -207,3 +207,25 @@ describe("bill matching tolerance (SUP-08)", () => {
     );
   });
 });
+
+describe("delivery appointments (SUP-16)", () => {
+  const dock = {
+    enabled: true,
+    docks: 2,
+    slotMinutes: 60,
+    opensAt: "09:00",
+    closesAt: "17:00",
+    closedWeekdays: [5],
+    bookAheadDays: 14,
+  };
+  it("edits the dock as one value and checks it with the shared rules", () => {
+    expect(kindOf("purchasing.dock", dock)).toBe("dock");
+    expect(parseSettingInput("purchasing.dock", "dock", "", null, dock)).toEqual({ value: dock });
+    expect(
+      parseSettingInput("purchasing.dock", "dock", "", null, { ...dock, closesAt: "08:00" }).error,
+    ).toBe("Closing must be after opening");
+    expect(
+      parseSettingInput("purchasing.dock", "dock", "", null, { ...dock, docks: Number.NaN }).error,
+    ).toBe("1–20 bays, slots of 15–240 minutes, and booking 1–90 days ahead");
+  });
+});

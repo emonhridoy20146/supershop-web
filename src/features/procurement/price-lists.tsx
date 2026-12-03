@@ -381,7 +381,12 @@ export function PriceListsList() {
       header: "Status",
       cell: ({ row }) => {
         const style = PRICE_LIST_STATUS[row.original.status];
-        return <StatusBadge status={style.status} label={style.label} />;
+        return (
+          <span className="flex flex-wrap items-center gap-1">
+            <StatusBadge status={style.status} label={style.label} />
+            {row.original.proposedBySupplier ? <Badge tone="info">From the supplier</Badge> : null}
+          </span>
+        );
       },
       meta: { label: "Status", csv: (entry) => PRICE_LIST_STATUS[entry.status].label },
     },
@@ -439,6 +444,11 @@ export function PriceListsList() {
                 <span className="font-medium">{entry.supplier.name}</span>
                 <StatusBadge status={style.status} label={style.label} />
               </div>
+              {entry.proposedBySupplier ? (
+                <Badge tone="info" className="self-start">
+                  From the supplier
+                </Badge>
+              ) : null}
               <span className="text-sm">
                 From {formatDate(entry.effectiveFrom)} · {entry.lines.length} product
                 {entry.lines.length === 1 ? "" : "s"}
@@ -519,7 +529,12 @@ export function PriceListPage({ id }: { id: string }) {
           ...crumbs,
           { label: `${data.supplier.name} · ${formatDate(data.effectiveFrom)}` },
         ]}
-        status={<StatusBadge status={style.status} label={style.label} />}
+        status={
+          <>
+            <StatusBadge status={style.status} label={style.label} />
+            {data.proposedBySupplier ? <Badge tone="info">Proposed by the supplier</Badge> : null}
+          </>
+        }
         facts={[
           { label: "Costs from", value: formatDate(data.effectiveFrom) },
           { label: "Changes", value: `${data.increases} up · ${data.decreases} down` },

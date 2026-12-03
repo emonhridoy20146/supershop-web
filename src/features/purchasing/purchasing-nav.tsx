@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  PackagePlus,
   ShieldCheck,
   CalendarClock,
   ClipboardList,
@@ -125,6 +126,18 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Bills and matching",
     icon: Scale,
     anyOf: ["supplier_payment.view"],
+  },
+  {
+    href: "/purchasing/product-proposals",
+    label: "Product proposals",
+    icon: PackagePlus,
+    anyOf: ["supplier.view"],
+  },
+  {
+    href: "/purchasing/dock",
+    label: "Receiving dock",
+    icon: CalendarClock,
+    anyOf: ["grn.view"],
   },
   {
     href: "/purchasing/compliance-updates",

@@ -257,11 +257,44 @@ function productBody(values: z.output<typeof editSchema>) {
   };
 }
 
+/** Values a new product starts from, e.g. a supplier's proposal (SUP-13). */
+export interface ProductPrefill {
+  readonly name: string;
+  readonly description: string | null;
+  readonly shelfLifeDays: number | null;
+  readonly mrpPaisa: number | null;
+  readonly barcode: string | null;
+}
+
+function prefilled(defaults: CreateInput, prefill: ProductPrefill | undefined): CreateInput {
+  if (!prefill) return defaults;
+  return {
+    ...defaults,
+    name: prefill.name,
+    description: prefill.description ?? "",
+    shelfLifeDays: prefill.shelfLifeDays === null ? "" : String(prefill.shelfLifeDays),
+    trackExpiry: prefill.shelfLifeDays !== null,
+    mrpPaisa: prefill.mrpPaisa,
+    barcodeMode: prefill.barcode ? "printed" : "none",
+    barcode: prefill.barcode ?? "",
+  };
+}
+
 /**
  * CAT-02, CAT-04, CAT-16: the product form — identity, how it is sold, VAT and the label
  * details the law asks for. A new product also gets its first variant (SKU, price, barcode).
  */
-export function ProductForm({ product }: { product?: ProductDto }) {
+export function ProductForm({
+  product,
+  prefill,
+  onCreated,
+}: {
+  product?: ProductDto;
+  /** A new product's starting values. */
+  prefill?: ProductPrefill;
+  /** Where a new product goes once added; its page by default. */
+  onCreated?: (created: { productId: string; variantId: string }) => void;
+}) {
   const router = useRouter();
   const { can } = useSession();
   const business = useBusiness();
@@ -281,7 +314,10 @@ export function ProductForm({ product }: { product?: ProductDto }) {
   );
   const form = useForm<CreateInput, unknown, CreateOutput>({
     resolver: zodResolver(current ? (editSchema as unknown as typeof createSchema) : createSchema),
-    defaultValues: productDefaults(current, business.data?.defaultVatRateBp ?? 1500),
+    defaultValues: prefilled(
+      productDefaults(current, business.data?.defaultVatRateBp ?? 1500),
+      current ? undefined : prefill,
+    ),
   });
   const { errors, isDirty } = form.formState;
   const [barcodeMode, trackExpiry, categoryId, brandId, restrictedClass, saleType, trackSerial] =
@@ -355,7 +391,8 @@ export function ProductForm({ product }: { product?: ProductDto }) {
         });
         setSaved(true);
         toast.success(`${created.name} added`);
-        router.push(`/products/${created.id}`);
+        if (onCreated) onCreated({ productId: created.id, variantId });
+        else router.push(`/products/${created.id}`);
       }
     } catch (error) {
       const message = isStale(error)
