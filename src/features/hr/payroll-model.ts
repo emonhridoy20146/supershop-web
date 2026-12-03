@@ -29,6 +29,9 @@ export const PAY_LINE_LABELS: Readonly<Record<PayLineCode, string>> = {
   advance: "Advance recovery",
   notice_shortfall: "Notice not served",
   adjustment_deduction: "Adjustment",
+  maternity_leave: "Maternity leave",
+  maternity_benefit: "Maternity benefit",
+  income_tax: "Income tax (TDS)",
 };
 
 export const RUN_STATUS_LABELS: Readonly<Record<PayrollRunStatus, string>> = {
