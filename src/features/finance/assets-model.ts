@@ -7,6 +7,7 @@ import {
   type DepreciationBook,
   type DepreciationMethod,
   type FixedAssetStatus,
+  type LoanRepaymentMethod,
   type LoanType,
   type Paisa,
 } from "@supershop/shared";
@@ -207,6 +208,8 @@ export interface LoanDraft {
   readonly rate: string;
   readonly startOn: string;
   readonly termMonths: string;
+  /** D-159 (Q-FIN1): equal monthly instalments (default) or equal principal plus interest. */
+  readonly repaymentMethod: LoanRepaymentMethod;
   readonly cashAccountId: string;
   readonly liabilityAccountId: string;
   readonly note: string;
@@ -246,6 +249,7 @@ export function loanBody(
       rateBp,
       startOn: draft.startOn,
       termMonths,
+      repaymentMethod: draft.repaymentMethod,
       cashAccountId: draft.cashAccountId,
       liabilityAccountId: draft.liabilityAccountId || null,
       note: draft.note.trim() || null,

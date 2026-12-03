@@ -6,18 +6,22 @@ import {
   binSchema,
   businessDateOf,
   businessDateSchema,
+  CONSIGNMENT_SHRINKAGE_BEARERS,
   emailSchema,
+  formatPercentBp,
+  parsePercentBp,
   paisa,
   supplierCodeSchema,
   textSchema,
   tinSchema,
   uuidv7,
+  type ConsignmentShrinkageBearer,
   type Paisa,
   type SupplierDto,
 } from "@supershop/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { applyServerErrors, describedBy, Field, FormError } from "@/components/form/field";
@@ -28,36 +32,66 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { isStale, ViewOnlyNotice } from "@/features/settings/common";
 import { useSession } from "@/features/auth/session";
-import { SwitchRow } from "@/features/settings/form-controls";
+import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { blankToNull, changedValues, wholeNumber } from "@/features/settings/form-values";
 import { ApiError } from "@/lib/api";
 import { formatPhone } from "@/lib/format";
 import { useSupplierMutation } from "./api";
 
-const formSchema = z.object({
-  code: blankToNull(supplierCodeSchema),
-  name: textSchema(160),
-  legalName: blankToNull(textSchema(200)),
-  contactPerson: blankToNull(textSchema(120)),
-  phone: blankToNull(bdPhoneSchema),
-  email: blankToNull(emailSchema),
-  address: blankToNull(textSchema(500)),
-  bin: blankToNull(binSchema),
-  tin: blankToNull(tinSchema),
-  psrValidUntil: blankToNull(businessDateSchema),
-  tradeLicenceNo: blankToNull(textSchema(60)),
-  tradeLicenceExpiresOn: blankToNull(businessDateSchema),
-  bfsaRegNo: blankToNull(textSchema(60)),
-  bfsaExpiresOn: blankToNull(businessDateSchema),
-  bstiLicenceNo: blankToNull(textSchema(60)),
-  bstiExpiresOn: blankToNull(businessDateSchema),
-  paymentTermsDays: wholeNumber({ min: 0, max: 365, label: "the credit days" }),
-  notes: blankToNull(textSchema(2000)),
-  portalShowStock: z.boolean(),
-  isConsignment: z.boolean(),
-  openingBalancePaisa: z.number().int().nullable(),
-  openingBalanceDate: blankToNull(businessDateSchema),
-});
+const formSchema = z
+  .object({
+    code: blankToNull(supplierCodeSchema),
+    name: textSchema(160),
+    legalName: blankToNull(textSchema(200)),
+    contactPerson: blankToNull(textSchema(120)),
+    phone: blankToNull(bdPhoneSchema),
+    email: blankToNull(emailSchema),
+    address: blankToNull(textSchema(500)),
+    bin: blankToNull(binSchema),
+    tin: blankToNull(tinSchema),
+    psrValidUntil: blankToNull(businessDateSchema),
+    tradeLicenceNo: blankToNull(textSchema(60)),
+    tradeLicenceExpiresOn: blankToNull(businessDateSchema),
+    bfsaRegNo: blankToNull(textSchema(60)),
+    bfsaExpiresOn: blankToNull(businessDateSchema),
+    bstiLicenceNo: blankToNull(textSchema(60)),
+    bstiExpiresOn: blankToNull(businessDateSchema),
+    paymentTermsDays: wholeNumber({ min: 0, max: 365, label: "the credit days" }),
+    notes: blankToNull(textSchema(2000)),
+    portalShowStock: z.boolean(),
+    isConsignment: z.boolean(),
+    consignmentShrinkageBearer: z.enum(CONSIGNMENT_SHRINKAGE_BEARERS),
+    /** The supplier's share of losses when shared, as typed ("40" = 40 %). */
+    consignmentShare: z.string(),
+    openingBalancePaisa: z.number().int().nullable(),
+    openingBalanceDate: blankToNull(businessDateSchema),
+  })
+  .superRefine((values, context) => {
+    if (!values.isConsignment || values.consignmentShrinkageBearer !== "shared") return;
+    const bp = shareBp(values.consignmentShare);
+    if (bp === null || bp <= 0 || bp >= 10_000)
+      context.addIssue({
+        code: "custom",
+        path: ["consignmentShare"],
+        message: "Give the supplier's share, above 0 and below 100 %",
+      });
+  });
+
+/** "40" → 4000 basis points; null for anything that is not a percentage. */
+function shareBp(text: string): number | null {
+  try {
+    return parsePercentBp(text);
+  } catch {
+    return null;
+  }
+}
+
+/** D-159 (Q-SRM2): who pays for consignment goods lost in the shop. */
+const BEARER_LABELS: Readonly<Record<ConsignmentShrinkageBearer, string>> = {
+  store: "The shop pays for them, as if sold",
+  supplier: "The supplier bears them (not billed)",
+  shared: "Shared: the supplier bears a share",
+};
 type FormInput = z.input<typeof formSchema>;
 type FormOutput = z.output<typeof formSchema>;
 
@@ -82,6 +116,8 @@ const FIELDS = [
   "notes",
   "portalShowStock",
   "isConsignment",
+  "consignmentShrinkageBearer",
+  "consignmentShare",
   "openingBalancePaisa",
   "openingBalanceDate",
 ] as const;
@@ -108,6 +144,10 @@ function defaults(supplier: SupplierDto | null): FormInput {
     notes: supplier?.notes ?? "",
     portalShowStock: supplier?.portalShowStock ?? false,
     isConsignment: supplier?.isConsignment ?? false,
+    consignmentShrinkageBearer: supplier?.consignmentShrinkageBearer ?? "store",
+    consignmentShare: supplier?.consignmentSupplierShareBp
+      ? formatPercentBp(supplier.consignmentSupplierShareBp)
+      : "",
     openingBalancePaisa: null,
     openingBalanceDate: businessDateOf(new Date()),
   };
@@ -136,6 +176,8 @@ export function SupplierForm({
     defaultValues: defaults(current),
   });
   const { errors, isDirty } = form.formState;
+  const consignment = useWatch({ control: form.control, name: "isConsignment" });
+  const bearer = useWatch({ control: form.control, name: "consignmentShrinkageBearer" });
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -146,13 +188,22 @@ export function SupplierForm({
       openingBalanceDate,
       paymentTermsDays,
       isConsignment,
+      consignmentShrinkageBearer,
+      consignmentShare,
       ...rest
     } = values;
-    // The consignment mark needs its own permission: send it only when it is set or changed.
+    // The consignment mark and terms need their own permission: send them only when they apply.
     const master = {
       ...rest,
       paymentTermsDays: paymentTermsDays ?? 0,
       ...(isConsignment || current?.isConsignment ? { isConsignment } : {}),
+      ...(isConsignment
+        ? {
+            consignmentShrinkageBearer,
+            consignmentSupplierShareBp:
+              consignmentShrinkageBearer === "shared" ? (shareBp(consignmentShare) ?? 0) : 0,
+          }
+        : {}),
     };
     try {
       if (current) {
@@ -465,6 +516,48 @@ export function SupplierForm({
             />
           )}
         />
+        {consignment ? (
+          <>
+            <Field
+              id="supplier-shrinkage"
+              label="Consignment goods lost in the shop"
+              hint="Damage, theft, count losses and destruction of the supplier's goods, as agreed with them."
+            >
+              <Controller
+                control={form.control}
+                name="consignmentShrinkageBearer"
+                render={({ field }) => (
+                  <SelectControl
+                    id="supplier-shrinkage"
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder="Choose"
+                    disabled={!canEdit || !can("consignment.manage")}
+                    options={CONSIGNMENT_SHRINKAGE_BEARERS.map((value) => ({
+                      value,
+                      label: BEARER_LABELS[value],
+                    }))}
+                  />
+                )}
+              />
+            </Field>
+            {bearer === "shared" ? (
+              <Field
+                id="supplier-share"
+                label="The supplier bears (%)"
+                required
+                error={errors.consignmentShare?.message}
+              >
+                <Input
+                  {...describedBy("supplier-share", errors.consignmentShare?.message)}
+                  {...form.register("consignmentShare")}
+                  inputMode="decimal"
+                  disabled={!canEdit || !can("consignment.manage")}
+                />
+              </Field>
+            ) : null}
+          </>
+        ) : null}
         <Field
           id="supplier-notes"
           label="Notes"

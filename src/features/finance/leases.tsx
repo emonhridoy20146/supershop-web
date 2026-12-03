@@ -5,7 +5,11 @@ import {
   parsePercentBp,
   uuidv7,
   formatPercentBp,
+  LEASE_RENT_TIMINGS,
+  type LeaseChangeDto,
   type LeaseDto,
+  type LeaseEscalation,
+  type LeaseRentTiming,
   type LeaseRunResultDto,
   type LeaseTaxRowDto,
   type Paisa,
@@ -13,7 +17,15 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CalendarCheck, FileSpreadsheet, Plus, Scale, Store } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarPlus,
+  CalendarX,
+  FileSpreadsheet,
+  Plus,
+  Scale,
+  Store,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -51,13 +63,14 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { searchSuppliers } from "@/features/procurement/api";
-import { SelectControl } from "@/features/settings/form-controls";
+import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { monthLabel, monthOf, previousMonth } from "./assets-model";
 import { detailedError, financeKeys, useFinanceMutation } from "./common";
 import {
+  escalationText,
   financeToday,
   fiscalYearLabel,
   fiscalYearOf,
@@ -88,8 +101,81 @@ export function LeasesNav() {
 function LeaseStatusBadge({ status }: { status: LeaseDto["status"] }) {
   return status === "active" ? (
     <Badge tone="success">Active</Badge>
+  ) : status === "terminated" ? (
+    <Badge tone="warning">Ended early</Badge>
   ) : (
     <Badge tone="neutral">Ended</Badge>
+  );
+}
+
+/** D-159 (Q-FIN13): typed escalation fields as the API takes them; an error, or null for none. */
+function escalationOf(
+  on: boolean,
+  everyText: string,
+  percentText: string,
+): { escalation: LeaseEscalation | null } | { error: string } {
+  if (!on) return { escalation: null };
+  const everyMonths = /^\d+$/.test(everyText.trim()) ? Number(everyText.trim()) : null;
+  let percentBp: number | null = null;
+  try {
+    percentBp = parsePercentBp(percentText);
+  } catch {
+    percentBp = null;
+  }
+  if (everyMonths === null || everyMonths < 1 || everyMonths > 120)
+    return { error: "The rent rises every 1 to 120 months" };
+  if (percentBp === null || percentBp < 1 || percentBp > 10_000)
+    return { error: "The rise is above 0 and at most 100 %" };
+  return { escalation: { everyMonths, percentBp } };
+}
+
+function EscalationFields({
+  idPrefix,
+  on,
+  onOn,
+  every,
+  onEvery,
+  percent,
+  onPercent,
+}: {
+  idPrefix: string;
+  on: boolean;
+  onOn: (on: boolean) => void;
+  every: string;
+  onEvery: (value: string) => void;
+  percent: string;
+  onPercent: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <SwitchRow
+        id={`${idPrefix}-escalation`}
+        label="The rent rises during the term"
+        description="As written in the agreement, e.g. 5 % every 12 months, compounding."
+        checked={on}
+        onCheckedChange={onOn}
+      />
+      {on ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field id={`${idPrefix}-every`} label="Every (months)" required>
+            <Input
+              id={`${idPrefix}-every`}
+              inputMode="numeric"
+              value={every}
+              onChange={(event) => onEvery(event.target.value)}
+            />
+          </Field>
+          <Field id={`${idPrefix}-percent`} label="By (%)" required>
+            <Input
+              id={`${idPrefix}-percent`}
+              inputMode="decimal"
+              value={percent}
+              onChange={(event) => onPercent(event.target.value)}
+            />
+          </Field>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -341,6 +427,11 @@ function RunForm({ initial, onDone }: { initial?: string; onDone: () => void }) 
 }
 
 /** FIN-13: a new lease, with what it books shown before it is saved. */
+const TIMING_LABELS: Readonly<Record<LeaseRentTiming, string>> = {
+  arrears: "At the end of each month",
+  advance: "At the start of each month (in advance)",
+};
+
 export function LeaseNew() {
   const router = useRouter();
   const { me, activeBranch } = useSession();
@@ -355,6 +446,10 @@ export function LeaseNew() {
   const [term, setTerm] = useState("");
   const [rent, setRent] = useState<Paisa | null>(null);
   const [rate, setRate] = useState("");
+  const [timing, setTiming] = useState<LeaseRentTiming>("arrears");
+  const [rises, setRises] = useState(false);
+  const [riseEvery, setRiseEvery] = useState("12");
+  const [risePercent, setRisePercent] = useState("");
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const termMonths = /^\d+$/.test(term.trim()) ? Number(term.trim()) : null;
@@ -364,7 +459,14 @@ export function LeaseNew() {
   } catch {
     rateBp = null;
   }
-  const preview = leasePreview({ monthlyRentPaisa: rent, termMonths, discountRateBp: rateBp });
+  const escalation = escalationOf(rises, riseEvery, risePercent);
+  const preview = leasePreview({
+    monthlyRentPaisa: rent,
+    termMonths,
+    discountRateBp: rateBp,
+    rentTiming: timing,
+    escalation: "escalation" in escalation ? escalation.escalation : null,
+  });
   const dirty = code !== "" || description !== "" || landlord !== null || rent !== null;
   return (
     <>
@@ -389,6 +491,7 @@ export function LeaseNew() {
           if (rent === null || rent <= 0) return setProblem("Enter the monthly rent");
           if (rateBp === null || rateBp > 5_000)
             return setProblem("Enter the discount rate, 0 to 50 %");
+          if ("error" in escalation) return setProblem(escalation.error);
           setProblem(null);
           mutation.mutate(
             {
@@ -404,6 +507,8 @@ export function LeaseNew() {
                 termMonths,
                 monthlyRentPaisa: rent,
                 discountRateBp: rateBp,
+                rentTiming: timing,
+                escalation: escalation.escalation,
                 note: note.trim() || null,
               },
             },
@@ -475,7 +580,7 @@ export function LeaseNew() {
         </FormSection>
         <FormSection
           title="Terms"
-          description="Rent is paid at the end of each month; the discount rate is the business's borrowing rate."
+          description="The discount rate is the business's borrowing rate; the liability is the rent to come, discounted at it."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="lease-start" label="Starts on" required>
@@ -510,7 +615,28 @@ export function LeaseNew() {
                 onChange={(event) => setRate(event.target.value)}
               />
             </Field>
+            <Field id="lease-timing" label="Rent is paid">
+              <SelectControl
+                id="lease-timing"
+                value={timing}
+                onChange={(value) => setTiming(value as LeaseRentTiming)}
+                placeholder="Choose"
+                options={LEASE_RENT_TIMINGS.map((value) => ({
+                  value,
+                  label: TIMING_LABELS[value],
+                }))}
+              />
+            </Field>
           </div>
+          <EscalationFields
+            idPrefix="lease"
+            on={rises}
+            onOn={setRises}
+            every={riseEvery}
+            onEvery={setRiseEvery}
+            percent={risePercent}
+            onPercent={setRisePercent}
+          />
           <Field id="lease-note" label="Note" hint="Optional">
             <Textarea
               id="lease-note"
@@ -549,6 +675,7 @@ export function LeaseNew() {
 export function LeasePage({ id }: { id: string }) {
   const { can } = useSession();
   const [running, setRunning] = useState(false);
+  const [changing, setChanging] = useState<"renew" | "terminate" | null>(null);
   const lease = useQuery({
     queryKey: financeKeys.one("leases", id),
     queryFn: () => api.get<LeaseDto>(`/leases/${id}`),
@@ -589,7 +716,16 @@ export function LeasePage({ id }: { id: string }) {
             ),
           },
           { label: "Term", value: `${formatDate(data.startOn)} – ${formatDate(data.endOn)}` },
-          { label: "Monthly rent", value: <Money value={paisa(data.monthlyRentPaisa)} /> },
+          {
+            label: "Monthly rent",
+            value: (
+              <span>
+                <Money value={paisa(data.monthlyRentPaisa)} />{" "}
+                {data.rentTiming === "advance" ? "in advance" : "in arrears"}
+                {data.escalation ? `, rising ${escalationText(data.escalation)}` : ""}
+              </span>
+            ),
+          },
           { label: "Discount rate", value: `${formatPercentBp(data.discountRateBp)}%` },
           { label: "Present value", value: <Money value={paisa(data.presentValuePaisa)} /> },
           { label: "Liability now", value: <Money value={paisa(data.liabilityPaisa)} /> },
@@ -597,7 +733,36 @@ export function LeasePage({ id }: { id: string }) {
             label: "Right-of-use, net",
             value: <Money value={paisa(data.rightOfUseNetPaisa)} />,
           },
+          ...(data.rightOfUseCostPaisa !== undefined &&
+          data.rightOfUseCostPaisa !== data.presentValuePaisa
+            ? [
+                {
+                  label: "Right-of-use cost",
+                  value: <Money value={paisa(data.rightOfUseCostPaisa)} />,
+                },
+              ]
+            : []),
+          ...(data.terminatedOn
+            ? [{ label: "Ended early", value: formatDate(data.terminatedOn) }]
+            : []),
         ]}
+        actions={
+          data.status === "active" && can("asset.manage")
+            ? [
+                {
+                  label: "Renew or extend",
+                  icon: CalendarPlus,
+                  onSelect: () => setChanging("renew"),
+                },
+                {
+                  label: "End early",
+                  icon: CalendarX,
+                  destructive: true,
+                  onSelect: () => setChanging("terminate"),
+                },
+              ]
+            : []
+        }
         primaryAction={
           next && data.status === "active" && can("asset.manage") ? (
             <Button onClick={() => setRunning(true)}>
@@ -670,9 +835,34 @@ export function LeasePage({ id }: { id: string }) {
               </div>
             ),
           },
+          ...((data.changes ?? []).length > 0
+            ? [
+                {
+                  value: "changes",
+                  label: `Changes (${(data.changes ?? []).length})`,
+                  content: <LeaseChanges changes={data.changes ?? []} />,
+                },
+              ]
+            : []),
         ]}
         timeline={{ entityType: "lease", entityId: data.id }}
       />
+      <Dialog
+        open={changing !== null}
+        onOpenChange={(open) => (open ? undefined : setChanging(null))}
+      >
+        <DialogContent className="sm:max-w-xl">
+          {changing === "renew" ? (
+            <RenewForm lease={data} onDone={() => setChanging(null)} />
+          ) : changing === "terminate" ? (
+            <TerminateForm
+              lease={data}
+              next={next?.month ?? null}
+              onDone={() => setChanging(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
       <Dialog open={running} onOpenChange={setRunning}>
         <DialogContent>
           {running && next ? (
@@ -685,6 +875,275 @@ export function LeasePage({ id }: { id: string }) {
 }
 
 /** FIN-13: tax deducts the rent paid, the books the depreciation and interest; the difference by year. */
+/** D-159 (Q-FIN13): renewals and early endings, with what they did to the books. */
+function LeaseChanges({ changes }: { changes: readonly LeaseChangeDto[] }) {
+  return (
+    <ul className="flex max-w-3xl flex-col gap-3" aria-label="Changes">
+      {changes.map((change) => (
+        <li key={change.id} className="flex flex-col gap-2 rounded-lg border bg-card p-4 text-sm">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium">
+              {change.kind === "renewal" ? "Renewed" : "Ended early"} from{" "}
+              {monthLabel(change.effectiveMonth)}
+            </span>
+            <span className="text-muted-foreground">{formatDateTime(change.createdAt)}</span>
+          </span>
+          <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Liability before</dt>
+              <dd>
+                <Money value={paisa(change.liabilityBeforePaisa)} />
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Liability after</dt>
+              <dd>
+                <Money value={paisa(change.liabilityAfterPaisa)} />
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Right-of-use adjusted by</dt>
+              <dd>
+                <Money value={paisa(change.rightOfUseAdjustmentPaisa)} />
+              </dd>
+            </div>
+            {change.kind === "termination" ? (
+              <>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">Paid to end early</dt>
+                  <dd>
+                    <Money value={paisa(change.penaltyPaisa)} />
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">
+                    {change.gainPaisa >= 0 ? "Gain" : "Loss"}
+                  </dt>
+                  <dd>
+                    <Money value={paisa(Math.abs(change.gainPaisa))} />
+                  </dd>
+                </div>
+              </>
+            ) : null}
+          </dl>
+          <p className="text-muted-foreground">Why: {change.reason}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** D-159 (Q-FIN13): extend a lease; the months not booked yet are re-measured. */
+function RenewForm({ lease, onDone }: { lease: LeaseDto; onDone: () => void }) {
+  const mutation = useFinanceMutation<LeaseDto>();
+  const [id] = useState(uuidv7);
+  const [extra, setExtra] = useState("12");
+  const [rent, setRent] = useState<Paisa | null>(null);
+  const [rate, setRate] = useState("");
+  const [changeRises, setChangeRises] = useState(false);
+  const [rises, setRises] = useState(Boolean(lease.escalation));
+  const [riseEvery, setRiseEvery] = useState(String(lease.escalation?.everyMonths ?? 12));
+  const [risePercent, setRisePercent] = useState(
+    lease.escalation ? formatPercentBp(lease.escalation.percentBp) : "",
+  );
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const extraMonths = /^\d+$/.test(extra.trim()) ? Number(extra.trim()) : null;
+        if (extraMonths === null || extraMonths < 1 || extraMonths > 360)
+          return setProblem("Add 1 to 360 months");
+        let discountRateBp: number | undefined;
+        if (rate.trim()) {
+          try {
+            discountRateBp = parsePercentBp(rate);
+          } catch {
+            return setProblem("The revised rate is 0 to 50 %");
+          }
+          if (discountRateBp > 5_000) return setProblem("The revised rate is 0 to 50 %");
+        }
+        const escalation = escalationOf(rises, riseEvery, risePercent);
+        if (changeRises && "error" in escalation) return setProblem(escalation.error);
+        if (!reason.trim()) return setProblem("Say why the lease is renewed");
+        setProblem(null);
+        mutation.mutate(
+          {
+            method: "post",
+            path: `/leases/${lease.id}/renew`,
+            body: {
+              id,
+              extraMonths,
+              ...(rent !== null ? { monthlyRentPaisa: rent } : {}),
+              ...(changeRises && "escalation" in escalation
+                ? { escalation: escalation.escalation }
+                : {}),
+              ...(discountRateBp !== undefined ? { discountRateBp } : {}),
+              reason: reason.trim(),
+            },
+          },
+          {
+            onSuccess: (renewed) => {
+              toast.success(`${renewed.code} renewed to ${formatDate(renewed.endOn)}`);
+              onDone();
+            },
+            onError: (failure) => setProblem(detailedError(failure)),
+          },
+        );
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Renew {lease.code}</DialogTitle>
+        <DialogDescription>
+          The months not booked yet and the added ones are re-measured at the rate below; the change
+          in the liability adjusts the right-of-use asset.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id="renew-months" label="Months added" required>
+          <Input
+            id="renew-months"
+            inputMode="numeric"
+            value={extra}
+            onChange={(event) => setExtra(event.target.value)}
+          />
+        </Field>
+        <Field id="renew-rent" label="Rent of the first added month" hint="Empty: the last rent">
+          <MoneyInput id="renew-rent" value={rent} onChange={setRent} />
+        </Field>
+        <Field
+          id="renew-rate"
+          label="Revised discount rate (%)"
+          hint={`Empty: ${formatPercentBp(lease.discountRateBp)}% as before`}
+        >
+          <Input
+            id="renew-rate"
+            inputMode="decimal"
+            value={rate}
+            onChange={(event) => setRate(event.target.value)}
+          />
+        </Field>
+      </div>
+      <SwitchRow
+        id="renew-change-escalation"
+        label="The rent increases change"
+        description={`Now: ${escalationText(lease.escalation)}.`}
+        checked={changeRises}
+        onCheckedChange={setChangeRises}
+      />
+      {changeRises ? (
+        <EscalationFields
+          idPrefix="renew"
+          on={rises}
+          onOn={setRises}
+          every={riseEvery}
+          onEvery={setRiseEvery}
+          percent={risePercent}
+          onPercent={setRisePercent}
+        />
+      ) : null}
+      <Field id="renew-reason" label="Why" required>
+        <Textarea
+          id="renew-reason"
+          rows={2}
+          maxLength={300}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </Field>
+      {problem ? <FormError message={problem} /> : null}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={mutation.isPending}>
+          Renew
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** D-159 (Q-FIN13): end a lease early; the asset and liability come off, the rest is gain or loss. */
+function TerminateForm({
+  lease,
+  next,
+  onDone,
+}: {
+  lease: LeaseDto;
+  next: string | null;
+  onDone: () => void;
+}) {
+  const mutation = useFinanceMutation<LeaseDto>();
+  const [id] = useState(uuidv7);
+  const [penalty, setPenalty] = useState<Paisa | null>(paisa(0));
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!next) return setProblem("Every month of this lease is booked already");
+        if (!reason.trim()) return setProblem("Say why the lease ends early");
+        setProblem(null);
+        mutation.mutate(
+          {
+            method: "post",
+            path: `/leases/${lease.id}/terminate`,
+            body: { id, fromMonth: next, penaltyPaisa: penalty ?? 0, reason: reason.trim() },
+          },
+          {
+            onSuccess: () => {
+              toast.success(`${lease.code} ended`);
+              onDone();
+            },
+            onError: (failure) => setProblem(detailedError(failure)),
+          },
+        );
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>End {lease.code} early</DialogTitle>
+        <DialogDescription>
+          {next
+            ? `The premises are no longer used from ${monthLabel(next)}, the first month not booked. Book every earlier month first.`
+            : "Every month is booked; the lease ends on its own."}
+        </DialogDescription>
+      </DialogHeader>
+      <Field
+        id="terminate-penalty"
+        label="Paid to the landlord for ending early"
+        hint="Billed to the landlord's account; 0 if nothing"
+      >
+        <MoneyInput id="terminate-penalty" value={penalty} onChange={setPenalty} />
+      </Field>
+      <Field id="terminate-reason" label="Why" required>
+        <Textarea
+          id="terminate-reason"
+          rows={2}
+          maxLength={300}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </Field>
+      {problem ? <FormError message={problem} /> : null}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="destructive" disabled={mutation.isPending || !next}>
+          End the lease
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
 export function LeaseTaxScreen() {
   const [today] = useState(financeToday);
   const current = fiscalYearOf(today);

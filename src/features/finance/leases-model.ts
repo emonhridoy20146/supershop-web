@@ -1,8 +1,13 @@
 import {
   addPaisa,
   businessDateOf,
-  leaseSchedule,
+  formatPercentBp,
+  leasePresentValueOf,
+  leaseRents,
+  leaseScheduleOf,
   paisa,
+  type LeaseEscalation,
+  type LeaseRentTiming,
   type LeaseScheduleRow,
   type LeaseTaxRowDto,
   type Paisa,
@@ -50,24 +55,49 @@ export function leaseEndOn(startOn: string, termMonths: number): string {
 
 /**
  * What a lease being typed will book: the present value (right-of-use asset and liability) and
- * its schedule, from the shared calculation the server uses; null until the inputs are usable.
+ * its schedule, from the shared calculation the server uses — rent in arrears or in advance, with
+ * any agreed escalation (D-159, Q-FIN13); null until the inputs are usable.
  */
 export function leasePreview(input: {
   monthlyRentPaisa: Paisa | null;
   termMonths: number | null;
   discountRateBp: number | null;
+  rentTiming?: LeaseRentTiming;
+  escalation?: LeaseEscalation | null;
 }): { presentValuePaisa: Paisa; rows: LeaseScheduleRow[]; totalRentPaisa: Paisa } | null {
   const { monthlyRentPaisa, termMonths, discountRateBp } = input;
   if (monthlyRentPaisa === null || monthlyRentPaisa <= 0) return null;
   if (termMonths === null || !Number.isInteger(termMonths) || termMonths < 2 || termMonths > 360)
     return null;
   if (discountRateBp === null || discountRateBp < 0 || discountRateBp > 5_000) return null;
-  const schedule = leaseSchedule({ monthlyRentPaisa, months: termMonths, rateBp: discountRateBp });
+  const rents = leaseRents({
+    monthlyRentPaisa,
+    months: termMonths,
+    escalation: input.escalation ?? null,
+  });
+  const presentValuePaisa = leasePresentValueOf({
+    rents,
+    rateBp: discountRateBp,
+    timing: input.rentTiming ?? "arrears",
+  });
+  const rows = leaseScheduleOf({
+    rents,
+    rateBp: discountRateBp,
+    timing: input.rentTiming ?? "arrears",
+    liabilityPaisa: presentValuePaisa,
+    rightOfUsePaisa: presentValuePaisa,
+  });
   return {
-    presentValuePaisa: schedule.presentValuePaisa,
-    rows: schedule.rows,
-    totalRentPaisa: addPaisa(paisa(0), ...schedule.rows.map((row) => paisa(row.rentPaisa))),
+    presentValuePaisa,
+    rows,
+    totalRentPaisa: addPaisa(paisa(0), ...rows.map((row) => paisa(row.rentPaisa))),
   };
+}
+
+/** "5 % every 12 months" — an escalation clause in words. */
+export function escalationText(escalation: LeaseEscalation | null | undefined): string {
+  if (!escalation) return "None";
+  return `${formatPercentBp(escalation.percentBp)}% every ${escalation.everyMonths} month${escalation.everyMonths === 1 ? "" : "s"}`;
 }
 
 /** The tax reconciliation's totals over every lease. */

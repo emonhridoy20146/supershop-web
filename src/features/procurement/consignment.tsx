@@ -11,6 +11,7 @@ import {
   type ConsignmentPendingDto,
   type ConsignmentSettlementDto,
   type ConsignmentStockRowDto,
+  type Paisa,
 } from "@supershop/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -23,8 +24,9 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
 import { FilterBar } from "@/components/filter-bar";
-import { Field } from "@/components/form/field";
+import { Field, FormError } from "@/components/form/field";
 import { Money, Qty } from "@/components/money";
+import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/page-header";
 import { PrintRoot } from "@/components/print-root";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
@@ -35,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { itemName } from "@/features/inventory/stock-list";
 import { errorMessage } from "@/features/settings/common";
-import { SelectControl } from "@/features/settings/form-controls";
+import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { procurementKeys, useActiveSuppliers, useProcurementMutation } from "./api";
@@ -143,9 +145,21 @@ export function ConsignmentLines({
               <span className="font-medium">{itemName(line.variant)}</span>
               <span className="font-mono text-xs text-muted-foreground">{line.variant.sku}</span>
             </span>
-            <span className="tabular-nums">
-              <Qty value={milliQty(line.soldMilli)} unit={line.variant.unitCode} /> ×{" "}
-              <Money value={paisa(line.costPaisa)} />
+            <span className="flex flex-col items-end tabular-nums">
+              <span>
+                <Qty value={milliQty(line.soldMilli)} unit={line.variant.unitCode} /> ×{" "}
+                <Money value={paisa(line.costPaisa)} />
+              </span>
+              {line.lostMilli ? (
+                <span className="text-xs text-muted-foreground">
+                  incl. <Qty value={milliQty(line.lostMilli)} unit={line.variant.unitCode} /> lost
+                  {line.supplierBornePaisa ? (
+                    <>
+                      , <Money value={paisa(line.supplierBornePaisa)} /> borne by the supplier
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
             </span>
             <Money value={paisa(line.amountPaisa)} className="w-28 text-right font-medium" />
           </li>
@@ -169,6 +183,13 @@ function PendingTab({ supplierId, branchId }: { supplierId: string; branchId: st
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState("");
   const [id, setId] = useState(uuidv7);
+  /** D-159 (Q-SRM2): the supplier's Mushak-6.3 for what is settled, when they give one. */
+  const [withInvoice, setWithInvoice] = useState(false);
+  const [invoiceNo, setInvoiceNo] = useState("");
+  const [invoiceDate, setInvoiceDate] = useState(today);
+  const [invoiceVat, setInvoiceVat] = useState<Paisa | null>(null);
+  const [invoiceBin, setInvoiceBin] = useState("");
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
   const mutation = useProcurementMutation<ConsignmentSettlementDto>();
   const ready = supplierId !== "" && branchId !== "";
   const pending = useQuery({
@@ -241,12 +262,31 @@ function PendingTab({ supplierId, branchId }: { supplierId: string; branchId: st
         }
         confirmLabel="Settle"
         pending={mutation.isPending}
-        onConfirm={() =>
+        onConfirm={() => {
+          if (withInvoice && (!invoiceNo.trim() || !invoiceDate || invoiceVat === null)) {
+            setInvoiceError("Enter the Mushak-6.3 number, date and VAT");
+            return;
+          }
+          setInvoiceError(null);
           mutation.mutate(
             {
               method: "post",
               path: "/consignment/settlements",
-              body: { id, supplierId, branchId, periodTo: through, note: note.trim() || null },
+              body: {
+                id,
+                supplierId,
+                branchId,
+                periodTo: through,
+                note: note.trim() || null,
+                mushak: withInvoice
+                  ? {
+                      no: invoiceNo.trim(),
+                      date: invoiceDate,
+                      vatPaisa: invoiceVat,
+                      bin: invoiceBin.trim() || null,
+                    }
+                  : null,
+              },
             },
             {
               onSuccess: (settlement) => {
@@ -255,11 +295,57 @@ function PendingTab({ supplierId, branchId }: { supplierId: string; branchId: st
                 setId(uuidv7());
                 router.push(settlementRoute(settlement.id));
               },
-              onError: (failure) => toast.error(errorMessage(failure)),
+              onError: (failure) => setInvoiceError(errorMessage(failure)),
             },
-          )
-        }
+          );
+        }}
       >
+        <SwitchRow
+          id="consignment-invoice"
+          label="The supplier gave a VAT invoice (Mushak-6.3)"
+          description="Its VAT is input VAT when the supplier has a BIN; otherwise it is part of the cost."
+          checked={withInvoice}
+          onCheckedChange={setWithInvoice}
+        />
+        {withInvoice ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="consignment-invoice-no" label="Mushak-6.3 number" required>
+              <Input
+                id="consignment-invoice-no"
+                value={invoiceNo}
+                maxLength={40}
+                autoComplete="off"
+                onChange={(event) => setInvoiceNo(event.target.value)}
+              />
+            </Field>
+            <Field id="consignment-invoice-date" label="Dated" required>
+              <Input
+                id="consignment-invoice-date"
+                type="date"
+                value={invoiceDate}
+                max={today}
+                onChange={(event) => setInvoiceDate(event.target.value)}
+              />
+            </Field>
+            <Field id="consignment-invoice-vat" label="VAT on it" required>
+              <MoneyInput
+                id="consignment-invoice-vat"
+                value={invoiceVat}
+                onChange={setInvoiceVat}
+              />
+            </Field>
+            <Field id="consignment-invoice-bin" label="BIN on it" hint="Empty: the supplier's BIN">
+              <Input
+                id="consignment-invoice-bin"
+                value={invoiceBin}
+                maxLength={13}
+                inputMode="numeric"
+                onChange={(event) => setInvoiceBin(event.target.value)}
+              />
+            </Field>
+          </div>
+        ) : null}
+        {invoiceError ? <FormError message={invoiceError} /> : null}
         <Field id="consignment-note" label="Note" hint="Optional; printed on the statement">
           <Textarea
             id="consignment-note"
@@ -480,6 +566,28 @@ export function SettlementPage({ id }: { id: string }) {
     { label: "Branch", value: data.branch.code },
     { label: "Period", value: settlementPeriod(data.periodFrom, data.periodTo) },
     { label: "Amount", value: <Money value={paisa(data.amountPaisa)} className="font-medium" /> },
+    ...(data.supplierBornePaisa
+      ? [
+          {
+            label: "Losses borne by the supplier",
+            value: <Money value={paisa(data.supplierBornePaisa)} />,
+          },
+        ]
+      : []),
+    ...(data.mushak
+      ? [
+          {
+            label: "Mushak-6.3",
+            value: (
+              <span>
+                {data.mushak.no} of {formatDate(data.mushak.date)} · VAT{" "}
+                <Money value={paisa(data.mushak.vatPaisa)} />
+                {data.mushak.vatClaimable ? " (input VAT)" : " (part of the cost)"}
+              </span>
+            ),
+          },
+        ]
+      : []),
   ];
   return (
     <>
@@ -578,6 +686,20 @@ export function SettlementPage({ id }: { id: string }) {
               </tr>
             </tfoot>
           </table>
+          {data.supplierBornePaisa ? (
+            <p>
+              Losses borne by the supplier, not billed:{" "}
+              <Money value={paisa(data.supplierBornePaisa)} className="text-inherit" />
+            </p>
+          ) : null}
+          {data.mushak ? (
+            <p>
+              Supplier&apos;s VAT invoice (Mushak-6.3) {data.mushak.no} of{" "}
+              {formatDate(data.mushak.date)}
+              {data.mushak.bin ? `, BIN ${data.mushak.bin}` : ""}: VAT{" "}
+              <Money value={paisa(data.mushak.vatPaisa)} className="text-inherit" />
+            </p>
+          ) : null}
           {data.note ? <p>{data.note}</p> : null}
           <div className="mt-12 flex justify-between text-[9pt]">
             <span className="border-t border-ink pt-1">Prepared by {data.createdBy.name}</span>

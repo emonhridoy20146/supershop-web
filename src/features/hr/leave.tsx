@@ -438,7 +438,8 @@ export function LeaveForm({ mine, onDone }: { mine: boolean; onDone: () => void 
       <DialogHeader>
         <DialogTitle>{mine ? "Ask for leave" : "Record leave"}</DialogTitle>
         <DialogDescription>
-          Holidays in the dates are not counted. {mine ? "Your manager decides." : ""}
+          Holidays in the dates are not counted, nor rostered days off where the branch says so.{" "}
+          {mine ? "Your manager decides." : ""}
         </DialogDescription>
       </DialogHeader>
       {mine ? null : (
@@ -502,7 +503,8 @@ export function LeaveForm({ mine, onDone }: { mine: boolean; onDone: () => void 
         }}
       />
       <p className="text-sm" aria-live="polite">
-        Counts as <span className="font-medium">{daysText(days)}</span>
+        Counts as <span className="font-medium">{daysText(days)}</span>, less any rostered weekly
+        day off when the branch skips them (Settings → Operating rules).
       </p>
       <Field id="leave-reason" label="Reason">
         <Textarea

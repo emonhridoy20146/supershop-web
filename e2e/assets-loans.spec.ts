@@ -78,6 +78,9 @@ test("asset → depreciation → sale; loan → schedule → instalment", async 
   await page.locator("#loan-principal").fill("120000");
   await page.getByLabel(/^Yearly interest/).fill("12");
   await page.getByLabel(/^Months to repay/).fill("12");
+  // D-159 (Q-FIN1): this loan repays equal principal; EMI is the default.
+  await page.locator("#loan-method").click();
+  await page.getByRole("option", { name: /^Equal principal/ }).click();
   await chooseFirst(page, "Received into");
   const schedule = page.getByLabel("Repayment schedule");
   await expect(schedule.getByRole("listitem")).toHaveCount(12);
@@ -92,4 +95,5 @@ test("asset → depreciation → sale; loan → schedule → instalment", async 
   await expect(page.getByText("Instalment 1 paid")).toBeVisible();
   await expect(page.getByRole("tab", { name: /1\/12 paid/ })).toBeVisible();
   await expect(page.getByText(/Still owed/)).toContainText("৳1,10,000.00");
+  await expect(page.getByText("Equal principal plus the month's interest")).toBeVisible();
 });

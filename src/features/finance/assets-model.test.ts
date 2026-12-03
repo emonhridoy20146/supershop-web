@@ -106,6 +106,7 @@ describe("loanBody (FIN-09)", () => {
     rate: "9.5",
     startOn: "2026-12-01",
     termMonths: "24",
+    repaymentMethod: "emi",
     cashAccountId: "c",
     liabilityAccountId: "",
     note: "",
@@ -116,6 +117,13 @@ describe("loanBody (FIN-09)", () => {
       body: { rateBp: 950, termMonths: 24, branchId: null, liabilityAccountId: null },
     });
     expect(loanBody({ ...loan, rate: "" })).toMatchObject({ body: { rateBp: 0 } });
+  });
+
+  it("carries the repayment method (D-159, Q-FIN1)", () => {
+    expect(loanBody(loan)).toMatchObject({ body: { repaymentMethod: "emi" } });
+    expect(loanBody({ ...loan, repaymentMethod: "equal_principal" })).toMatchObject({
+      body: { repaymentMethod: "equal_principal" },
+    });
   });
 
   it("checks the term and where the money came in", () => {

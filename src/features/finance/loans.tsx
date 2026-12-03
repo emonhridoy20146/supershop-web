@@ -4,7 +4,9 @@ import {
   addPaisa,
   businessDateOf,
   LOAN_TYPES,
+  LOAN_REPAYMENT_METHODS,
   loanSchedule,
+  type LoanRepaymentMethod,
   paisa,
   uuidv7,
   type LoanDto,
@@ -262,6 +264,12 @@ export function LoansList() {
 }
 
 /** FIN-09: money borrowed, with the repayment schedule shown before it is recorded. */
+/** D-159 (Q-FIN1): how a loan is repaid. */
+const REPAYMENT_LABELS: Readonly<Record<LoanRepaymentMethod, string>> = {
+  emi: "Equal monthly instalments (EMI)",
+  equal_principal: "Equal principal plus the month's interest",
+};
+
 export function LoanForm() {
   const router = useRouter();
   const { me } = useSession();
@@ -276,6 +284,7 @@ export function LoanForm() {
     rate: "",
     startOn: businessDateOf(new Date()),
     termMonths: "12",
+    repaymentMethod: "emi",
     cashAccountId: "",
     liabilityAccountId: "",
     note: "",
@@ -290,7 +299,8 @@ export function LoanForm() {
   };
   const errorFor = (field: string) => (problem?.field === field ? problem.message : undefined);
   const result = loanBody(draft);
-  const schedule = "body" in result ? loanSchedule(result.body) : null;
+  const schedule =
+    "body" in result ? loanSchedule({ ...result.body, method: result.body.repaymentMethod }) : null;
   return (
     <>
       <PageHeader
@@ -418,6 +428,22 @@ export function LoanForm() {
               onChange={(event) => change({ termMonths: event.target.value })}
             />
           </Field>
+          <Field
+            id="loan-method"
+            label="Repaid as"
+            hint="As agreed with the lender; the schedule below shows each instalment."
+          >
+            <SelectControl
+              id="loan-method"
+              value={draft.repaymentMethod}
+              onChange={(value) => change({ repaymentMethod: value as LoanRepaymentMethod })}
+              placeholder="Choose"
+              options={LOAN_REPAYMENT_METHODS.map((value) => ({
+                value,
+                label: REPAYMENT_LABELS[value],
+              }))}
+            />
+          </Field>
           <Field id="loan-cash" label="Received into" required error={errorFor("cashAccountId")}>
             <MoneyAccountSelect
               id="loan-cash"
@@ -478,6 +504,23 @@ export function LoanPage({ id }: { id: string }) {
     { label: "Lender", value: data.lender },
     { label: "Borrowed", value: <Money value={paisa(data.principalPaisa)} /> },
     { label: "Interest", value: `${formatPercent(data.rateBp)} a year` },
+    {
+      label: "Repaid as",
+      value:
+        data.repaymentMethod === "equal_principal" ? (
+          REPAYMENT_LABELS.equal_principal
+        ) : (
+          <span>
+            {REPAYMENT_LABELS.emi}
+            {data.emiPaisa ? (
+              <>
+                {" "}
+                of <Money value={paisa(data.emiPaisa)} />
+              </>
+            ) : null}
+          </span>
+        ),
+    },
     {
       label: "Still owed",
       value: <Money value={paisa(data.outstandingPaisa)} className="font-medium" />,

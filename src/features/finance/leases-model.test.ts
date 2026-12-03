@@ -5,6 +5,7 @@ import {
   fiscalYearLabel,
   fiscalYearOf,
   leaseEndOn,
+  escalationText,
   leasePreview,
   leaseTaxTotals,
   previousQuarter,
@@ -77,5 +78,33 @@ describe("leases", () => {
       rentPaisa: 1_600,
       differencePaisa: 100,
     });
+  });
+
+  it("previews rent in advance and escalation with the shared calculation (D-159, Q-FIN13)", () => {
+    const flat = leasePreview({
+      monthlyRentPaisa: paisa(10_000),
+      termMonths: 24,
+      discountRateBp: 1200,
+    });
+    const advance = leasePreview({
+      monthlyRentPaisa: paisa(10_000),
+      termMonths: 24,
+      discountRateBp: 1200,
+      rentTiming: "advance",
+    });
+    const rising = leasePreview({
+      monthlyRentPaisa: paisa(10_000),
+      termMonths: 24,
+      discountRateBp: 1200,
+      escalation: { everyMonths: 12, percentBp: 500 },
+    });
+    // Paying at the start of each month owes more today; a rising rent costs more in total.
+    expect(advance?.presentValuePaisa).toBeGreaterThan(flat?.presentValuePaisa ?? 0);
+    expect(rising?.rows[12]?.rentPaisa).toBe(10_500);
+    expect(rising?.totalRentPaisa).toBe(12 * 10_000 + 12 * 10_500);
+    // Both schedules end with nothing owed.
+    expect(advance?.rows.at(-1)?.closingPaisa ?? 0).toBe(0);
+    expect(escalationText({ everyMonths: 12, percentBp: 500 })).toBe("5% every 12 months");
+    expect(escalationText(null)).toBe("None");
   });
 });

@@ -15,7 +15,17 @@ import {
   type VariantDto,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, CalendarClock, ImageIcon, Store, Trash2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarClock,
+  FileText,
+  ImageIcon,
+  Store,
+  Trash2,
+  X,
+} from "lucide-react";
+import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -52,10 +62,27 @@ import {
 import { useSession } from "@/features/auth/session";
 import { errorMessage, isStale, useAllBranches } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useProductMutation, useVariantBranch } from "./api";
 import { useAllPriceGroups } from "./price-groups";
+
+/** Q-VAT13 (D-159): a price under the Mushak-4.3 declaration in force was refused. */
+function isBelowDeclared(error: unknown): boolean {
+  return error instanceof ApiError && error.rule === "PRICE_BELOW_DECLARED";
+}
+
+/** The way out of a refused price: file a new Mushak-4.3 declaration first. */
+function BelowDeclaredLink() {
+  return (
+    <Button asChild variant="outline" size="sm" className="self-start">
+      <Link href="/vat/coefficients/new">
+        <FileText aria-hidden />
+        Start a new Mushak-4.3 declaration
+      </Link>
+    </Button>
+  );
+}
 
 function Loading() {
   return (
@@ -264,6 +291,7 @@ function BranchSettingsFields({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [belowDeclared, setBelowDeclared] = useState(false);
   const [saving, setSaving] = useState(false);
   // One id per edit, so a retried save cannot change the price twice (04 §7).
   const [priceChangeId] = useState(() => uuidv7());
@@ -319,6 +347,7 @@ function BranchSettingsFields({
       }
       toast.success("Branch settings saved");
     } catch (error) {
+      setBelowDeclared(isBelowDeclared(error));
       setFormError(
         isStale(error)
           ? "Someone else changed these settings. Choose the branch again to reload them."
@@ -332,6 +361,7 @@ function BranchSettingsFields({
   return (
     <div className="flex flex-col gap-4">
       <FormError message={formError} />
+      {belowDeclared ? <BelowDeclaredLink /> : null}
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <div className="flex flex-col gap-1 rounded-lg border bg-card p-4">
           <dt className="text-sm text-muted-foreground">Price here</dt>
@@ -536,6 +566,7 @@ function ChangePriceDialog({
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [belowDeclared, setBelowDeclared] = useState(false);
   const [id, setId] = useState(() => uuidv7());
   const variant = product.variants.find((item) => item.id === variantId);
 
@@ -592,6 +623,7 @@ function ChangePriceDialog({
       );
       close(false);
     } catch (error) {
+      setBelowDeclared(isBelowDeclared(error));
       setFormError(errorMessage(error));
     }
   };
@@ -615,6 +647,7 @@ function ChangePriceDialog({
             </DialogDescription>
           </DialogHeader>
           <FormError message={formError} />
+          {belowDeclared ? <BelowDeclaredLink /> : null}
           <Field id="price-variant" label="Variant" required>
             <SelectControl
               id="price-variant"

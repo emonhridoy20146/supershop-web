@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  apiOf,
   openCounter,
   password,
   productWithStock,
@@ -132,4 +133,72 @@ test("a serial-tracked transfer asks for each piece's serial", async ({ page }) 
     `/serials?q=${encodeURIComponent(serials[0] ?? "")}&pageSize=1`,
   );
   expect(serial[0]?.status).toBe("in_transit");
+});
+
+test("a lease with rising rent is renewed, then ended early", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  const owner = apiOf(page, () => null);
+  const me = await owner.get<{ branches: { id: string; code: string; name: string }[] }>(
+    "/auth/me",
+  );
+  const branch = me.branches[0];
+  if (!branch) throw new Error("No branch");
+  const stamp = Date.now().toString(36).toUpperCase();
+  const landlord = await owner.post<{ id: string; name: string }>("/suppliers", {
+    id: uuidv7(),
+    name: `E2E Landlord ${stamp}`,
+    tin: Date.now().toString().slice(-12).padStart(12, "1"),
+  });
+
+  // Q-FIN13: rent in advance, rising 10 % after a year; the preview uses the shared schedule.
+  await page.goto("/accounting/leases/new");
+  await page.locator("#lease-code").fill(`LR${stamp.slice(-6)}`);
+  await page.getByRole("combobox", { name: /^Branch/ }).click();
+  await page.getByRole("option", { name: `${branch.code} · ${branch.name}` }).click();
+  await page.locator("#lease-description").fill("Store room behind the shop");
+  await page.locator("#lease-landlord").click();
+  await page.getByPlaceholder("Search…").fill(landlord.name);
+  await page.getByRole("option", { name: new RegExp(landlord.name) }).click();
+  await page.locator("#lease-term").fill("24");
+  await page.locator("#lease-rent").fill("10000");
+  await page.locator("#lease-rate").fill("12");
+  await page.locator("#lease-timing").click();
+  await page.getByRole("option", { name: /in advance/ }).click();
+  await page.getByRole("switch", { name: "The rent rises during the term" }).click();
+  await page.locator("#lease-every").fill("12");
+  await page.locator("#lease-percent").fill("10");
+  // 12 × ৳10,000 + 12 × ৳11,000 of rent over the term.
+  await expect(page.getByRole("region", { name: "What the lease books" })).toContainText(
+    "৳2,52,000.00",
+  );
+  await page.getByRole("button", { name: "Save lease" }).click();
+  await expect(page).toHaveURL(/\/accounting\/leases\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await expect(page.getByText(/in advance, rising 10% every 12 months/)).toBeVisible();
+
+  // Renewed for a year: the liability is re-measured.
+  const action = async (name: string) => {
+    const button = page.getByRole("button", { name, exact: true });
+    if (await button.isVisible()) return button.click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await action("Renew or extend");
+  const renew = page.getByRole("dialog");
+  await renew.locator("#renew-months").fill("12");
+  await renew.locator("#renew-reason").fill("Landlord agreed one more year");
+  await renew.getByRole("button", { name: "Renew" }).click();
+  await expect(renew).toBeHidden();
+  await page.getByRole("tab", { name: /^Changes/ }).click();
+  await expect(page.getByRole("list", { name: "Changes" })).toContainText("Renewed from");
+
+  // Ended early with ৳5,000 paid to the landlord.
+  await action("End early");
+  const end = page.getByRole("dialog");
+  await end.locator("#terminate-penalty").fill("5000");
+  await end.locator("#terminate-reason").fill("Moving to a bigger store");
+  await end.getByRole("button", { name: "End the lease" }).click();
+  await expect(end).toBeHidden();
+  await expect(page.getByText("Ended early").first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Changes" })).toContainText("Paid to end early");
 });

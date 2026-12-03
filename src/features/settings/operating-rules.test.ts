@@ -287,4 +287,17 @@ describe("delivery appointments (SUP-16)", () => {
       parseSettingInput("sales.electronicRefundMethod", "choice", "bkash", null).error,
     ).toBeTruthy();
   });
+
+  it("picks the D-159 policies from fixed lists (Q-FIN18, Q-VAT13, Q-HR2)", () => {
+    expect(kindOf("purchasing.psrMissing", "higher_rate")).toBe("choice");
+    expect(kindOf("sales.belowDeclaredPrice", "refuse")).toBe("choice");
+    expect(kindOf("hr.absenceDeductionMethod", "basic_days_in_month")).toBe("choice");
+    expect(kindOf("hr.leaveSkipsDayOff", true)).toBe("boolean");
+    expect(parseSettingInput("purchasing.psrMissing", "choice", "block", null)).toEqual({
+      value: "block",
+    });
+    expect(parseSettingInput("hr.absenceDeductionMethod", "choice", "gross_30", null)).toEqual({
+      value: "gross_30",
+    });
+  });
 });

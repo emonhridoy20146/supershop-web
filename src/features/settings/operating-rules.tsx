@@ -204,8 +204,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "inventory.coldMonitoring") return "coldMonitoring";
   if (key === "online.coldDispatchCheck") return "coldDispatch";
   if (key === "inventory.productionPlanning") return "productionPlanning";
-  if (key === "purchasing.labelNonCompliance" || key === "sales.electronicRefundMethod")
-    return "choice";
+  if (CHOICE_KEYS.has(key)) return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
   if (key.endsWith("Paisa")) return "money";
@@ -214,6 +213,15 @@ export function kindOf(key: string, value: unknown): Kind {
   if (typeof value === "number") return "number";
   return "text";
 }
+
+/** Settings picked from a fixed list (CHOICES). */
+const CHOICE_KEYS: ReadonlySet<string> = new Set([
+  "purchasing.labelNonCompliance",
+  "sales.electronicRefundMethod",
+  "purchasing.psrMissing",
+  "sales.belowDeclaredPrice",
+  "hr.absenceDeductionMethod",
+]);
 
 /** Kinds edited as a value (a list or a file) rather than typed text. */
 const STRUCTURED: ReadonlySet<Kind> = new Set([
@@ -259,6 +267,19 @@ const CHOICES: Readonly<Record<string, readonly { value: string; label: string }
     { value: "cash", label: "Cash from the drawer" },
     { value: "store_credit", label: "Store credit" },
     { value: "original_method_manual", label: "Back by the same method (sent by staff)" },
+  ],
+  "purchasing.psrMissing": [
+    { value: "higher_rate", label: "Deduct TDS at the higher rate" },
+    { value: "block", label: "Refuse the payment until the PSR is recorded" },
+  ],
+  "sales.belowDeclaredPrice": [
+    { value: "refuse", label: "Refuse until a new declaration is filed" },
+    { value: "warn", label: "Allow, with a warning" },
+  ],
+  "hr.absenceDeductionMethod": [
+    { value: "basic_days_in_month", label: "Basic ÷ days in the month" },
+    { value: "basic_30", label: "Basic ÷ 30" },
+    { value: "gross_30", label: "Gross ÷ 30" },
   ],
   "purchasing.labelNonCompliance": [
     { value: "quarantine", label: "Quarantine them" },
