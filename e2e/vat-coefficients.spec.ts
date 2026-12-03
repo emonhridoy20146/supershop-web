@@ -117,5 +117,5 @@ test("Mushak 4.3: live figures → draft → submitted → PDF → price check �
   await cancel.locator("#coef-cancel-reason").fill("Recipe changed");
   await cancel.getByRole("button", { name: "Cancel it" }).click();
   await expect(page.getByText("Declaration cancelled")).toBeVisible();
-  await expect(page.getByText("Recipe changed")).toBeVisible();
+  await expect(page.getByText("Recipe changed", { exact: true })).toBeVisible();
 });
