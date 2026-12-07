@@ -32,13 +32,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { CheckboxList, SelectControl } from "@/features/settings/form-controls";
-import { errorMessage } from "@/features/settings/common";
+import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate } from "@/lib/format";
 import { useWorkflowMutation, workflowKeys } from "./api";
 import { DELEGATION_STATE, delegationState } from "./model";
 import { canFindPeople, PersonPicker, type PersonRef } from "./people";
-import { fieldErrorsOf } from "./rules";
 
 const docTypesText = (docTypes: readonly WorkflowDocType[]) =>
   docTypes.length === 0

@@ -49,13 +49,14 @@ import { useSession } from "@/features/auth/session";
 import { CheckboxList, SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import {
   errorMessage,
+  fieldErrorsOf,
   STATUS_FILTER_OPTIONS,
   useAllBranches,
   useEveryRole,
 } from "@/features/settings/common";
 import { fetchAllPages } from "@/features/settings/api";
 import { useListScreen } from "@/features/settings/list-screen";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useWorkflowMutation, workflowKeys } from "./api";
 import {
   conditionsText,
@@ -74,15 +75,6 @@ import { PeopleField } from "./people";
 const NAMES_STALE_MS = 60_000;
 
 const ruleRoute = (id: string) => `/approvals/rules/${id}`;
-
-/** API field errors by path, the first message for each. */
-export function fieldErrorsOf(failure: unknown): Record<string, string> {
-  if (!(failure instanceof ApiError)) return {};
-  return failure.fieldErrors.reduce<Record<string, string>>(
-    (fields, issue) => (issue.path in fields ? fields : { ...fields, [issue.path]: issue.message }),
-    {},
-  );
-}
 
 function useBranchCodes(): (id: string) => string {
   const branches = useAllBranches("all");

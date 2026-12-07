@@ -59,6 +59,15 @@ export function isStale(error: unknown): boolean {
   );
 }
 
+/** API field errors by path, the first message for each. */
+export function fieldErrorsOf(failure: unknown): Record<string, string> {
+  if (!(failure instanceof ApiError)) return {};
+  return failure.fieldErrors.reduce<Record<string, string>>(
+    (fields, issue) => (issue.path in fields ? fields : { ...fields, [issue.path]: issue.message }),
+    {},
+  );
+}
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong. Try again.";
 }

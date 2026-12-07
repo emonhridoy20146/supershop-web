@@ -61,6 +61,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
+import { CustomerConsents } from "@/features/messaging/consents";
+import { CustomerMessages } from "@/features/messaging/message-log";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
@@ -796,6 +798,21 @@ export function CustomerPage({ id }: { id: string }) {
             : []),
           ...(can("credit.view")
             ? [{ value: "credit", label: "Credit", content: <CreditSummary customer={data} /> }]
+            : []),
+          // CUS-07: what may be sent to them, by purpose and channel.
+          {
+            value: "consent",
+            label: "Consent",
+            content: <CustomerConsents customerId={data.id} customerName={data.name} />,
+          },
+          ...(can("message.view")
+            ? [
+                {
+                  value: "messages",
+                  label: "Messages",
+                  content: <CustomerMessages customerId={data.id} />,
+                },
+              ]
             : []),
         ]}
         timeline={{ entityType: "customer", entityId: data.id }}

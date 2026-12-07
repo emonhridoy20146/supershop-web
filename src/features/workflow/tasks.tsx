@@ -72,6 +72,7 @@ import { Fact } from "@/features/compliance/registers";
 import { CheckboxList, SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import {
   errorMessage,
+  fieldErrorsOf,
   isStale,
   STATUS_FILTER_OPTIONS,
   useAllBranches,
@@ -106,7 +107,6 @@ import {
   type TemplateForm,
 } from "./model";
 import { canFindPeople, PersonPicker } from "./people";
-import { fieldErrorsOf } from "./rules";
 
 const taskRoute = (id: string) => `/tasks/${id}`;
 const templateRoute = (id: string) => `/tasks/checklists/${id}`;
