@@ -6,9 +6,11 @@ import {
   Boxes,
   ClipboardCheck,
   Flame,
+  LayoutGrid,
   MapPin,
   PackageOpen,
   SlidersHorizontal,
+  Tags,
 } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
@@ -38,6 +40,8 @@ const TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
   { href: "/inventory/destructions", label: "Destructions", icon: Flame, anyOf: ["stock.view"] },
   { href: "/inventory/serials", label: "Serials", icon: Barcode, anyOf: ["serial.view"] },
   { href: "/inventory/locations", label: "Locations", icon: MapPin, anyOf: ["stock.view"] },
+  { href: "/inventory/planogram", label: "Planogram", icon: LayoutGrid, anyOf: ["product.view"] },
+  { href: "/inventory/shelf-labels", label: "Shelf labels", icon: Tags, anyOf: ["esl.manage"] },
 ];
 
 export function InventoryNav() {

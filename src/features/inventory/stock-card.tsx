@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
+import { PlacementsCard } from "@/features/shelf/placements";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useStockCard, useVariantStock } from "./api";
 import { itemName } from "./stock-list";
@@ -151,6 +152,7 @@ export function StockCard({ variantId }: { variantId: string }) {
             </div>
           ) : null}
         </dl>
+        <PlacementsCard variantId={variantId} branchId={branchId} unitCode={unit} />
 
         {data.batches.length > 0 ? (
           <section className="flex flex-col gap-2">
