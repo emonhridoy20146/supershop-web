@@ -4,14 +4,17 @@ import {
   businessDateOf,
   businessDaysBetween,
   formatPercentBp,
+  paisa,
   type AnalyticsResultDto,
   type ReportColumnKind,
+  type SaleDto,
 } from "@supershop/shared";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Compass, Minus, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryStates } from "nuqs";
-import type { ReactNode } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -28,18 +31,22 @@ import {
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
 import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/format";
+import { Money } from "@/components/money";
+import { api, type ListResult } from "@/lib/api";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { useAnalyticsQuery } from "./api";
 import {
   basketsByBranch,
   basketsQuery,
   changeBp,
+  billsQuery,
   drillInto,
   drillUp,
   executiveLevel,
   hasBaskets,
   LEVEL_DIMENSION,
   levelQuery,
+  showsBills,
   parseExecutive,
   priorPeriod,
   shareBp,
@@ -59,6 +66,7 @@ const STATE = {
   to: parseAsString,
   branch: parseAsString,
   category: parseAsString,
+  product: parseAsString,
 };
 
 const LEVEL_ROWS: Readonly<Record<ExecutiveLevel, string>> = {
@@ -76,6 +84,7 @@ function useExecutiveState() {
       ...(params.to ? { to: params.to } : {}),
       ...(params.branch ? { branch: params.branch } : {}),
       ...(params.category ? { category: params.category } : {}),
+      ...(params.product ? { product: params.product } : {}),
     },
     today,
   );
@@ -85,6 +94,7 @@ function useExecutiveState() {
       to: next.to,
       branch: next.branchId || null,
       category: next.categoryId || null,
+      product: next.variantId || null,
     });
   return { state, setState };
 }
@@ -98,6 +108,7 @@ function workspaceHref(state: ExecutiveState): string {
     to: state.to,
     ...(state.branchId ? { branches: state.branchId } : {}),
     ...(state.categoryId ? { categories: state.categoryId } : {}),
+    ...(state.variantId ? { products: state.variantId } : {}),
   });
   return `/analytics?${params.toString()}`;
 }
@@ -112,16 +123,21 @@ export function ExecutiveDashboard() {
   const branchName = me.branches.find((branch) => branch.id === state.branchId)?.name ?? "Branch";
   const categoryName =
     categories.data?.find((category) => category.id === state.categoryId)?.name ?? "Category";
-  const path: { level: ExecutiveLevel; label: string }[] = [
+  const product = useAnalyticsQuery(levelQuery(state, false), showsBills(state));
+  const productName =
+    product.data?.rows.find((row) => row.keys.product?.id === state.variantId)?.keys.product
+      ?.label ?? "Product";
+  const path: { level: ExecutiveLevel | "product"; label: string }[] = [
     { level: "company", label: "All branches" },
     ...(state.branchId ? [{ level: "branch" as const, label: branchName }] : []),
     ...(state.categoryId ? [{ level: "category" as const, label: categoryName }] : []),
+    ...(state.variantId ? [{ level: "product" as const, label: productName }] : []),
   ];
   return (
     <>
       <PageHeader
         title="Executive dashboard"
-        description="The business at a glance against the period before. Choose a branch, then a category, to see what is behind a figure."
+        description="The business at a glance against the period before. Choose a branch, a category, then a product to reach the bills behind a figure."
         actions={[
           {
             label: "Open in the workspace",
@@ -143,7 +159,7 @@ export function ExecutiveDashboard() {
               const last = index === path.length - 1;
               return (
                 <li key={step.level} className="flex items-center gap-1">
-                  {last ? (
+                  {last || step.level === "product" ? (
                     <span aria-current="page" className="px-2 py-1 font-semibold">
                       {step.label}
                     </span>
@@ -152,7 +168,9 @@ export function ExecutiveDashboard() {
                       variant="link"
                       size="sm"
                       className="px-2"
-                      onClick={() => setState(drillUp(state, step.level))}
+                      onClick={() =>
+                        step.level === "product" ? undefined : setState(drillUp(state, step.level))
+                      }
                     >
                       {step.label}
                     </Button>
@@ -167,11 +185,15 @@ export function ExecutiveDashboard() {
         </nav>
         <Headline state={state} canSeeCost={canSeeCost} />
         <Trend state={state} />
-        <LevelRows
-          state={state}
-          canSeeCost={canSeeCost}
-          onDrill={(id) => setState(drillInto(state, id))}
-        />
+        {showsBills(state) ? (
+          <ProductBills state={state} />
+        ) : (
+          <LevelRows
+            state={state}
+            canSeeCost={canSeeCost}
+            onDrill={(id) => setState(drillInto(state, id))}
+          />
+        )}
       </div>
     </>
   );
@@ -400,18 +422,17 @@ function RowName({
   if (!key) return <>—</>;
   if (key.id === null) return <span className="text-muted-foreground">{key.label}</span>;
   const id = key.id;
-  if (level === "category")
-    return (
-      <Link href={`/inventory/stock/${id}`} className="font-medium text-primary hover:underline">
-        {key.label}
-      </Link>
-    );
+  const below: Readonly<Record<ExecutiveLevel, string>> = {
+    company: "categories",
+    branch: "products",
+    category: "bills",
+  };
   return (
     <Button
       variant="link"
       className="h-auto p-0 text-left font-medium"
       onClick={() => onDrill(id)}
-      aria-label={`${key.label}: see its ${level === "company" ? "categories" : "products"}`}
+      aria-label={`${key.label}: see its ${below[level]}`}
     >
       {key.label}
     </Button>
@@ -583,5 +604,143 @@ function NumberCell({ kind, value }: { kind: ReportColumnKind; value: number | n
     <TableCell className="text-right tabular-nums">
       <MeasureValue kind={kind} value={value ?? null} />
     </TableCell>
+  );
+}
+
+// Bills -----------------------------------------------------------------------------------------
+
+const BILLS_PAGE_SIZE = 25;
+
+/** BIZ-08: the bottom of the drill-down — the bills that sold the product in the period. */
+function ProductBills({ state }: { state: ExecutiveState }) {
+  const [page, setPage] = useState(1);
+  const query = billsQuery(state);
+  const bills = useQuery({
+    queryKey: ["analytics", "executive-bills", state.branchId, query, page],
+    queryFn: () =>
+      api.list<SaleDto>("/sales", {
+        query: { ...query, page, pageSize: BILLS_PAGE_SIZE, sort: "-soldAt" },
+        branchId: state.branchId,
+      }),
+    placeholderData: (previous) => previous,
+  });
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle>Bills</CardTitle>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/inventory/stock/${state.variantId}`}>Stock card</Link>
+        </Button>
+      </CardHeader>
+      <CardContent>
+        <BillsBody bills={bills} page={page} onPage={setPage} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function BillsBody({
+  bills,
+  page,
+  onPage,
+}: {
+  bills: UseQueryResult<ListResult<SaleDto>>;
+  page: number;
+  onPage: (page: number) => void;
+}) {
+  if (bills.isPending) return <PageSkeleton rows={6} />;
+  if (bills.isError) return <ErrorState error={bills.error} onRetry={() => void bills.refetch()} />;
+  const { data, meta } = bills.data;
+  if (data.length === 0)
+    return (
+      <EmptyState
+        icon={SearchX}
+        title="No bills sold it in these days"
+        description="Choose a longer period. Bills come from the live sales, so today counts too."
+      />
+    );
+  const pages = Math.max(1, Math.ceil(meta.total / meta.pageSize));
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="hidden md:block">
+        <Table>
+          <caption className="sr-only">Bills that sold the product</caption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Invoice</TableHead>
+              <TableHead>Sold</TableHead>
+              <TableHead>Customer</TableHead>
+              <TableHead className="text-right">Quantity</TableHead>
+              <TableHead className="text-right">This product</TableHead>
+              <TableHead className="text-right">Bill total</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.map((sale) => (
+              <TableRow key={sale.id}>
+                <TableCell>
+                  <BillLink sale={sale} />
+                </TableCell>
+                <TableCell>{formatDateTime(sale.soldAt)}</TableCell>
+                <TableCell>{sale.customer?.name ?? "Walk-in"}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  <MeasureValue kind="qty" value={sale.matched?.qtyMilli ?? null} />
+                </TableCell>
+                <TableCell className="text-right">
+                  <MeasureValue kind="money" value={sale.matched?.netPaisa ?? null} />
+                </TableCell>
+                <TableCell className="text-right">
+                  <Money value={paisa(sale.totals.totalPaisa)} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ul className="flex flex-col gap-2 md:hidden" aria-label="Bills">
+        {data.map((sale) => (
+          <li key={sale.id} className="rounded-md border p-3">
+            <div className="mb-1 flex items-start justify-between gap-2">
+              <BillLink sale={sale} />
+              <MeasureValue kind="money" value={sale.matched?.netPaisa ?? null} />
+            </div>
+            <p className="text-sm">
+              <MeasureValue kind="qty" value={sale.matched?.qtyMilli ?? null} /> ·{" "}
+              {sale.customer?.name ?? "Walk-in"}
+            </p>
+            <p className="text-xs text-muted-foreground">{formatDateTime(sale.soldAt)}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="text-muted-foreground">
+          {meta.total.toLocaleString("en-US")} {meta.total === 1 ? "bill" : "bills"}
+        </span>
+        <span className="flex items-center gap-2">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            Previous
+          </Button>
+          <span className="tabular-nums">
+            {page} / {pages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= pages}
+            onClick={() => onPage(page + 1)}
+          >
+            Next
+          </Button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function BillLink({ sale }: { sale: SaleDto }) {
+  return (
+    <Link href={`/sales/${sale.id}`} className="font-mono font-medium text-primary hover:underline">
+      {sale.invoiceNo}
+    </Link>
   );
 }

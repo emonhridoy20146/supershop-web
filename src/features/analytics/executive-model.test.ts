@@ -2,6 +2,7 @@ import type { AnalyticsResultDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
   basketsByBranch,
+  billsQuery,
   basketsQuery,
   changeBp,
   drillInto,
@@ -14,6 +15,7 @@ import {
   priorPeriod,
   salesMeasures,
   shareBp,
+  showsBills,
   totalsQuery,
   trendColumns,
 } from "./executive-model";
@@ -21,6 +23,7 @@ import {
 const TODAY = "2026-12-07";
 const BRANCH = "019a0000-0000-7000-8000-000000000001";
 const RICE = "019a0000-0000-7000-8000-000000000003";
+const MINIKET = "019a0000-0000-7000-8000-000000000004";
 const UP_QUARTER = 2_500;
 const DOWN_HALF = -5_000;
 const THIRD_BP = 3_333;
@@ -37,24 +40,53 @@ const company = parseExecutive({}, TODAY);
 
 describe("parseExecutive", () => {
   it("opens on the company for the 30 days before today", () => {
-    expect(company).toEqual({ from: "2026-11-07", to: "2026-12-06", branchId: "", categoryId: "" });
+    expect(company).toEqual({
+      from: "2026-11-07",
+      to: "2026-12-06",
+      branchId: "",
+      categoryId: "",
+      variantId: "",
+    });
     expect(executiveLevel(company)).toBe("company");
   });
 
   it("ignores a category without its branch and a backwards period", () => {
     expect(parseExecutive({ category: RICE }, TODAY).categoryId).toBe("");
+    expect(parseExecutive({ branch: BRANCH, product: MINIKET }, TODAY).variantId).toBe("");
     expect(parseExecutive({ from: "2026-12-05", to: "2026-12-01" }, TODAY).from).toBe("2026-11-07");
   });
 });
 
 describe("drilling", () => {
+  it("goes from a product to its bills, filtering every figure by it", () => {
+    const product = drillInto(drillInto(drillInto(company, BRANCH), RICE), MINIKET);
+    expect(product).toMatchObject({ categoryId: RICE, variantId: MINIKET });
+    expect(showsBills(product)).toBe(true);
+    expect(executiveLevel(product)).toBe("category");
+    expect(drillInto(product, "other")).toBe(product);
+    expect(totalsQuery(product, product, false).filters).toEqual({
+      branchIds: [BRANCH],
+      categoryIds: [RICE],
+      variantIds: [MINIKET],
+    });
+    expect(billsQuery(product)).toEqual({
+      variantId: MINIKET,
+      from: "2026-11-07",
+      to: "2026-12-06",
+      status: "all",
+    });
+    expect(executiveParams(product)).toMatchObject({ product: MINIKET });
+    expect(drillUp(product, "category")).toMatchObject({ categoryId: RICE, variantId: "" });
+    expect(drillUp(product, "branch")).toMatchObject({ categoryId: "", variantId: "" });
+    expect(parseExecutive(executiveParams(product), TODAY)).toEqual(product);
+  });
+
   it("goes company → branch → category and back", () => {
     const branch = drillInto(company, BRANCH);
     expect(executiveLevel(branch)).toBe("branch");
     const category = drillInto(branch, RICE);
     expect(category).toMatchObject({ branchId: BRANCH, categoryId: RICE });
     expect(executiveLevel(category)).toBe("category");
-    expect(drillInto(category, "other")).toBe(category);
     expect(drillUp(category, "branch").categoryId).toBe("");
     expect(drillUp(category, "company")).toEqual(company);
     expect(executiveParams(category)).toEqual({

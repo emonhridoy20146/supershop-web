@@ -8,8 +8,8 @@ import {
 } from "@supershop/shared";
 
 /**
- * BIZ-08: the executive dashboard drills company → branch → category → product. The state is the
- * period and the path taken; every figure is asked of the reporting store, and the change against
+ * BIZ-08: the executive dashboard drills company → branch → category → product → its bills. The
+ * state is the period and the path taken; every figure is asked of the reporting store, and the change against
  * the period before is worked out with the shared rule (basis points of the earlier figure).
  */
 export interface ExecutiveState {
@@ -17,6 +17,8 @@ export interface ExecutiveState {
   readonly to: string;
   readonly branchId: string;
   readonly categoryId: string;
+  /** A product of the category: the figures are its own and the rows are the bills that sold it. */
+  readonly variantId: string;
 }
 
 export type ExecutiveLevel = "company" | "branch" | "category";
@@ -29,23 +31,26 @@ export function defaultExecutivePeriod(today: string): { from: string; to: strin
   return { from: addBusinessDays(to, 1 - DEFAULT_DAYS), to };
 }
 
-/** Reads the state from the address bar; a category needs its branch. */
+/** Reads the state from the address bar; a category needs its branch, a product its category. */
 export function parseExecutive(
-  params: Partial<Record<"from" | "to" | "branch" | "category", string>>,
+  params: Partial<Record<"from" | "to" | "branch" | "category" | "product", string>>,
   today: string,
 ): ExecutiveState {
   const period = defaultExecutivePeriod(today);
   const from = params.from && isBusinessDate(params.from) ? params.from : period.from;
   const to = params.to && isBusinessDate(params.to) ? params.to : period.to;
   const branchId = params.branch ?? "";
+  const categoryId = branchId ? (params.category ?? "") : "";
   return {
     from: to < from ? period.from : from,
     to: to < from ? period.to : to,
     branchId,
-    categoryId: branchId ? (params.category ?? "") : "",
+    categoryId,
+    variantId: categoryId ? (params.product ?? "") : "",
   };
 }
 
+/** The analytics level the rows come from (at a product they are bills, not analytics rows). */
 export function executiveLevel(state: ExecutiveState): ExecutiveLevel {
   if (state.categoryId) return "category";
   if (state.branchId) return "branch";
@@ -65,10 +70,27 @@ export function priorPeriod(from: string, to: string): { from: string; to: strin
   return { from: addBusinessDays(from, -days), to: addBusinessDays(from, -1) };
 }
 
+/** True when a product is chosen: its bills replace the rows. */
+export const showsBills = (state: ExecutiveState) => state.variantId !== "";
+
 function filtersOf(state: ExecutiveState) {
   return {
     ...(state.branchId ? { branchIds: [state.branchId] } : {}),
     ...(state.categoryId ? { categoryIds: [state.categoryId] } : {}),
+    ...(state.variantId ? { variantIds: [state.variantId] } : {}),
+  };
+}
+
+/**
+ * The `GET /sales` query for the product's bills in the period (the branch goes as X-Branch-Id);
+ * each bill then says how much of the product it sold (`matched`).
+ */
+export function billsQuery(state: ExecutiveState) {
+  return {
+    variantId: state.variantId,
+    from: state.from,
+    to: state.to,
+    status: "all",
   };
 }
 
@@ -149,19 +171,20 @@ export function trendQuery(state: ExecutiveState) {
   };
 }
 
-/** One step down: a branch, then one of its categories. */
+/** One step down: a branch, then one of its categories, then one of its products. */
 export function drillInto(state: ExecutiveState, id: string): ExecutiveState {
+  if (showsBills(state)) return state;
   const level = executiveLevel(state);
-  if (level === "company") return { ...state, branchId: id, categoryId: "" };
-  if (level === "branch") return { ...state, categoryId: id };
-  return state;
+  if (level === "company") return { ...state, branchId: id, categoryId: "", variantId: "" };
+  if (level === "branch") return { ...state, categoryId: id, variantId: "" };
+  return { ...state, variantId: id };
 }
 
 /** Back up to a level of the path (the breadcrumbs). */
 export function drillUp(state: ExecutiveState, level: ExecutiveLevel): ExecutiveState {
-  if (level === "company") return { ...state, branchId: "", categoryId: "" };
-  if (level === "branch") return { ...state, categoryId: "" };
-  return state;
+  if (level === "company") return { ...state, branchId: "", categoryId: "", variantId: "" };
+  if (level === "branch") return { ...state, categoryId: "", variantId: "" };
+  return { ...state, variantId: "" };
 }
 
 export function executiveParams(state: ExecutiveState): Record<string, string> {
@@ -170,6 +193,7 @@ export function executiveParams(state: ExecutiveState): Record<string, string> {
     to: state.to,
     ...(state.branchId ? { branch: state.branchId } : {}),
     ...(state.categoryId ? { category: state.categoryId } : {}),
+    ...(state.variantId ? { product: state.variantId } : {}),
   };
 }
 
