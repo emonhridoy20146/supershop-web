@@ -13,6 +13,7 @@ const PUBLIC_PATHS = new Set([
   "/cart",
   "/policies",
   "/supplier/login",
+  "/b2b/sign-in",
   // The staff service worker caches it at install; it must load without a session.
   "/m/offline",
   // A card holder's own balance check (MKT-05); the card number is what they type.
@@ -20,6 +21,21 @@ const PUBLIC_PATHS = new Set([
 ]);
 /** The storefront's own pages: signing in to them is the customer's SMS code (AUTH-04). */
 export const CUSTOMER_PATHS = ["/my-account", "/checkout", "/orders"];
+
+/** Where a signed-out visitor signs in: shoppers, suppliers and business buyers each have their own. */
+const SIGN_IN_FOR: readonly { readonly prefix: string; readonly signIn: string }[] = [
+  ...CUSTOMER_PATHS.map((prefix) => ({ prefix, signIn: "/sign-in" })),
+  { prefix: "/supplier", signIn: "/supplier/login" },
+  { prefix: "/b2b", signIn: "/b2b/sign-in" },
+];
+
+export function signInFor(pathname: string): string {
+  return (
+    SIGN_IN_FOR.find(
+      (entry) => pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`),
+    )?.signIn ?? "/login"
+  );
+}
 /**
  * Public by prefix (06 §3): receipt and statement links (`/r/`, `/st/`; the unguessable token is
  * the credential) and the storefront's category and product pages (`/c/`, `/p/`).
@@ -54,14 +70,7 @@ export function proxy(request: NextRequest) {
   const isPublic =
     PUBLIC_PATHS.has(pathname) || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   if (!hasSession && !isPublic) {
-    const forCustomers = CUSTOMER_PATHS.some(
-      (path) => pathname === path || pathname.startsWith(`${path}/`),
-    );
-    const forSuppliers = pathname === "/supplier" || pathname.startsWith("/supplier/");
-    const login = new URL(
-      forCustomers ? "/sign-in" : forSuppliers ? "/supplier/login" : "/login",
-      request.url,
-    );
+    const login = new URL(signInFor(pathname), request.url);
     login.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(login);
   }

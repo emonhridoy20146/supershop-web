@@ -62,10 +62,27 @@ function useCountdown(): readonly [number, (seconds: number) => void] {
   return [left, setLeft] as const;
 }
 
+/** How the sign-in reads where it is used: the shop, or the business portal (B2B-03). */
+export interface SignInWording {
+  /** Where to go after signing in when no page asked for it. */
+  readonly home: string;
+  readonly title: string;
+  readonly intro: string;
+  /** New customers may give their name; business buyers are already known by the shop. */
+  readonly askName: boolean;
+}
+
+const SHOP_WORDING: SignInWording = {
+  home: CUSTOMER_HOME,
+  title: "Sign in to shop",
+  intro: "We send a code by SMS to your mobile. New here? The same code opens your account.",
+  askName: true,
+};
+
 /** AUTH-04: a customer signs in (or signs up) with a code sent by SMS to their mobile. */
-export function CustomerSignIn() {
+export function CustomerSignIn({ wording = SHOP_WORDING }: { wording?: SignInWording }) {
   const params = useSearchParams();
-  const next = safeNextPath(params.get("next"), CUSTOMER_HOME);
+  const next = safeNextPath(params.get("next"), wording.home);
   const queryClient = useQueryClient();
   const [phone, setPhone] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -121,10 +138,8 @@ export function CustomerSignIn() {
         }}
       >
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold">Sign in to shop</h1>
-          <p className="text-sm text-muted-foreground">
-            We send a code by SMS to your mobile. New here? The same code opens your account.
-          </p>
+          <h1 className="text-xl font-semibold">{wording.title}</h1>
+          <p className="text-sm text-muted-foreground">{wording.intro}</p>
         </div>
         <FormError message={request.error ? codeErrorText(request.error) : null} />
         <Field
@@ -183,19 +198,21 @@ export function CustomerSignIn() {
           onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
         />
       </Field>
-      <Field
-        id="customer-name"
-        label="Your name (optional)"
-        hint="Only used if this is your first time; you can change it later."
-      >
-        <Input
-          {...describedBy("customer-name")}
-          autoComplete="name"
-          maxLength={80}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </Field>
+      {wording.askName ? (
+        <Field
+          id="customer-name"
+          label="Your name (optional)"
+          hint="Only used if this is your first time; you can change it later."
+        >
+          <Input
+            {...describedBy("customer-name")}
+            autoComplete="name"
+            maxLength={80}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+      ) : null}
       <Button type="submit" size="lg" disabled={verify.isPending} aria-busy={verify.isPending}>
         <LogIn aria-hidden />
         {verify.isPending ? "Signing in…" : "Sign in"}

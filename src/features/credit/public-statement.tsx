@@ -92,14 +92,17 @@ export function PublicStatement({ token }: { token: string }) {
   );
 }
 
-function StatementBody({
+export function StatementBody({
   data,
   onPdf,
   pdfPending,
+  titleAs: Title = "h1",
 }: {
   data: CustomerStatementDto;
   onPdf: () => void;
   pdfPending: boolean;
+  /** The statement's own title is the page's h1, unless it sits under another page title. */
+  titleAs?: "h1" | "h2";
 }) {
   const ageing = ageingRows(data.ageing);
   const business = [data.business.address, data.business.phone].filter(Boolean).join(" · ");
@@ -116,7 +119,7 @@ function StatementBody({
         {data.business.bin ? (
           <p className="text-xs text-muted-foreground">BIN {data.business.bin}</p>
         ) : null}
-        <h1 className="mt-3 text-2xl font-semibold">Your credit statement</h1>
+        <Title className="mt-3 text-2xl font-semibold">Your credit statement</Title>
         <p className="text-sm text-muted-foreground">
           {data.customer.name} · <span className="font-mono">{data.customer.code}</span> ·{" "}
           {periodText(data.from, data.to)}
