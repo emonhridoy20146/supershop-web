@@ -1,13 +1,17 @@
 "use client";
 
 import type { Permission } from "@supershop/shared";
-import { CalendarClock, Compass } from "lucide-react";
+import { CalendarClock, Compass, Gauge } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
 export const ANALYTICS_ROOT = "/analytics";
 
 const TABS: readonly { readonly tab: SectionTab; readonly permission: Permission }[] = [
+  {
+    tab: { href: `${ANALYTICS_ROOT}/executive`, label: "Executive", icon: Gauge },
+    permission: "analytics.view",
+  },
   {
     tab: {
       href: ANALYTICS_ROOT,

@@ -39,6 +39,7 @@ test("the owner explores, saves, exports and schedules a question", async ({ pag
   await refresh.getByLabel("From").fill(today);
   await refresh.getByRole("button", { name: "Refresh" }).click();
   // The toast starts "Refreshed 1 day: …" (not "Refreshed 2 days").
+  // https://regex101.com/?regex=%5ERefreshed%201%20day%3A&testString=Refreshed%201%20day%3A%203%20sales
   await expect(page.getByText(/^Refreshed 1 day:/)).toBeVisible({ timeout: ROUND_TRIP_MS });
 
   // Stock by product, today.
@@ -52,11 +53,13 @@ test("the owner explores, saves, exports and schedules a question", async ({ pag
   await page.getByRole("option", { name: "Product" }).click();
   await page.getByRole("button", { name: `Only ${name}` }).click({ timeout: ROUND_TRIP_MS });
   // The address carries "products=<the variant id>"; one without that id fails.
+  // https://regex101.com/?regex=products%3D&testString=%3Fdataset%3Dstock%26products%3Dabc
   const narrowed = new RegExp(`products=${variantId}`);
   await expect(page).toHaveURL(narrowed);
   await expect(page.getByText("Only one product")).toBeVisible();
   const table = page.getByRole("table");
-  // The table's last row, "Total …" (not a product row).
+  // The table's last row, "Total 20" (not a product row such as "E2E soap 20").
+  // https://regex101.com/?regex=%5ETotal&testString=Total%2020
   await expect(table.getByRole("row", { name: /^Total/ })).toContainText(RECEIVED_QTY);
   const asked = await api.post<AnalyticsResultDto>("/analytics/query", {
     dataset: "stock",
@@ -84,7 +87,8 @@ test("the owner explores, saves, exports and schedules a question", async ({ pag
   // Export to Excel.
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export to Excel" }).click();
-  // A spreadsheet name such as "analytics-2026-12-07.xlsx" (not ".csv").
+  // A spreadsheet name such as "analytics-2026-12-07.xlsx" (not "analytics.csv").
+  // https://regex101.com/?regex=%5C.xlsx%24&testString=analytics-2026-12-07.xlsx
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
 
   // Schedule it.
@@ -128,6 +132,7 @@ test("the owner explores, saves, exports and schedules a question", async ({ pag
     timeout: FIRST_LOAD_MS,
   });
   // The address holds "dataset=stock" (not "dataset=sales").
+  // https://regex101.com/?regex=dataset%3Dstock&testString=%3Fdataset%3Dstock
   await expect(page).toHaveURL(/dataset=stock/);
   await page
     .getByRole("group", { name: "Measures" })
