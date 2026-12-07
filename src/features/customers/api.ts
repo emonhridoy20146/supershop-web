@@ -13,6 +13,7 @@ export const customerKeys = {
   points: (id: string) => ["customers", "points", id] as const,
   pointsLedger: (id: string, query: object) => ["customers", "points-ledger", id, query] as const,
   sales: (id: string, query: object) => ["customers", "sales", id, query] as const,
+  insights: (id: string) => ["customers", "insights", id] as const,
   groups: (query: object) => ["customers", "groups", query] as const,
   everyGroup: (status: string) => ["customers", "groups", "every", status] as const,
   tiers: (active: string) => ["customers", "tiers", active] as const,
