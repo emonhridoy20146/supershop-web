@@ -527,6 +527,23 @@ export const NAVIGATION: readonly NavSection[] = [
         keywords: ["baki", "khata", "due", "owes", "limit", "overdue", "collections", "payment"],
       },
       {
+        href: "/business-sales/customers",
+        label: "Business sales",
+        icon: Building2,
+        anyOf: ["business_customer.view", "beat.manage"],
+        keywords: [
+          "b2b",
+          "wholesale",
+          "companies",
+          "price list",
+          "quote",
+          "sales order",
+          "challan",
+          "beat",
+          "field sales",
+        ],
+      },
+      {
         href: "/shifts",
         label: "Shifts",
         icon: Timer,
