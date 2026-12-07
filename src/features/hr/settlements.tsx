@@ -54,6 +54,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { hrKeys, searchEmployees, useHrMutation } from "./api";
 import { payslipSections, SEPARATION_LABELS, type PayslipSection } from "./payroll-model";
 
+
 // Advances (HRM-07) ----------------------------------------------------------------------------
 
 const advanceColumns: ColumnDef<EmployeeAdvanceDto>[] = [

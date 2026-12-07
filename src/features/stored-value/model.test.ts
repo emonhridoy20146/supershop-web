@@ -138,9 +138,7 @@ describe("wallet", () => {
 describe("ledger rows", () => {
   it("links each row to the document behind it", () => {
     expect(refHref({ type: "stored_value", id: ID }, "card")).toBe(`/gift-cards/sales/${ID}`);
-    expect(refHref({ type: "stored_value", id: ID }, "wallet")).toBe(
-      `/wallets/transactions/${ID}`,
-    );
+    expect(refHref({ type: "stored_value", id: ID }, "wallet")).toBe(`/wallets/transactions/${ID}`);
     expect(refHref({ type: "sale", id: ID }, "card")).toBe(`/sales/${ID}`);
     expect(refHref({ type: "sale_void", id: ID }, "wallet")).toBe(`/sales/${ID}`);
     expect(refHref({ type: "sale_return", id: ID }, "wallet")).toBe(`/sales/returns/${ID}`);
