@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ORDER_ONLINE_PAYMENT_STATUS_LABELS,
+  type OrderOnlinePaymentDto,
   formatBdPhone,
   formatQty,
   milliQty,
@@ -31,7 +33,7 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DocumentPage } from "@/components/document-page";
@@ -81,6 +83,7 @@ import {
   type OrderAction,
 } from "./api";
 import { OrderStatusBadge, orderKind } from "./board";
+import { ORDER_PAYMENT_LABELS } from "./online-payment";
 
 const ITEM_STATUS_LABELS: Readonly<Record<OrderItemDto["status"], string>> = {
   pending: "To pick",
@@ -534,6 +537,30 @@ function ItemList({ order }: { order: OrderDto }) {
   );
 }
 
+/** ONL-14: where the order's online prepayment stands (what was paid, refunded, and by when). */
+function OnlinePaymentRows({ payment }: { payment: OrderOnlinePaymentDto }) {
+  const rows: { label: string; value: ReactNode }[] = [
+    { label: "Online payment", value: ORDER_ONLINE_PAYMENT_STATUS_LABELS[payment.status] },
+    { label: "Paid online", value: <Money value={paisa(payment.paidPaisa)} /> },
+    ...(payment.refundedPaisa > 0
+      ? [{ label: "Refunded online", value: <Money value={paisa(payment.refundedPaisa)} /> }]
+      : []),
+    ...(payment.status === "awaiting" && payment.payBy
+      ? [{ label: "Cancelled if unpaid at", value: formatDateTime(payment.payBy) }]
+      : []),
+  ];
+  return (
+    <>
+      {rows.map((row) => (
+        <div key={row.label} className="flex justify-between gap-2 text-muted-foreground">
+          <dt>{row.label}</dt>
+          <dd className="text-right tabular-nums">{row.value}</dd>
+        </div>
+      ))}
+    </>
+  );
+}
+
 function Totals({ order }: { order: OrderDto }) {
   const rows: [string, number, boolean][] = [
     ["Items", order.subtotalPaisa, false],
@@ -578,6 +605,7 @@ function Totals({ order }: { order: OrderDto }) {
           </dd>
         </div>
       ) : null}
+      {order.onlinePayment ? <OnlinePaymentRows payment={order.onlinePayment} /> : null}
     </dl>
   );
 }
@@ -786,7 +814,7 @@ function CustomerCard({ order }: { order: OrderDto }) {
           <div className="flex flex-col gap-0.5">
             <dt className="text-muted-foreground">Payment</dt>
             <dd>
-              {order.paymentMethod === "credit" ? "Customer's credit account" : "Cash on delivery"}
+              {ORDER_PAYMENT_LABELS[order.paymentMethod]}
               {order.couponCode ? ` · coupon ${order.couponCode}` : ""}
               {order.pointsRedeemed > 0 ? ` · ${order.pointsRedeemed} points` : ""}
             </dd>

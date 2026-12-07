@@ -33,6 +33,7 @@ import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { isLate, orderKeys, ORDER_STATUS_TONES, overdueText, whenText } from "./api";
+import { ORDER_PAYMENT_SHORT } from "./online-payment";
 
 export function OrderStatusBadge({ status }: { status: OrderDto["status"] }) {
   return <Badge tone={ORDER_STATUS_TONES[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
@@ -129,8 +130,8 @@ export function OrderBoard() {
         <span className="flex flex-col items-end gap-0.5">
           <Money value={paisa(row.original.totalPaisa)} />
           <span className="text-xs text-muted-foreground">
-            {row.original.paymentMethod === "credit" ? "Credit" : "COD"} ·{" "}
-            {row.original.items.length} line{row.original.items.length === 1 ? "" : "s"}
+            {ORDER_PAYMENT_SHORT[row.original.paymentMethod]} · {row.original.items.length} line
+            {row.original.items.length === 1 ? "" : "s"}
           </span>
         </span>
       ),

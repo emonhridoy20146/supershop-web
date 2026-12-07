@@ -472,6 +472,8 @@ export function PhoneOrderNew() {
                 options={[
                   { value: "cod", label: "Cash on delivery" },
                   { value: "credit", label: "Customer's credit account" },
+                  // ONL-14: the customer gets a pay link by SMS; unpaid in time, it is cancelled.
+                  { value: "online", label: "Pay online (link sent by SMS)" },
                 ]}
               />
             </Field>

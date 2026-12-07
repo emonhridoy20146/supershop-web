@@ -36,6 +36,7 @@ import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { addressText, isLate, orderKeys, useOrderStep, whenText } from "./api";
 import { OrderStatusBadge } from "./board";
 import { DeliverForm, RequestReturnForm } from "./order-page";
+import { ORDER_PAYMENT_AT_DOOR } from "./online-payment";
 
 /** Cash a rider still holds for delivered cash-on-delivery orders. */
 export type CodHeldRow = CodHeldDto;
@@ -227,9 +228,7 @@ function DeliveryCard({
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-2 rounded-md bg-muted px-3 py-2">
-            <span className="text-sm">
-              {order.paymentMethod === "cod" ? "Cash to collect" : "On credit: collect nothing"}
-            </span>
+            <span className="text-sm">{ORDER_PAYMENT_AT_DOOR[order.paymentMethod]}</span>
             {order.paymentMethod === "cod" ? (
               <span className="text-lg font-semibold tabular-nums">
                 <Money value={paisa(order.codDuePaisa)} />

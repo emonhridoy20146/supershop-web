@@ -7,10 +7,12 @@ import {
   ORDER_STATUS_LABELS,
   paisa,
   type OrderFulfilment,
+  type OrderOnlinePaymentDto,
   type OrderStatus,
+  type StoreOrderDto,
   SUBSTITUTION_PREFERENCE_LABELS,
 } from "@supershop/shared";
-import { Check, PackageCheck, RotateCcw, XCircle } from "lucide-react";
+import { Check, CreditCard, PackageCheck, RotateCcw, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -27,6 +29,7 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { storeApi, storeKeys, useStoreOrder } from "./api";
 import { deliveryLabel } from "@/features/orders/api";
+import { onlinePaymentNote, payPath } from "@/features/orders/online-payment";
 import { addressLine } from "./address";
 import { useStore } from "./store-state";
 
@@ -46,6 +49,44 @@ function stepLabel(status: OrderStatus, fulfilment: OrderFulfilment): string {
   if (status === "delivered" && fulfilment === "pickup") return "Collected";
   if (status === "packed" && fulfilment === "pickup") return "Ready to collect";
   return ORDER_STATUS_LABELS[status];
+}
+
+/** How the shopper pays this order, in one line. */
+function paymentText(order: StoreOrderDto): string {
+  if (order.paymentMethod === "credit") return "On your account (baki)";
+  if (order.paymentMethod === "online")
+    return order.onlinePayment?.status === "paid" ? "Paid online" : "To pay online";
+  return order.fulfilment === "pickup" ? "Pay at the shop when you collect" : "Cash on delivery";
+}
+
+/** ONL-14: an order paid online is confirmed only once paid; until then, pay now. */
+function AwaitingPayment({ payment }: { payment: OrderOnlinePaymentDto }) {
+  const path = payPath(payment.payUrl);
+  return (
+    <Alert
+      tone="warning"
+      title={
+        payment.payBy
+          ? `Pay by ${formatDateTime(payment.payBy)} to confirm the order`
+          : "Pay now to confirm the order"
+      }
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <span>
+          {onlinePaymentNote(payment)} An unpaid order is cancelled at that time. To pay:{" "}
+          <Money value={paisa(payment.amountPaisa)} className="font-semibold" />
+        </span>
+        {path ? (
+          <Button asChild>
+            <Link href={path}>
+              <CreditCard aria-hidden />
+              Pay now
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+    </Alert>
+  );
 }
 
 /** ONL-02: the customer's order — where it is, what is in it, and what it costs. */
@@ -75,6 +116,10 @@ export function StoreOrderPage({ id }: { id: string }) {
           Placed {formatDateTime(data.placedAt)} at {data.branch.name}. We send an SMS as it moves.
         </p>
       </div>
+
+      {data.onlinePayment?.status === "awaiting" ? (
+        <AwaitingPayment payment={data.onlinePayment} />
+      ) : null}
 
       {stopped ? (
         <Alert
@@ -173,13 +218,18 @@ export function StoreOrderPage({ id }: { id: string }) {
                 {data.fulfilment === "pickup" ? "Ready by" : "Expected by"} {formatEta(data.etaAt)}
               </p>
             ) : null}
-            <p>
-              {data.paymentMethod === "credit"
-                ? "On your account (baki)"
-                : data.fulfilment === "pickup"
-                  ? "Pay at the shop when you collect"
-                  : "Cash on delivery"}
-            </p>
+            <p>{paymentText(data)}</p>
+            {data.onlinePayment && data.onlinePayment.status !== "awaiting" ? (
+              <p className="text-muted-foreground">
+                {onlinePaymentNote(data.onlinePayment)}
+                {data.onlinePayment.refundedPaisa > 0 ? (
+                  <>
+                    {" "}
+                    <Money value={paisa(data.onlinePayment.refundedPaisa)} /> sent back to you.
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             {data.substitutionPreference ? (
               <p>
                 If something runs out:{" "}

@@ -45,6 +45,7 @@ import {
 } from "./address";
 import { storeApi, storeKeys, useStoreAccount, useStoreSlots, useStoreZones } from "./api";
 import { deliveryLabel } from "@/features/orders/api";
+import { payPath } from "@/features/orders/online-payment";
 import { BranchGate } from "./catalog";
 import { useStore } from "./store-state";
 
@@ -254,7 +255,8 @@ function Checkout({ contactName }: { contactName: string }) {
       // The server emptied the cart with the order.
       store.clear();
       queryClient.removeQueries({ queryKey: ["store", "quote"] });
-      router.push(`/orders/${order.id}`);
+      // ONL-14: an order paid online goes straight to its pay page; the order page also links it.
+      router.push(payPath(order.onlinePayment?.payUrl ?? null) ?? `/orders/${order.id}`);
     },
     onError: () => setOrderId(uuidv7()),
   });
@@ -493,6 +495,11 @@ function Checkout({ contactName }: { contactName: string }) {
                       ? `${formatBDT(paisa(account.data.credit.availablePaisa))} available`
                       : "For approved customers"),
                   off: creditOff !== null,
+                },
+                {
+                  value: "online" as const,
+                  label: "Pay online now",
+                  note: "bKash, Nagad or card, right after you place the order",
                 },
               ].map((option) => (
                 <label
