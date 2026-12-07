@@ -5,11 +5,13 @@ import type {
   CampaignDto,
   CampaignMessageDto,
   ChallanDto,
+  ForecastRowDto,
   OrderOnlinePaymentDto,
   QuoteDto,
   ReorderSuggestionDto,
   SaleDto,
   SalesOrderDto,
+  VariantBranchDto,
 } from "@supershop/shared";
 import { apiOf, productWithStock, requirePassword, signIn, staffMember, uuidv7 } from "./helpers";
 import {
@@ -453,10 +455,25 @@ test("the demand forecast feeds the reorder suggestions", async ({ page }) => {
     branchId,
   });
   expect(run.variants, "The forecast needs sales history before today").toBeGreaterThan(0);
+  // The SKU with the most forecast demand, listed at the branch so it is in the reorder run.
+  const [top] = await api.get<ForecastRowDto[]>(
+    `/forecasting/forecasts?branchId=${branchId}&sort=-forecast&pageSize=1`,
+  );
+  if (!top || top.forecastMilli <= 0) throw new Error("No SKU has forecast demand");
+  const settingsPath = `/variants/${top.variant.id}/branches/${branchId}`;
+  const settings = await api.get<VariantBranchDto>(settingsPath);
+  await api.put(settingsPath, {
+    isListed: true,
+    minQtyMilli: settings.minQtyMilli,
+    maxQtyMilli: settings.maxQtyMilli,
+    reorderQtyMilli: settings.reorderQtyMilli,
+  });
   const suggestions = await api.get<ReorderSuggestionDto[]>(
     `/reorder-suggestions?branchId=${branchId}`,
   );
-  expect(suggestions.some((row) => row.dailySource === "forecast")).toBe(true);
+  const row = suggestions.find((entry) => entry.variant.id === top.variant.id);
+  expect(row?.dailySource, "Its reorder uses the forecast").toBe("forecast");
+  expect(row?.suggestedQtyMilli ?? 0).toBeGreaterThan(0);
 });
 
 // --- 6. Dashboard numbers drill down to their rows -------------------------------------------
