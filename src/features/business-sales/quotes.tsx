@@ -515,7 +515,21 @@ function QuoteDocument({ quote }: { quote: QuoteDto }) {
           { label: "Company", value: quote.customer.name },
           { label: "Valid until", value: formatDate(quote.validUntil) },
           { label: "Total", value: <Money value={paisa(quote.totalPaisa)} /> },
-          ...(quote.salesOrder ? [{ label: "Order", value: quote.salesOrder.number }] : []),
+          ...(quote.salesOrder
+            ? [
+                {
+                  label: "Order",
+                  value: (
+                    <Link
+                      href={`${B2B_ROOT}/orders/${quote.salesOrder.id}`}
+                      className="font-mono hover:underline"
+                    >
+                      {quote.salesOrder.number}
+                    </Link>
+                  ),
+                },
+              ]
+            : []),
         ]}
         primaryAction={
           <QuotePrimary

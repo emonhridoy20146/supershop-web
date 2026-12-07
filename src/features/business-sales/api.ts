@@ -33,6 +33,7 @@ export const useBusinessCustomer = (id: string) =>
   useQuery({
     queryKey: b2bKeys.customer(id),
     queryFn: () => api.get<BusinessCustomerDto>(`/b2b/customers/${id}`),
+    enabled: id !== "",
   });
 
 /** Active price lists, for the company form's choice. */

@@ -7,6 +7,9 @@ import {
   type QuoteAction,
   type QuoteDto,
   type QuoteStatus,
+  type SalesOrderAction,
+  type SalesOrderDto,
+  type SalesOrderStatus,
 } from "@supershop/shared";
 
 /** A line of a quote or sales order as typed: no agreed price means the company's own price. */
@@ -115,4 +118,68 @@ const STATUS_MOVES: Readonly<Partial<Record<QuoteStatus, readonly QuoteAction[]>
 export function quoteMoves(quote: QuoteDto): readonly QuoteAction[] {
   if (quote.status !== "draft") return STATUS_MOVES[quote.status] ?? [];
   return quote.needsApproval && !quote.approvedBy ? UNAPPROVED_DRAFT_MOVES : DRAFT_MOVES;
+}
+
+const ORDER_MOVES: Readonly<Partial<Record<SalesOrderStatus, readonly SalesOrderAction[]>>> = {
+  draft: ["confirm", "cancel"],
+  confirmed: ["close", "cancel"],
+  partially_delivered: ["close"],
+  delivered: ["close"],
+};
+
+/** The moves a sales order can make now; cancelling needs nothing delivered (the API checks). */
+export function orderMoves(order: Pick<SalesOrderDto, "status">): readonly SalesOrderAction[] {
+  return ORDER_MOVES[order.status] ?? [];
+}
+
+const OPEN_ORDER: readonly SalesOrderStatus[] = ["confirmed", "partially_delivered"];
+
+/** Confirmed or partly delivered: goods are still owed, so a challan can be made. */
+export function orderIsOpen(order: Pick<SalesOrderDto, "status">): boolean {
+  return OPEN_ORDER.includes(order.status);
+}
+
+/** A line of a challan being made: what is still owed, and how much goes on this truck. */
+export interface ChallanLine {
+  readonly variantId: string;
+  readonly name: string;
+  readonly sku: string;
+  readonly unitCode: string;
+  readonly openMilli: number;
+  readonly qtyMilli: number | null;
+}
+
+/** Every line still owed, all of it on the truck by default. */
+export function challanLines(order: Pick<SalesOrderDto, "lines">): ChallanLine[] {
+  return order.lines
+    .filter((line) => line.openMilli > 0)
+    .map((line) => ({
+      variantId: line.variant.id,
+      name: lineName(line.variant),
+      sku: line.variant.sku,
+      unitCode: line.variant.unitCode,
+      openMilli: line.openMilli,
+      qtyMilli: line.openMilli,
+    }));
+}
+
+export function challanProblems(lines: readonly ChallanLine[]): Record<string, string> {
+  const over = Object.fromEntries(
+    lines.flatMap((line) =>
+      line.qtyMilli !== null && line.qtyMilli > line.openMilli
+        ? [[`line.${line.variantId}`, "More than is still owed"]]
+        : [],
+    ),
+  );
+  const loaded = lines.some((line) => line.qtyMilli !== null && line.qtyMilli > 0);
+  return loaded ? over : { ...over, lines: "Put at least one product on the truck" };
+}
+
+/** The lines the challan carries: an empty or zero quantity stays on the order. */
+export function challanLinesBody(lines: readonly ChallanLine[]) {
+  return lines.flatMap((line) =>
+    line.qtyMilli !== null && line.qtyMilli > 0
+      ? [{ variantId: line.variantId, qtyMilli: line.qtyMilli }]
+      : [],
+  );
 }

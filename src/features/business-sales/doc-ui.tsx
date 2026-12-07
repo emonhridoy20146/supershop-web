@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  CHALLAN_STATUS_LABELS,
   formatQty,
   milliQty,
   paisa,
   type B2bDocLineDto,
+  type ChallanStatus,
   type BusinessCustomerDto,
   type CatalogSearchResultDto,
 } from "@supershop/shared";
@@ -274,4 +276,14 @@ export function DocLinesTable({
       </TableBody>
     </Table>
   );
+}
+
+const CHALLAN_TONES: Readonly<Record<ChallanStatus, "info" | "success" | "neutral">> = {
+  issued: "info",
+  delivered: "success",
+  cancelled: "neutral",
+};
+
+export function ChallanStatusBadge({ status }: { status: ChallanStatus }) {
+  return <Badge tone={CHALLAN_TONES[status]}>{CHALLAN_STATUS_LABELS[status]}</Badge>;
 }

@@ -77,13 +77,16 @@ test("a company is added, given a buyer, held and edited", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(buyers).toContainText("Places and approves orders");
 
-  // On hold and back.
-  await page.getByRole("button", { name: "Put on hold" }).click();
+  // On hold and back; an active company can be sold to.
+  await expect(page.getByRole("button", { name: "New order" })).toBeVisible();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Put on hold" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Put on hold" }).click();
   await expect(page.getByText("On hold").first()).toBeVisible();
   await expect
     .poll(async () => (await api.get<BusinessCustomerDto>(`/b2b/customers/${companyId}`)).status)
     .toBe("on_hold");
+  await expect(page.getByRole("button", { name: "New order" })).toHaveCount(0);
   await page.getByRole("button", { name: "Make active" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Make active" }).click();
   await expect

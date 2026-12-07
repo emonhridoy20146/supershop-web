@@ -3,16 +3,22 @@ import type {
   BusinessCustomerDto,
   CatalogSearchResultDto,
   QuoteDto,
+  SalesOrderDto,
 } from "@supershop/shared";
 import { paisa } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
   addDocLine,
   belowList,
+  challanLines,
+  challanLinesBody,
+  challanProblems,
   defaultAddressId,
   docLineProblems,
   docLinesBody,
   docLinesFrom,
+  orderIsOpen,
+  orderMoves,
   quoteMoves,
 } from "./doc-model";
 
@@ -117,5 +123,49 @@ describe("quote moves (B2B-04)", () => {
     expect(quoteMoves(quote("sent", false, false))).toEqual(["accept", "decline", "cancel"]);
     expect(quoteMoves(quote("accepted", false, false))).toEqual(["cancel"]);
     expect(quoteMoves(quote("converted", false, false))).toEqual([]);
+  });
+});
+
+describe("sales orders and challans (B2B-04, B2B-05)", () => {
+  const OWED_MILLI = 6_000;
+  const order = {
+    status: "partially_delivered",
+    lines: [
+      { ...saved(LIST_PAISA), openMilli: OWED_MILLI, deliveredMilli: QTY_MILLI - OWED_MILLI },
+      {
+        ...saved(LIST_PAISA),
+        variant: { id: "rice", sku: "R", name: "", productName: "Rice", unitCode: "kg" },
+        openMilli: 0,
+        deliveredMilli: QTY_MILLI,
+      },
+    ],
+  } as unknown as SalesOrderDto;
+
+  it("offers the moves of each status and a challan only while goods are owed", () => {
+    expect(orderMoves({ status: "draft" })).toEqual(["confirm", "cancel"]);
+    expect(orderMoves({ status: "confirmed" })).toEqual(["close", "cancel"]);
+    expect(orderMoves({ status: "partially_delivered" })).toEqual(["close"]);
+    expect(orderMoves({ status: "closed" })).toEqual([]);
+    expect(orderIsOpen({ status: "confirmed" })).toBe(true);
+    expect(orderIsOpen({ status: "draft" })).toBe(false);
+    expect(orderIsOpen({ status: "delivered" })).toBe(false);
+  });
+
+  it("loads what is still owed, and refuses more or nothing", () => {
+    const lines = challanLines(order);
+    expect(lines).toEqual([expect.objectContaining({ variantId: "oil", qtyMilli: OWED_MILLI })]);
+    expect(challanProblems(lines)).toEqual({});
+    const [line] = lines;
+    if (!line) throw new Error("No line");
+    expect(challanProblems([{ ...line, qtyMilli: OWED_MILLI + ONE_UNIT }])).toEqual({
+      "line.oil": "More than is still owed",
+    });
+    expect(challanProblems([{ ...line, qtyMilli: 0 }])).toEqual({
+      lines: "Put at least one product on the truck",
+    });
+    expect(challanLinesBody([{ ...line, qtyMilli: ONE_UNIT }])).toEqual([
+      { variantId: "oil", qtyMilli: ONE_UNIT },
+    ]);
+    expect(challanLinesBody([{ ...line, qtyMilli: null }])).toEqual([]);
   });
 });

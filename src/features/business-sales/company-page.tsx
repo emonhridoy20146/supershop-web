@@ -13,6 +13,7 @@ import {
 } from "@supershop/shared";
 import { Pencil, UserPlus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -96,6 +97,26 @@ function CompanyDocument({ company }: { company: BusinessCustomerDto }) {
   const [moving, setMoving] = useState<BusinessCustomerStatus | null>(null);
   const [buyer, setBuyer] = useState<BusinessBuyerDto | "new" | null>(null);
   const moves = manage ? STATUS_MOVES[company.status] : [];
+  const router = useRouter();
+  const trading = company.status === "active";
+  const start = [
+    ...(trading && can("sales_order.manage")
+      ? [
+          {
+            label: "New order",
+            onSelect: () => router.push(`${B2B_ROOT}/orders/new?customerId=${company.id}`),
+          },
+        ]
+      : []),
+    ...(trading && can("quote.create")
+      ? [
+          {
+            label: "New quote",
+            onSelect: () => router.push(`${B2B_ROOT}/quotes/new?customerId=${company.id}`),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       <DocumentPage
@@ -122,6 +143,7 @@ function CompanyDocument({ company }: { company: BusinessCustomerDto }) {
           ) : undefined
         }
         actions={[
+          ...start,
           ...moves.map((move) => ({
             label: move.label,
             destructive: move.to === "closed",
