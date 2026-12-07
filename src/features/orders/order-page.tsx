@@ -87,6 +87,15 @@ import {
   type OrderAction,
 } from "./api";
 import { OrderStatusBadge, orderKind } from "./board";
+import { DeliveryProofCard, ProofFields } from "./delivery-proof";
+import {
+  codeAttemptsLeft,
+  emptyProof,
+  needsDoorProof,
+  type ProofInput,
+  proofBody,
+  proofProblem,
+} from "./proof";
 import { ORDER_PAYMENT_LABELS } from "./online-payment";
 
 const ITEM_STATUS_LABELS: Readonly<Record<OrderItemDto["status"], string>> = {
@@ -368,7 +377,12 @@ export function StaffOrderPage({ id }: { id: string }) {
           {
             value: "customer",
             label: "Customer and delivery",
-            content: <CustomerCard order={data} />,
+            content: (
+              <div className="flex flex-col gap-4">
+                <DeliveryProofCard order={data} />
+                <CustomerCard order={data} />
+              </div>
+            ),
           },
           { value: "progress", label: "Progress", content: <Progress order={data} /> },
         ]}
@@ -1026,6 +1040,9 @@ function AssignForm({ order, onDone }: { order: OrderDto; onDone: () => void }) 
 export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => void }) {
   const step = useOrderStep(order.id);
   const cod = order.paymentMethod === "cod";
+  const atDoor = needsDoorProof(order);
+  const [proof, setProof] = useState<ProofInput>(emptyProof);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [amount, setAmount] = useState<Paisa | null>(cod ? paisa(order.codDuePaisa) : paisa(0));
   const [tried, setTried] = useState(false);
   const [refusing, setRefusing] = useState(false);
@@ -1047,11 +1064,16 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (wrong || amount === null) return;
+        if (wrong || amount === null || (atDoor && proofProblem(proof))) return;
+        setCodeError(null);
         step.mutate(
           {
             step: "deliver",
-            body: { codCollectedPaisa: amount, ...(rejected.length > 0 ? { rejected } : {}) },
+            body: {
+              codCollectedPaisa: amount,
+              ...(rejected.length > 0 ? { rejected } : {}),
+              ...(atDoor ? proofBody(proof) : {}),
+            },
           },
           {
             onSuccess: (next) => {
@@ -1059,6 +1081,13 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
               onDone();
             },
             onError: (error) => {
+              const left = codeAttemptsLeft(error);
+              if (left !== null)
+                setCodeError(
+                  left > 0
+                    ? `${errorMessage(error)}. ${left} ${left === 1 ? "try" : "tries"} left.`
+                    : errorMessage(error),
+                );
               const recalculated = codDueFromError(error);
               if (recalculated !== null && rejected.length > 0) {
                 setNewDue(recalculated);
@@ -1140,6 +1169,9 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
           </p>
         </fieldset>
       ) : null}
+      {atDoor ? (
+        <ProofFields order={order} value={proof} onChange={setProof} error={codeError} />
+      ) : null}
       {cod ? (
         <Field
           id="cod-collected"
@@ -1155,7 +1187,11 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
           press Delivered again.
         </Alert>
       ) : (
-        <FormError message={step.error ? errorMessage(step.error) : null} />
+        <FormError
+          message={
+            step.error && codeAttemptsLeft(step.error) === null ? errorMessage(step.error) : null
+          }
+        />
       )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>

@@ -1,5 +1,12 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { productWithStock, requirePassword, signIn, staffMember, uuidv7 } from "./helpers";
+import {
+  PIXEL_PNG,
+  productWithStock,
+  requirePassword,
+  signIn,
+  staffMember,
+  uuidv7,
+} from "./helpers";
 
 /**
  * Task 7.17 web (WFL-01…06, D-164, D-165): the owner builds a two-level approval rule for large
@@ -22,12 +29,6 @@ const ORDER_COST_PAISA = 400_000;
 const RULE_PRIORITY = "1000";
 /** Base-36 run stamps keep names short. */
 const STAMP_RADIX = 36;
-/** A 1×1 transparent PNG: the comment's attachment. */
-const PIXEL_PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
-  "base64",
-);
-
 const APPROVER_PERMISSIONS = [
   "dashboard.view",
   "notification.view",

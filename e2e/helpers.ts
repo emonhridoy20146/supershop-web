@@ -305,3 +305,32 @@ export async function portalSignIn(page: Page, phone: string, password: string) 
   await page.getByLabel("Code from the SMS").fill(await smsCodeAfter(from, phone));
   await page.getByRole("button", { name: "Sign in" }).click();
 }
+
+/**
+ * ONL-15 (D-172): the door code in the "out for delivery" SMS:
+ * "… Give the rider code 4821 at the door …" gives 4821; "Pay ৳90.00" gives nothing.
+ * https://regex101.com/?regex=code%20(%5Cd%7B4%2C6%7D)%20at%20the%20door
+ */
+const DOOR_CODE_SMS = /code (\d{4,6}) at the door/;
+
+/** The newest door code the development SMS provider sent to a mobile after `from`. */
+export async function doorCodeAfter(from: number, phone: string): Promise<string> {
+  const last10 = phone.replace(/\D/g, "").slice(-10);
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const lines = readFileSync(apiLog()).subarray(from).toString("utf8").split("\n");
+    const code = lines
+      .filter((line) => line.includes("[dev SMS to") && line.includes(last10))
+      .map((line) => DOOR_CODE_SMS.exec(line)?.[1])
+      .filter((found): found is string => found !== undefined)
+      .at(-1);
+    if (code) return code;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`No door code for ${phone} in ${apiLog()}`);
+}
+
+/** A one-pixel PNG, for photo uploads (proof of delivery, attachments). */
+export const PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);

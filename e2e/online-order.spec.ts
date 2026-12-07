@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { openCounter, productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
+import {
+  apiLogMark,
+  doorCodeAfter,
+  openCounter,
+  PIXEL_PNG,
+  productWithStock,
+  requirePassword,
+  signIn,
+  uuidv7,
+} from "./helpers";
 
 /**
  * Task 5.10: an online order from taking it to the door (ONL-05…08). A phone order for home
@@ -30,7 +39,8 @@ test("an online order is picked, packed, sent out and delivered with cash", asyn
   // Taken by phone for a new caller.
   await page.goto("/online-orders/new");
   await expect(page.getByRole("heading", { name: "Phone order" })).toBeVisible({ timeout: 60_000 });
-  await page.getByLabel("Mobile number").fill(`01788${String(Date.now()).slice(-6)}`);
+  const phone = `01788${String(Date.now()).slice(-6)}`;
+  await page.getByLabel("Mobile number").fill(phone);
   await page.getByLabel("Name", { exact: true }).fill("E2E Caller");
   await page.locator("#order-add").click();
   await page.keyboard.type(barcode);
@@ -74,8 +84,11 @@ test("an online order is picked, packed, sent out and delivered with cash", asyn
   await page.getByRole("option").first().click();
   await dialog.getByRole("button", { name: "Assign" }).click();
   await expect(dialog).toBeHidden();
+  const sent = apiLogMark();
   await step("Out for delivery");
   await status("Out for delivery");
+  // ONL-15: the customer got a door code by SMS with the tracking link.
+  const code = await doorCodeAfter(sent, phone);
 
   // ৳60 for the soap and ৳30 delivery, collected in cash; a wrong amount is refused first.
   await step("Mark delivered");
@@ -83,6 +96,13 @@ test("an online order is picked, packed, sent out and delivered with cash", asyn
   await dialog.getByRole("button", { name: "Delivered" }).click();
   await expect(dialog).toContainText("৳90.00");
   await page.getByLabel("Cash taken").fill("90");
+  // A wrong code counts against the five tries; the customer's code is taken.
+  await dialog.getByLabel("Customer's code").fill(code === "0000" ? "1111" : "0000");
+  await dialog.getByRole("button", { name: "Delivered" }).click();
+  await expect(dialog.locator("#deliver-code-error")).toHaveText(
+    "That is not the customer's code. 4 tries left.",
+  );
+  await dialog.getByLabel("Customer's code").fill(code);
   await dialog.getByRole("button", { name: "Delivered" }).click();
   await expect(dialog).toBeHidden();
   await status("Delivered");
@@ -155,6 +175,13 @@ test("goods refused at the door lower the cash, and the rider's cash is counted 
   await expect(dialog).toContainText("৳150.00");
   await dialog.getByText("The customer did not take everything").click();
   await dialog.getByLabel(`Refused of ${name}`).fill("1");
+  // ONL-15: the customer is away from the phone; a photo of the handover proves it.
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "handover.png",
+    mimeType: "image/png",
+    buffer: PIXEL_PNG,
+  });
+  await expect(dialog.getByText("Photo ready")).toBeVisible();
   await dialog.getByRole("button", { name: "Delivered" }).click();
   // The API works out the new amount; the dialog fills it in for a second press.
   await expect(dialog.getByText("Cash due worked out again")).toBeVisible();
