@@ -38,6 +38,7 @@ import {
   Users,
   Wallet,
   Baby,
+  Percent,
   ReceiptText,
   Scale,
   ShieldAlert,
@@ -124,6 +125,12 @@ export function HrNav() {
     },
     { href: "/hr/payroll", label: "Payroll", icon: Banknote, show: can("payroll.view") },
     { href: "/hr/advances", label: "Advances", icon: HandCoins, show: can("payroll.view") },
+    {
+      href: "/hr/commissions",
+      label: "Commissions",
+      icon: Percent,
+      show: can("commission.view"),
+    },
     {
       href: "/hr/salary-tax",
       label: "Tax on salaries",

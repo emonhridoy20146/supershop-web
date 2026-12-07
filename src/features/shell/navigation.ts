@@ -840,6 +840,13 @@ export const NAVIGATION: readonly NavSection[] = [
           "bank file",
         ],
       },
+      {
+        href: "/hr/commissions",
+        label: "Commissions",
+        icon: Percent,
+        anyOf: ["commission.view"],
+        keywords: ["commission", "incentive", "bonus", "target pay", "sales pay", "tier"],
+      },
     ],
   },
   {
