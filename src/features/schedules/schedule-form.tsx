@@ -12,6 +12,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ShoppingCart, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { Choices } from "@/components/form/choices";
 import { describedBy, Field, FormError } from "@/components/form/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,6 @@ import { AddressSearch } from "@/features/store/address-search";
 import { SUBSTITUTION_NOTES } from "@/features/store/checkout";
 import type { StoreBranchDto } from "@supershop/shared";
 import { api, ApiError } from "@/lib/api";
-import { cn } from "@/lib/cn";
 import {
   cadenceText,
   earliestRun,
@@ -36,54 +36,6 @@ import {
   type ScheduleForm,
   type ScheduleLine,
 } from "./model";
-
-const CHOICE =
-  "flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring";
-
-/** A row of radio cards: one choice, each with a line under it. */
-function Choices<T extends string>({
-  name,
-  legend,
-  value,
-  options,
-  onChange,
-  columns = "sm:grid-cols-3",
-}: {
-  name: string;
-  legend: string;
-  value: T;
-  options: readonly { value: T; label: string; note?: string; off?: boolean }[];
-  onChange: (value: T) => void;
-  columns?: string;
-}) {
-  return (
-    <fieldset className={cn("grid gap-2", columns)}>
-      <legend className="mb-1 text-sm font-medium">{legend}</legend>
-      {options.map((option) => (
-        <label
-          key={option.value}
-          className={cn(CHOICE, option.off && "cursor-not-allowed opacity-60")}
-        >
-          <input
-            type="radio"
-            name={name}
-            value={option.value}
-            checked={value === option.value}
-            disabled={option.off}
-            onChange={() => onChange(option.value)}
-            className="mt-1 accent-primary"
-          />
-          <span className="flex flex-col">
-            <span className="font-medium">{option.label}</span>
-            {option.note ? (
-              <span className="text-xs text-muted-foreground">{option.note}</span>
-            ) : null}
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  );
-}
 
 /** The branch's delivery times on the first day: a weekly run keeps that weekday's time. */
 function useFirstDaySlots(branchId: string, date: string) {

@@ -27,6 +27,12 @@ export const HANDHELD_TASKS: readonly HandheldTask[] = [
     anyOf: ["order.deliver"],
   },
   {
+    href: "/m/field-sales",
+    label: "Field sales",
+    description: "Your beat for the day: take orders, collect payments, record each visit.",
+    anyOf: ["field_sales.access"],
+  },
+  {
     href: "/m/putaway",
     label: "Put-away",
     description: "Shelve received goods: scan the product, scan the bin, confirm the count.",
