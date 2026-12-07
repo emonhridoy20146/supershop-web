@@ -58,7 +58,12 @@ export function useInventoryMutation() {
       if (input.method === "delete") return api.delete<unknown>(input.path);
       return api[input.method]<unknown>(input.path, input.body);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+    onSuccess: () =>
+      Promise.all(
+        [inventoryKeys.all, ["workflow"]].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
 

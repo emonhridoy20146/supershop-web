@@ -21,6 +21,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelative } from "@/lib/format";
+import { WaitingRequestsNotice } from "@/features/workflow/approvals";
 
 /** Oldest first: what has waited longest is done first. Own requests go last (someone else must act). */
 export function sortInbox(items: readonly ApprovalItemDto[]): ApprovalItemDto[] {
@@ -91,6 +92,7 @@ export function ApprovalInbox() {
         description="Everything waiting for your approval: stock adjustments and destructions, counts to post, purchase orders, transfers and offline bills to review. Open one to approve or reject it on its own page."
       />
       <div className="flex flex-col gap-4">
+        <WaitingRequestsNotice />
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Kind">
             {chip("", "All", total)}

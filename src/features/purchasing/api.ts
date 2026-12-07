@@ -42,8 +42,8 @@ export function usePurchasingMutation() {
     },
     onSuccess: () =>
       Promise.all(
-        [purchasingKeys.all, inventoryKeys.all, queryKeys.suppliers()].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
+        [purchasingKeys.all, inventoryKeys.all, queryKeys.suppliers(), ["workflow"]].map(
+          (queryKey) => queryClient.invalidateQueries({ queryKey }),
         ),
       ),
   });

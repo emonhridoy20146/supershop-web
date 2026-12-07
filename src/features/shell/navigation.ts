@@ -48,6 +48,7 @@ import {
   Wallet,
   Warehouse,
   Pill,
+  ListChecks,
 } from "lucide-react";
 
 /**
@@ -189,8 +190,26 @@ export const NAVIGATION: readonly NavSection[] = [
         href: "/approvals",
         label: "Approvals",
         icon: Inbox,
-        anyOf: ["notification.view"],
-        keywords: ["approve", "reject", "waiting", "inbox", "pending"],
+        anyOf: ["notification.view", "approval.view"],
+        keywords: [
+          "approve",
+          "reject",
+          "waiting",
+          "inbox",
+          "pending",
+          "approval rules",
+          "levels",
+          "delegation",
+          "segregation of duties",
+          "escalation",
+        ],
+      },
+      {
+        href: "/tasks",
+        label: "Tasks",
+        icon: ListChecks,
+        anyOf: ["task.view"],
+        keywords: ["task", "checklist", "opening", "closing", "to do", "overdue", "assigned"],
       },
       {
         href: "/notifications",

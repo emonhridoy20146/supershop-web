@@ -6,6 +6,8 @@ import { History } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/states";
 import { Skeleton } from "@/components/ui/misc";
 import { useSession } from "@/features/auth/session";
+import { DocumentActivity } from "@/features/workflow/activity";
+import { docRefTypeOf } from "@/features/workflow/model";
 import { api } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { queryKeys } from "@/lib/query";
@@ -106,8 +108,10 @@ function Entry({ entry }: { entry: AuditEntryDto }) {
 }
 
 /**
- * The activity timeline of a record (05 §6a document pattern): its audit history with who, when,
- * why and what changed. Shown to people with `audit.view`; comments and mentions join in phase 7.
+ * The activity panel of a record (05 §6a document pattern). A commentable document (WFL-06) shows
+ * its activity feed — audit trail, approval decisions, comments with mentions and attachments —
+ * to people with `task.view`, and the field-by-field change history below it to `audit.view`.
+ * Other records show the change history alone.
  */
 export function ActivityTimeline({
   entityType,
@@ -116,6 +120,27 @@ export function ActivityTimeline({
   entityType: string;
   entityId: string;
 }) {
+  const { can } = useSession();
+  const refType = docRefTypeOf(entityType);
+  if (!refType || !can("task.view"))
+    return <AuditHistory entityType={entityType} entityId={entityId} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <DocumentActivity refType={refType} refId={entityId} />
+      {can("audit.view") ? (
+        <details className="rounded-md border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Field-by-field changes</summary>
+          <div className="pt-3">
+            <AuditHistory entityType={entityType} entityId={entityId} />
+          </div>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+/** The audit history of a record with who, when, why and what changed (`audit.view`). */
+export function AuditHistory({ entityType, entityId }: { entityType: string; entityId: string }) {
   const { can } = useSession();
   const allowed = can("audit.view");
   const history = useQuery({

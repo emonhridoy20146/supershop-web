@@ -41,6 +41,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
 import { Textarea } from "@/components/ui/textarea";
+import { approvedText, DocumentApprovalPanel } from "@/features/workflow/approvals";
+import { stillAwaiting } from "@/features/workflow/model";
 import { useSession } from "@/features/auth/session";
 import { LineItemsEditor, lineErrors, type ItemLine } from "@/features/inventory/line-items";
 import { itemName } from "@/features/inventory/stock-list";
@@ -584,8 +586,8 @@ function ApproveForm({ requisition, onDone }: { requisition: RequisitionDto; onD
             },
           },
           {
-            onSuccess: () => {
-              toast.success("Requisition approved");
+            onSuccess: (result) => {
+              toast.success(approvedText("Requisition", stillAwaiting(result, "submitted")));
               onDone();
             },
           },
@@ -771,6 +773,7 @@ export function RequisitionPage({ id }: { id: string }) {
             label: `Products (${data.lines.length})`,
             content: (
               <div className="flex flex-col gap-3">
+                <DocumentApprovalPanel docType="requisition" refId={data.id} />
                 {data.note ? <p className="text-sm">Note: {data.note}</p> : null}
                 {data.status === "submitted" && can("requisition.approve") && !approver ? (
                   <p className="text-sm text-muted-foreground">

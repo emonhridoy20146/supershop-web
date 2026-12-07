@@ -67,6 +67,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { approvedText, DocumentApprovalPanel } from "@/features/workflow/approvals";
+import { stillAwaiting } from "@/features/workflow/model";
 import { useSession } from "@/features/auth/session";
 import { useFractionUnits } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/stock-list";
@@ -654,7 +656,10 @@ function ApproveDialog({
               {
                 onSuccess: (result) => {
                   toast.success(
-                    `Purchase order ${orderNumber(result as PurchaseOrderDto)} approved`,
+                    approvedText(
+                      `Purchase order ${orderNumber(result as PurchaseOrderDto)}`,
+                      stillAwaiting(result, "draft"),
+                    ),
                   );
                   close(false);
                 },
@@ -1060,6 +1065,7 @@ export function PurchaseOrderPage({ id }: { id: string }) {
             label: "Lines",
             content: (
               <div className="flex flex-col gap-3">
+                <DocumentApprovalPanel docType="purchase_order" refId={data.id} />
                 {data.status === "draft" && mine && can("po.approve") ? (
                   <Alert tone="info" title="Waiting for approval">
                     You drafted this order, so someone else must approve it.

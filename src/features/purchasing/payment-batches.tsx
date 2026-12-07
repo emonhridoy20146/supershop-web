@@ -64,6 +64,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { approvedText, DocumentApprovalPanel } from "@/features/workflow/approvals";
+import { stillAwaiting } from "@/features/workflow/model";
 import { useSession } from "@/features/auth/session";
 import { useCashAccounts } from "@/features/cash/api";
 import { errorMessage } from "@/features/settings/common";
@@ -125,7 +127,7 @@ function useBatchMutation<T>() {
     mutationFn: (run: () => Promise<T>) => run(),
     onSuccess: () =>
       Promise.all(
-        [purchasingKeys.all, ["suppliers"], ["cash"]].map((queryKey) =>
+        [purchasingKeys.all, ["suppliers"], ["cash"], ["workflow"]].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
       ),
@@ -657,6 +659,7 @@ export function PaymentBatchPage({ id }: { id: string }) {
             label: `Transfers (${data.lines.length})`,
             content: (
               <div className="flex flex-col gap-3">
+                <DocumentApprovalPanel docType="payment_batch" refId={data.id} />
                 {data.status === "draft" && mine && can("payment_batch.approve") ? (
                   <Alert tone="info" title="Waiting for someone else">
                     You prepared this batch, so another approver signs it off.
@@ -787,9 +790,9 @@ export function PaymentBatchPage({ id }: { id: string }) {
         pending={mutation.isPending}
         onConfirm={() =>
           mutation.mutate(() => api.post<PaymentBatchDto>(`/payment-batches/${data.id}/approve`), {
-            onSuccess: () => {
+            onSuccess: (result) => {
               setOpen(null);
-              toast.success(`${data.number} approved`);
+              toast.success(approvedText(data.number, stillAwaiting(result, "draft")));
             },
             onError: (failure) =>
               toast.error(

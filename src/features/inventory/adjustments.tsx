@@ -51,6 +51,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { approvedText, DocumentApprovalPanel } from "@/features/workflow/approvals";
+import { stillAwaiting } from "@/features/workflow/model";
 import { useSession } from "@/features/auth/session";
 import { serialsRefusal, useSerialPrompt } from "@/features/serials/serial-prompt";
 import { errorMessage, isStale } from "@/features/settings/common";
@@ -583,8 +585,12 @@ export function AdjustmentPage({ id }: { id: string }) {
                   : undefined,
           };
     mutation.mutate(request, {
-      onSuccess: () => {
+      onSuccess: (result) => {
         setConfirming(null);
+        if (kind === "approve" && stillAwaiting(result, "pending")) {
+          toast.success(approvedText("the adjustment", true));
+          return;
+        }
         toast.success(
           kind === "submit"
             ? "Adjustment submitted"
@@ -688,6 +694,7 @@ export function AdjustmentPage({ id }: { id: string }) {
             label: "Items",
             content: (
               <div className="flex flex-col gap-3">
+                <DocumentApprovalPanel docType="stock_adjustment" refId={data.id} />
                 {data.status === "pending" ? (
                   <Alert tone="warning" title="Waiting for approval">
                     Above the approval limit, so a person with “

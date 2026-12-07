@@ -40,12 +40,13 @@ export function useAllBranches(status: "active" | "all" = "all") {
   });
 }
 
-/** Every role (for pickers and filters), by name. */
-export function useEveryRole(status: "active" | "all" = "active") {
+/** Every role (for pickers and filters), by name. `enabled` false skips it (no `role.view`). */
+export function useEveryRole(status: "active" | "all" = "active", enabled = true) {
   return useQuery({
     queryKey: queryKeys.roles({ every: status }),
     queryFn: () => fetchAllPages<RoleListItemDto>("/roles", { status, sort: "name" }),
     staleTime: 60_000,
+    enabled,
   });
 }
 

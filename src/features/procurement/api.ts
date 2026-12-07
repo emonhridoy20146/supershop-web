@@ -29,7 +29,7 @@ export function useProcurementMutation<T = unknown>() {
       api[input.method]<T>(input.path, input.body),
     onSuccess: () =>
       Promise.all(
-        [procurementKeys.all, purchasingKeys.all, ["audit"]].map((queryKey) =>
+        [procurementKeys.all, purchasingKeys.all, ["audit"], ["workflow"]].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
       ),

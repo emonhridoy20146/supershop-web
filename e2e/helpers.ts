@@ -190,20 +190,31 @@ export async function staffUser(
   branchId: string,
   options: { roleKey: string; permissions: readonly string[]; label: string },
 ) {
+  return (await staffMember(browser, page, branchId, options)).page;
+}
+
+/** `staffUser`, with the role and name it was given (to pick them on screens). */
+export async function staffMember(
+  browser: Browser,
+  page: Page,
+  branchId: string,
+  options: { roleKey: string; permissions: readonly string[]; label: string },
+) {
   const owner = apiOf(page, () => null);
-  const roles = await owner.get<{ id: string; key: string }[]>("/roles?pageSize=100");
+  const roles = await owner.get<{ id: string; key: string; name: string }[]>("/roles?pageSize=100");
   const role =
     roles.find((entry) => entry.key === options.roleKey) ??
-    (await owner.post<{ id: string }>("/roles", {
+    (await owner.post<{ id: string; name: string }>("/roles", {
       id: uuidv7(),
       name: `E2E ${options.label} ${Date.now().toString(36)}`,
       permissions: options.permissions,
     }));
   const username = `e2e${options.label.replace(/\W/g, "").toLowerCase()}${Date.now().toString(36)}`;
   const password = `Staff-${Date.now()}!x`;
+  const name = `E2E ${options.label} ${Date.now().toString(36)}`;
   await owner.post("/users", {
     id: uuidv7(),
-    name: `E2E ${options.label}`,
+    name,
     username,
     roleIds: [role.id],
     branchIds: [branchId],
@@ -224,7 +235,7 @@ export async function staffUser(
     await other.getByRole("button", { name: /Change password/ }).click();
     await expect(other).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
   }
-  return other;
+  return { page: other, role, name };
 }
 
 /** A purchaser at the first branch, signed in in a browser of their own. */
