@@ -21,6 +21,7 @@ import {
   type ColdMonitoringConfig,
   type DispatchCheckConfig,
   type ProductionPlanningConfig,
+  type TicketSla,
   formatTemperature,
   type MatchTolerance,
   type RailLimits,
@@ -72,6 +73,8 @@ import {
   ConfigFieldsEditor,
 } from "./structured-settings";
 import { CONFIG_ERRORS, CONFIG_SETTINGS, configSummary, type ConfigKind } from "./config-fields";
+import { TicketSlaEditor } from "./ticket-sla";
+import { TICKET_SLA_ERROR, ticketSlaSummary } from "./ticket-sla-model";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
@@ -170,6 +173,7 @@ type Kind =
   | "coldMonitoring"
   | "coldDispatch"
   | "productionPlanning"
+  | "ticketSla"
   | "gateways"
   | "qrMerchant"
   | "couriers"
@@ -234,6 +238,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "inventory.coldMonitoring") return "coldMonitoring";
   if (key === "online.coldDispatchCheck") return "coldDispatch";
   if (key === "inventory.productionPlanning") return "productionPlanning";
+  if (key === "sales.ticketSlaHours") return "ticketSla";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -277,6 +282,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "coldMonitoring",
   "coldDispatch",
   "productionPlanning",
+  "ticketSla",
   "gateways",
   "qrMerchant",
   "couriers",
@@ -425,6 +431,7 @@ export function parseSettingInput(
       };
     if (kind === "productionPlanning")
       return { error: "1 to 12 weeks, and a margin of 0 to 100 %" };
+    if (kind === "ticketSla") return { error: TICKET_SLA_ERROR };
     if (isConfigKind(kind)) return { error: CONFIG_ERRORS[kind] };
     if (kind === "coldDispatch")
       return {
@@ -482,6 +489,7 @@ function show(setting: SettingDto, value: unknown) {
     const config = value as ColdMonitoringConfig;
     return `Critical beyond ${formatTemperature(config.criticalMarginDeci)} · escalate after ${config.escalateAfterMinutes} min · ${config.missedLogGraceMinutes} min grace`;
   }
+  if (kind === "ticketSla") return ticketSlaSummary(value as TicketSla);
   if (kind === "productionPlanning") {
     const config = value as ProductionPlanningConfig;
     return `Last ${config.lookbackWeeks} week${config.lookbackWeeks === 1 ? "" : "s"} · +${formatPercentBp(config.safetyBp)}% safety`;
@@ -735,6 +743,16 @@ function SettingRow({
               <ColdMonitoringEditor
                 id={id}
                 value={structured as ColdMonitoringConfig}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "ticketSla" ? (
+              <TicketSlaEditor
+                id={id}
+                value={structured as TicketSla}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

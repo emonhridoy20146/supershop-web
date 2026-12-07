@@ -66,6 +66,7 @@ import { CustomerConsents } from "@/features/messaging/consents";
 import { CustomerMessages } from "@/features/messaging/message-log";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
+import { CustomerTickets } from "@/features/service/tickets";
 import { CustomerWallet } from "@/features/stored-value/wallet";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
@@ -813,6 +814,16 @@ export function CustomerPage({ id }: { id: string }) {
                   value: "insights",
                   label: "Insights",
                   content: <CustomerInsights customerId={data.id} />,
+                },
+              ]
+            : []),
+          // SVC-01: the customer's tickets (complaints, return requests, warranty).
+          ...(can("ticket.view")
+            ? [
+                {
+                  value: "tickets",
+                  label: "Tickets",
+                  content: <CustomerTickets customerId={data.id} />,
                 },
               ]
             : []),

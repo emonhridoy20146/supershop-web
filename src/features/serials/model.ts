@@ -48,4 +48,7 @@ export const SERIAL_EVENT_LABELS: Readonly<Record<SerialEvent, string>> = {
   supplier_returned: "Returned to the supplier",
   corrected: "Serial corrected",
   scrapped: "Scrapped",
+  service_in: "Taken in for warranty service",
+  service_out: "Back from warranty service",
+  replaced: "Replaced under warranty",
 };

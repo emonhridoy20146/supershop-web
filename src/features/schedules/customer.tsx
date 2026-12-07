@@ -48,7 +48,7 @@ const UNAUTHORISED = 401;
 const HOME = "/my-account";
 
 /** Signed-in customers only: others go to sign in and come back here. */
-function useCustomerGate(next: string) {
+export function useCustomerGate(next: string) {
   const router = useRouter();
   const me = useMe();
   const expired = me.error instanceof ApiError && me.error.status === UNAUTHORISED;

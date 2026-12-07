@@ -12,7 +12,7 @@ import {
   type StoreOrderDto,
   SUBSTITUTION_PREFERENCE_LABELS,
 } from "@supershop/shared";
-import { Check, CreditCard, PackageCheck, RotateCcw, XCircle } from "lucide-react";
+import { LifeBuoy, Check, CreditCard, PackageCheck, RotateCcw, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -362,6 +362,12 @@ function OrderActions({
           Cancel order
         </Button>
       ) : null}
+      <Button asChild variant="outline">
+        <Link href={`/my-account/requests/new?orderId=${orderId}`}>
+          <LifeBuoy aria-hidden />
+          Get help with this order
+        </Link>
+      </Button>
       <Button asChild variant="ghost">
         <Link href="/">Keep shopping</Link>
       </Button>
