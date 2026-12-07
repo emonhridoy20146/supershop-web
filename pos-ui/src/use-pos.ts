@@ -28,6 +28,7 @@ import {
 } from "./cart/cart";
 import { indexCatalog, resolveScan, type CatalogIndex, type ScaleSetup } from "./cart/catalog";
 import { PosDataError, type PosCustomer, type PosDataSource } from "./data-source";
+import { checkPrescription } from "./pharmacy-model";
 import {
   isUnreachable,
   offlinePaymentProblem,
@@ -240,6 +241,19 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     () =>
       linesMissingSerials(cart, (variantId) =>
         Boolean(catalog?.index.byVariant.get(variantId)?.trackSerial),
+      ),
+    [cart, catalog],
+  );
+
+  /** 7.X1: whether the bill's prescription-only medicines are covered by its prescription. */
+  const prescriptionCheck = useMemo(
+    () =>
+      checkPrescription(
+        cart,
+        cart.prescription,
+        (variantId) => catalog?.index.byVariant.get(variantId)?.drugClass,
+        (variantId) => catalog?.index.byVariant.get(variantId)?.name ?? "a medicine",
+        businessDateOf(new Date()),
       ),
     [cart, catalog],
   );
@@ -468,6 +482,8 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
           "Scan the serial / IMEI of every piece of a serial-tracked product first",
           "SERIALS_REQUIRED",
         );
+      if (!prescriptionCheck.ok)
+        throw new PosDataError(prescriptionCheck.message, prescriptionCheck.rule);
       setPaying(true);
       const body = toSaleBody(withPayments, priced.totals.totalPaisa);
       const soldAt = new Date().toISOString();
@@ -516,7 +532,17 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
         setPaying(false);
       }
     },
-    [cart, catalog, missingSerials, newBill, quote, refreshCatalog, shift, source],
+    [
+      cart,
+      catalog,
+      missingSerials,
+      newBill,
+      prescriptionCheck,
+      quote,
+      refreshCatalog,
+      shift,
+      source,
+    ],
   );
 
   const hold = useCallback(
@@ -588,6 +614,7 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     openSerialPrompt: (item: PosCatalogItemDto) => setSerialFor(item),
     addSerial,
     missingSerials,
+    prescriptionCheck,
     removeLine,
     recordNoSale,
     addCoupon,

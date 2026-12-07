@@ -4,6 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   barcodeCodeSchema,
   countryCodeSchema,
+  DRUG_CLASS_LABELS,
+  DRUG_CLASSES,
+  type DrugClass,
+  type DrugInfo,
   hsCodeSchema,
   paisa,
   parsePercentBp,
@@ -63,6 +67,7 @@ const percentField = z.string().transform((value, ctx) => {
 
 const productShape = {
   name: textSchema(160),
+  nameBn: blankToNull(textSchema(160)),
   slug: blankToNull(slugSchema),
   categoryId: z.string().min(1, { error: "Choose a category" }),
   brandId: z.string(),
@@ -88,6 +93,12 @@ const productShape = {
   bfsaNo: blankToNull(textSchema(60)),
   bfsaValidUntil: z.string(),
   restrictedClass: z.string(),
+  isDrug: z.boolean(),
+  drugClass: z.string(),
+  drugGenericName: z.string(),
+  drugStrength: blankToNull(textSchema(60)),
+  drugDosageForm: blankToNull(textSchema(60)),
+  drugDgdaRegNo: blankToNull(textSchema(40)),
   searchAliases: z.string().superRefine((value, ctx) => {
     const result = searchAliasesSchema.safeParse(splitAliases(value));
     if (!result.success)
@@ -97,6 +108,43 @@ const productShape = {
       });
   }),
 };
+
+interface DrugFields {
+  readonly isDrug: boolean;
+  readonly drugClass: string;
+  readonly drugGenericName: string;
+  readonly drugStrength: string | null;
+  readonly drugDosageForm: string | null;
+  readonly drugDgdaRegNo: string | null;
+  readonly trackExpiry: boolean;
+}
+
+/** 7.X1: the medicine part of the form as the API takes it (`null` for other goods). */
+export function drugBody(values: DrugFields): DrugInfo | null {
+  if (!values.isDrug) return null;
+  return {
+    drugClass: values.drugClass as DrugClass,
+    genericName: values.drugGenericName.trim(),
+    strength: values.drugStrength,
+    dosageForm: values.drugDosageForm,
+    dgdaRegNo: values.drugDgdaRegNo,
+  };
+}
+
+/** 7.X1 (D-161): a medicine names its class and generic name and is always expiry-tracked. */
+export function drugIssues(values: DrugFields): { path: keyof DrugFields; message: string }[] {
+  if (!values.isDrug) return [];
+  const issues: { path: keyof DrugFields; message: string }[] = [];
+  if (!(DRUG_CLASSES as readonly string[]).includes(values.drugClass))
+    issues.push({ path: "drugClass", message: "Choose the medicine class" });
+  const generic = values.drugGenericName.trim();
+  if (generic === "") issues.push({ path: "drugGenericName", message: "Enter the generic name" });
+  else if (generic.length > 160)
+    issues.push({ path: "drugGenericName", message: "Use at most 160 characters" });
+  if (!values.trackExpiry)
+    issues.push({ path: "trackExpiry", message: "Medicines are tracked by batch and expiry" });
+  return issues;
+}
 
 /** Search words typed one per line or separated by commas. */
 export function splitAliases(value: string): string[] {
@@ -119,6 +167,8 @@ const firstVariantShape = {
 const createSchema = z
   .object({ ...productShape, ...firstVariantShape })
   .superRefine((values, ctx) => {
+    for (const issue of drugIssues(values))
+      ctx.addIssue({ code: "custom", path: [issue.path], message: issue.message });
     if (values.pricePaisa === null)
       ctx.addIssue({ code: "custom", path: ["pricePaisa"], message: "Enter the selling price" });
     if (
@@ -141,12 +191,16 @@ const createSchema = z
         });
     }
   });
-const editSchema = z.object(productShape);
+const editSchema = z.object(productShape).superRefine((values, ctx) => {
+  for (const issue of drugIssues(values))
+    ctx.addIssue({ code: "custom", path: [issue.path], message: issue.message });
+});
 type CreateInput = z.input<typeof createSchema>;
 type CreateOutput = z.output<typeof createSchema>;
 
 const PRODUCT_FIELDS = [
   "name",
+  "nameBn",
   "slug",
   "categoryId",
   "brandId",
@@ -172,6 +226,12 @@ const PRODUCT_FIELDS = [
   "bfsaNo",
   "bfsaValidUntil",
   "restrictedClass",
+  "isDrug",
+  "drugClass",
+  "drugGenericName",
+  "drugStrength",
+  "drugDosageForm",
+  "drugDgdaRegNo",
   "searchAliases",
 ] as const;
 
@@ -183,11 +243,18 @@ const ALIASES = {
   "variants.0.mrpPaisa": "mrpPaisa",
   "variants.0.barcodes": "barcode",
   "variants.0.barcodes.0.code": "barcode",
+  drug: "drugClass",
+  "drug.drugClass": "drugClass",
+  "drug.genericName": "drugGenericName",
+  "drug.strength": "drugStrength",
+  "drug.dosageForm": "drugDosageForm",
+  "drug.dgdaRegNo": "drugDgdaRegNo",
 } as const;
 
 function productDefaults(product: ProductDto | null, vatRateBp: number): CreateInput {
   return {
     name: product?.name ?? "",
+    nameBn: product?.nameBn ?? "",
     slug: product?.slug ?? "",
     categoryId: product?.category.id ?? "",
     brandId: product?.brand?.id ?? "",
@@ -213,6 +280,12 @@ function productDefaults(product: ProductDto | null, vatRateBp: number): CreateI
     bfsaNo: product?.bfsaNo ?? "",
     bfsaValidUntil: product?.bfsaValidUntil ?? "",
     restrictedClass: product?.restrictedClass ?? "",
+    isDrug: Boolean(product?.drug),
+    drugClass: product?.drug?.drugClass ?? "",
+    drugGenericName: product?.drug?.genericName ?? "",
+    drugStrength: product?.drug?.strength ?? "",
+    drugDosageForm: product?.drug?.dosageForm ?? "",
+    drugDgdaRegNo: product?.drug?.dgdaRegNo ?? "",
     searchAliases: (product?.searchAliases ?? []).join("\n"),
     variantName: "",
     sku: "",
@@ -227,6 +300,7 @@ function productDefaults(product: ProductDto | null, vatRateBp: number): CreateI
 function productBody(values: z.output<typeof editSchema>) {
   return {
     name: values.name,
+    nameBn: values.nameBn,
     categoryId: values.categoryId,
     brandId: values.brandId === "" ? null : values.brandId,
     description: values.description,
@@ -253,6 +327,7 @@ function productBody(values: z.output<typeof editSchema>) {
     bfsaValidUntil: values.bfsaValidUntil || null,
     restrictedClass:
       values.restrictedClass === "" ? null : (values.restrictedClass as RestrictedClass),
+    drug: drugBody(values),
     searchAliases: splitAliases(values.searchAliases),
   };
 }
@@ -320,19 +395,30 @@ export function ProductForm({
     ),
   });
   const { errors, isDirty } = form.formState;
-  const [barcodeMode, trackExpiry, categoryId, brandId, restrictedClass, saleType, trackSerial] =
-    useWatch({
-      control: form.control,
-      name: [
-        "barcodeMode",
-        "trackExpiry",
-        "categoryId",
-        "brandId",
-        "restrictedClass",
-        "saleType",
-        "trackSerial",
-      ],
-    });
+  const [
+    barcodeMode,
+    trackExpiry,
+    categoryId,
+    brandId,
+    restrictedClass,
+    saleType,
+    trackSerial,
+    isDrug,
+    drugClass,
+  ] = useWatch({
+    control: form.control,
+    name: [
+      "barcodeMode",
+      "trackExpiry",
+      "categoryId",
+      "brandId",
+      "restrictedClass",
+      "saleType",
+      "trackSerial",
+      "isDrug",
+      "drugClass",
+    ],
+  });
 
   // Inactive choices stay listed only while this product still uses them.
   const categoryChoices = categoryOptions(
@@ -441,6 +527,15 @@ export function ProductForm({
           className="md:col-span-2"
         >
           <Input {...text("name", { maxLength: 160 })} />
+        </Field>
+        <Field
+          id="product-nameBn"
+          label="Bangla name"
+          hint="Optional. Printed on shelf and repack labels as a picture, so every label printer can print it."
+          error={errors.nameBn?.message}
+          className="md:col-span-2"
+        >
+          <Input {...text("nameBn", { maxLength: 160, lang: "bn" })} />
         </Field>
         <Field id="product-categoryId" label="Category" required error={errors.categoryId?.message}>
           <Controller
@@ -624,6 +719,11 @@ export function ProductForm({
             />
           )}
         />
+        {errors.trackExpiry?.message ? (
+          <p role="alert" className="text-sm text-destructive-strong">
+            {errors.trackExpiry.message}
+          </p>
+        ) : null}
         <Controller
           control={form.control}
           name="promotionExcluded"
@@ -816,6 +916,101 @@ export function ProductForm({
             )}
           />
         </Field>
+      </FormSection>
+
+      <FormSection
+        title="Medicine"
+        description="Pharmacy module: medicines sell only at branches with the module on and a valid drug licence. Prescription-only and controlled medicines need a recorded prescription."
+      >
+        <Controller
+          control={form.control}
+          name="isDrug"
+          render={({ field }) => (
+            <SwitchRow
+              id="product-isDrug"
+              label="This is a medicine"
+              description="Needs batch and expiry tracking; receiving asks for the batch and refuses short shelf life."
+              checked={field.value}
+              onCheckedChange={(checked) => {
+                field.onChange(checked);
+                if (checked && !form.getValues("trackExpiry"))
+                  form.setValue("trackExpiry", true, { shouldDirty: true });
+              }}
+              disabled={!canEdit}
+            />
+          )}
+        />
+        {isDrug ? (
+          <>
+            <Field
+              id="product-drugClass"
+              label="Class"
+              required
+              hint={
+                drugClass === "controlled"
+                  ? "Narcotic or psychotropic: sold by a pharmacist on a prescription, written to the register."
+                  : drugClass === "prescription"
+                    ? "Sold by a pharmacist on a recorded prescription."
+                    : drugClass === "otc"
+                      ? "Sold over the counter at a licensed branch."
+                      : undefined
+              }
+              error={errors.drugClass?.message}
+            >
+              <Controller
+                control={form.control}
+                name="drugClass"
+                render={({ field }) => (
+                  <SelectControl
+                    id="product-drugClass"
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder="Choose the class"
+                    options={DRUG_CLASSES.map((value) => ({
+                      value,
+                      label: DRUG_CLASS_LABELS[value],
+                    }))}
+                    disabled={!canEdit}
+                    invalid={Boolean(errors.drugClass)}
+                    describedById={errors.drugClass ? "product-drugClass-error" : undefined}
+                  />
+                )}
+              />
+            </Field>
+            <Field
+              id="product-drugGenericName"
+              label="Generic name"
+              required
+              hint="e.g. Paracetamol."
+              error={errors.drugGenericName?.message}
+            >
+              <Input {...text("drugGenericName", { maxLength: 160 })} />
+            </Field>
+            <Field
+              id="product-drugStrength"
+              label="Strength"
+              hint="e.g. 500 mg or 120 mg/5 ml."
+              error={errors.drugStrength?.message}
+            >
+              <Input {...text("drugStrength", { maxLength: 60 })} />
+            </Field>
+            <Field
+              id="product-drugDosageForm"
+              label="Dosage form"
+              hint="e.g. Tablet, Syrup, Injection."
+              error={errors.drugDosageForm?.message}
+            >
+              <Input {...text("drugDosageForm", { maxLength: 60 })} />
+            </Field>
+            <Field
+              id="product-drugDgdaRegNo"
+              label="DGDA registration (DAR) number"
+              error={errors.drugDgdaRegNo?.message}
+            >
+              <Input {...text("drugDgdaRegNo", { maxLength: 40, className: "font-mono" })} />
+            </Field>
+          </>
+        ) : null}
       </FormSection>
 
       <FormSection

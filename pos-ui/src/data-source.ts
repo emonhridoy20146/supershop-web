@@ -24,6 +24,7 @@ import type {
   ShiftReportDto,
   VoidSaleBody,
 } from "@supershop/shared";
+import type { PosPrescription } from "./pharmacy-model";
 
 /** Who is selling, where. */
 export interface PosSession {
@@ -73,6 +74,12 @@ export interface PosDataSource {
   /** Points, credit and prices of a customer, for pricing the bill. */
   pricingCustomer(customerId: string): Promise<PricingCustomer & { storeCreditPaisa: number }>;
   createCustomer(body: CreateCustomerBody): Promise<CustomerDto>;
+
+  /**
+   * 7.X1: open prescriptions at the branch the bill's prescription-only medicines can be sold
+   * against — the customer's first; `q` matches patient, doctor or BMDC number.
+   */
+  openPrescriptions(query: { q?: string; customerId?: string | null }): Promise<PosPrescription[]>;
 
   createSale(body: CreateSaleBody): Promise<SaleDto>;
   /** A sale by invoice number (the receipt barcode); null when not found. */

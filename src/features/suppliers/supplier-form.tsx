@@ -52,6 +52,8 @@ const formSchema = z
     psrValidUntil: blankToNull(businessDateSchema),
     tradeLicenceNo: blankToNull(textSchema(60)),
     tradeLicenceExpiresOn: blankToNull(businessDateSchema),
+    drugLicenceNo: blankToNull(textSchema(60)),
+    drugLicenceExpiresOn: blankToNull(businessDateSchema),
     bfsaRegNo: blankToNull(textSchema(60)),
     bfsaExpiresOn: blankToNull(businessDateSchema),
     bstiLicenceNo: blankToNull(textSchema(60)),
@@ -108,6 +110,8 @@ const FIELDS = [
   "psrValidUntil",
   "tradeLicenceNo",
   "tradeLicenceExpiresOn",
+  "drugLicenceNo",
+  "drugLicenceExpiresOn",
   "bfsaRegNo",
   "bfsaExpiresOn",
   "bstiLicenceNo",
@@ -136,6 +140,8 @@ function defaults(supplier: SupplierDto | null): FormInput {
     psrValidUntil: supplier?.psrValidUntil ?? "",
     tradeLicenceNo: supplier?.tradeLicenceNo ?? "",
     tradeLicenceExpiresOn: supplier?.tradeLicenceExpiresOn ?? "",
+    drugLicenceNo: supplier?.drugLicenceNo ?? "",
+    drugLicenceExpiresOn: supplier?.drugLicenceExpiresOn ?? "",
     bfsaRegNo: supplier?.bfsaRegNo ?? "",
     bfsaExpiresOn: supplier?.bfsaExpiresOn ?? "",
     bstiLicenceNo: supplier?.bstiLicenceNo ?? "",
@@ -418,6 +424,32 @@ export function SupplierForm({
           <Input
             {...describedBy("supplier-licence-expiry", errors.tradeLicenceExpiresOn?.message)}
             {...form.register("tradeLicenceExpiresOn")}
+            type="date"
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field
+          id="supplier-drug-licence"
+          label="Drug licence number"
+          hint="Wholesale drug licence (DGDA). Medicines are received only while it is in force."
+          error={errors.drugLicenceNo?.message}
+        >
+          <Input
+            {...describedBy("supplier-drug-licence", errors.drugLicenceNo?.message)}
+            {...form.register("drugLicenceNo")}
+            maxLength={60}
+            autoComplete="off"
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field
+          id="supplier-drug-licence-expiry"
+          label="Drug licence expires"
+          error={errors.drugLicenceExpiresOn?.message}
+        >
+          <Input
+            {...describedBy("supplier-drug-licence-expiry", errors.drugLicenceExpiresOn?.message)}
+            {...form.register("drugLicenceExpiresOn")}
             type="date"
             disabled={!canEdit}
           />

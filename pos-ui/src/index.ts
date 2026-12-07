@@ -12,3 +12,4 @@ export * from "./hardware/escpos";
 export * from "./hardware/scale";
 export * from "./buyer-model";
 export * from "./offline";
+export * from "./pharmacy-model";

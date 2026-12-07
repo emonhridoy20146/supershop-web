@@ -4,6 +4,7 @@ import {
   formatQty,
   maskName,
   milliQty,
+  needsPrescription,
   paisa,
   type OverrideType,
   type PosCatalogItemDto,
@@ -13,6 +14,7 @@ import {
   Ban,
   BadgePercent,
   Building2,
+  FileSignature,
   Calculator,
   CircleDollarSign,
   LogOut,
@@ -47,6 +49,7 @@ import {
   VoidBillDialog,
 } from "./dialogs/bill-dialogs";
 import { BuyerDialog } from "./dialogs/buyer-dialog";
+import { PrescriptionDialog } from "./dialogs/prescription-dialog";
 import { CustomerDialog } from "./dialogs/customer-dialog";
 import { SerialDialog } from "./dialogs/serial-dialog";
 import { OfflineBillsDialog, offlineCounts, useOfflineQueue } from "./dialogs/offline-dialog";
@@ -76,6 +79,7 @@ type DialogName =
   | "recall"
   | "coupon"
   | "buyer"
+  | "prescription"
   | "void"
   | "price"
   | "return"
@@ -490,6 +494,11 @@ function CartLines({ pos, flashId }: { pos: PosController; flashId: string | nul
                 {line.serialNos && line.serialNos.length > 0 ? (
                   <span className="font-mono">S/N {line.serialNos.join(", ")}</span>
                 ) : null}
+                {needsPrescription(item?.drugClass) ? (
+                  <span className="font-medium text-info-strong">
+                    {item?.drugClass === "controlled" ? "controlled Rx" : "Rx"}
+                  </span>
+                ) : null}
                 {item?.trackSerial && (line.serialNos?.length ?? 0) * 1000 !== line.qtyMilli ? (
                   <span className="font-medium text-destructive-strong">serial needed</span>
                 ) : null}
@@ -830,7 +839,7 @@ function Counter({
         F8: () => open("price"),
         F9: () => session.can("sale.return") && open("return"),
         F10: () => open("cash"),
-        F12: () => hasLines && !blocked && open("pay"),
+        F12: () => hasLines && !blocked && open(pos.prescriptionCheck.ok ? "pay" : "prescription"),
       };
       const action = keys[event.key];
       if (action) {
@@ -1035,6 +1044,28 @@ function Counter({
               </span>
             </button>
           ) : null}
+          {pos.cart.prescription || !pos.prescriptionCheck.ok ? (
+            <button
+              type="button"
+              onClick={() => open("prescription")}
+              className="flex w-full items-start gap-2 border-b px-4 py-2 text-left text-sm hover:bg-accent"
+            >
+              <FileSignature className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="flex min-w-0 flex-col">
+                <span className="text-xs text-muted-foreground">Prescription</span>
+                {pos.cart.prescription ? (
+                  <span className="truncate font-medium">
+                    {pos.cart.prescription.patientName} · {pos.cart.prescription.prescriberName}
+                  </span>
+                ) : null}
+                {pos.prescriptionCheck.ok ? null : (
+                  <span className="text-xs font-medium text-destructive-strong">
+                    {pos.prescriptionCheck.message}
+                  </span>
+                )}
+              </span>
+            </button>
+          ) : null}
           <Totals pos={pos} />
           {pos.cart.couponCodes.length > 0 || pos.result?.promotions.length ? (
             <div className="flex flex-col gap-1 border-b px-4 py-2 text-sm">
@@ -1087,7 +1118,7 @@ function Counter({
               size="xl"
               shortcut="F12"
               disabled={!hasLines || blocked || !pos.result}
-              onClick={() => open("pay")}
+              onClick={() => open(pos.prescriptionCheck.ok ? "pay" : "prescription")}
             >
               <CircleDollarSign className="size-6" aria-hidden />
               Pay
@@ -1222,6 +1253,7 @@ function Counter({
       <CouponDialog pos={pos} open={dialog === "coupon"} onOpenChange={closeDialog} />
       <VoidBillDialog pos={pos} open={dialog === "void"} onOpenChange={closeDialog} />
       <BuyerDialog pos={pos} open={dialog === "buyer"} onOpenChange={closeDialog} />
+      <PrescriptionDialog pos={pos} open={dialog === "prescription"} onOpenChange={closeDialog} />
       <PriceCheckDialog pos={pos} open={dialog === "price"} onOpenChange={closeDialog} />
       <ReturnDialog
         pos={pos}

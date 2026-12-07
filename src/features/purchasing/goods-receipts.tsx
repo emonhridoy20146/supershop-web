@@ -922,6 +922,8 @@ function PostDialog({
   const [serialTexts, setSerialTexts] = useState<Record<string, string>>({});
   /** PUR-12: lines the server refused to post for their labels. */
   const [labelRefusal, setLabelRefusal] = useState<ReturnType<typeof labelRefusalOf>>(null);
+  /** 7.X1: the supplier has no drug licence in force for the medicines on this receipt. */
+  const [licenceRefused, setLicenceRefused] = useState(false);
   const warnings = extra ?? receipt.warnings;
   const serialProblems = Object.fromEntries(
     asked.flatMap((entry) => {
@@ -1014,6 +1016,9 @@ function PostDialog({
                   if (failure instanceof ApiError && failure.rule === "LABEL_CHECK") {
                     setLabelRefusal(labelRefusalOf(failure.details));
                   }
+                  setLicenceRefused(
+                    failure instanceof ApiError && failure.rule === "SUPPLIER_DRUG_LICENCE",
+                  );
                   setError(errorMessage(failure));
                 },
               },
@@ -1109,6 +1114,18 @@ function PostDialog({
                 </li>
               ))}
             </ul>
+          ) : null}
+          {licenceRefused ? (
+            <p className="text-sm text-muted-foreground">
+              Record the supplier&apos;s drug licence and its expiry on{" "}
+              <Link
+                href={`/suppliers/${receipt.supplier.id}?tab=details`}
+                className="underline underline-offset-2"
+              >
+                {receipt.supplier.name}
+              </Link>
+              , then post again.
+            </p>
           ) : null}
           {labelRefusal ? (
             <p className="text-sm text-muted-foreground">

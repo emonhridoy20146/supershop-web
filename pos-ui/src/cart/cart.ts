@@ -10,6 +10,7 @@ import type {
   SaleBuyer,
 } from "@supershop/shared";
 import type { PosCustomer } from "../data-source";
+import type { PosPrescription } from "../pharmacy-model";
 
 /** What the counter remembers about a line besides what the engine prices. */
 export interface CartLineState extends CartLine {
@@ -32,6 +33,8 @@ export interface CartState {
   readonly notes: string | null;
   /** POS-32: the buyer printed on a large tax invoice (name, address, BIN of a registered buyer). */
   readonly buyer: SaleBuyer | null;
+  /** 7.X1: the prescription the bill's prescription-only medicines are sold against. */
+  readonly prescription: PosPrescription | null;
   /** The line the keyboard acts on (qty, discount, remove). */
   readonly selectedLineId: string | null;
   /** The bill this cart was recalled from, if any. */
@@ -83,6 +86,7 @@ export type CartAction =
   | { readonly type: "clearPayments" }
   | { readonly type: "declineReward"; readonly promotionId: string }
   | { readonly type: "notes"; readonly notes: string | null }
+  | { readonly type: "prescription"; readonly prescription: PosPrescription | null }
   | { readonly type: "buyer"; readonly buyer: SaleBuyer | null }
   | {
       readonly type: "recall";
@@ -104,6 +108,7 @@ export function emptyCart(id: string): CartState {
     declinedRewardPromotionIds: [],
     notes: null,
     buyer: null,
+    prescription: null,
     selectedLineId: null,
     recalledFrom: null,
   };
@@ -318,6 +323,8 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       return { ...state, notes: action.notes };
     case "buyer":
       return { ...state, buyer: action.buyer };
+    case "prescription":
+      return { ...state, prescription: action.prescription };
     case "recall": {
       const { cart } = action.held;
       const lines = cart.lines.map(({ serialNos, ...line }) => ({
@@ -335,6 +342,7 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
         payments: [],
         declinedRewardPromotionIds: cart.declinedRewardPromotionIds,
         buyer: cart.buyer ?? null,
+        prescription: null,
         selectedLineId: lines[lines.length - 1]?.id ?? null,
         recalledFrom: { id: action.held.id, label: action.held.label },
       };
@@ -436,6 +444,7 @@ export function toSaleBody(state: CartState, expectedTotalPaisa: number): Create
     expectedTotalPaisa,
     notes: state.notes,
     buyer: state.buyer ? { ...state.buyer } : null,
+    prescriptionId: state.prescription?.id ?? null,
   };
 }
 

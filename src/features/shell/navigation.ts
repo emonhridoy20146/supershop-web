@@ -47,6 +47,7 @@ import {
   Users,
   Wallet,
   Warehouse,
+  Pill,
 } from "lucide-react";
 
 /**
@@ -285,6 +286,23 @@ export const NAVIGATION: readonly NavSection[] = [
           "yield",
           "wastage",
           "batch",
+        ],
+      },
+      {
+        href: "/pharmacy",
+        label: "Pharmacy",
+        icon: Pill,
+        anyOf: ["pharmacy.view"],
+        keywords: [
+          "pharmacy",
+          "medicine",
+          "drug",
+          "prescription",
+          "rx",
+          "dispensing register",
+          "controlled drug",
+          "pharmacist",
+          "dgda",
         ],
       },
     ],

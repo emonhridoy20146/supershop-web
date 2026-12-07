@@ -1,5 +1,6 @@
 import {
   isUnreachable,
+  posPrescriptionOf,
   PosDataError,
   type PosDataSource,
   type QueuedBill,
@@ -21,9 +22,13 @@ import type {
   ShiftDto,
   ShiftReportDto,
   PosTerminalDto,
+  PrescriptionDto,
 } from "@supershop/shared";
 import { api, ApiError } from "@/lib/api";
 import type { OfflineOutbox } from "./offline-outbox";
+
+/** Open prescriptions offered at the counter per search. */
+const PRESCRIPTION_PAGE = 20;
 
 /** The API's refusals as the POS understands them: message, business rule, details. */
 function wrap<T>(call: Promise<T>): Promise<T> {
@@ -108,6 +113,28 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
       call(api.get<PricingCustomer & { storeCreditPaisa: number }>(`/pos/customers/${id}`)),
     createCustomer: (body) => call(api.post<CustomerDto>("/customers", body)),
 
+    async openPrescriptions({ q, customerId }) {
+      const page = (extra: Record<string, string>) =>
+        call(
+          api.list<PrescriptionDto>("/pharmacy/prescriptions", {
+            query: {
+              branchId,
+              status: "open",
+              pageSize: PRESCRIPTION_PAGE,
+              ...(q ? { q } : {}),
+              ...extra,
+            },
+          }),
+        );
+      const [mine, all] = await Promise.all([
+        customerId ? page({ customerId }) : Promise.resolve(null),
+        page({}),
+      ]);
+      const rows = [...(mine?.data ?? []), ...all.data];
+      return rows
+        .filter((row, index) => rows.findIndex((other) => other.id === row.id) === index)
+        .map(posPrescriptionOf);
+    },
     createSale: (body) => call(api.post<SaleDto>("/sales", body)),
     async findSale(invoiceNo) {
       const found = await call(

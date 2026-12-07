@@ -29,6 +29,7 @@ import { searchResultName } from "@/features/inventory/line-items";
 import { itemName } from "@/features/inventory/stock-list";
 import { SelectControl } from "@/features/settings/form-controls";
 import { searchCatalog } from "@/features/suppliers/api";
+import { RasterText } from "@/components/raster-text";
 import { ApiError, api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
@@ -106,12 +107,18 @@ export const TEMPLATES = {
 } as const satisfies Record<string, Template>;
 export type TemplateId = keyof typeof TEMPLATES;
 
+/** Bangla names are drawn at these sizes (CSS px ≈ 8 pt and 6.5 pt) and printed as pictures. */
+const BN_SHELF_PX = 11;
+const BN_SMALL_PX = 9;
+
 /** At most this many labels per print, to keep the page responsive. */
 export const MAX_LABELS = 2000;
 
 export interface ShelfLabelData {
   readonly key: string;
   readonly name: string;
+  /** 7.X2 (D-162): printed under the name as a picture. */
+  readonly nameBn: string | null;
   readonly sku: string;
   readonly unitCode: string;
   readonly pricePaisa: number;
@@ -148,6 +155,9 @@ function ShelfLabel({ data, branchCode }: { data: ShelfLabelData; branchCode: st
   return (
     <div className="flex h-full flex-col gap-[0.5mm] overflow-hidden p-[2mm] text-ink">
       <p className="line-clamp-2 text-[8pt] font-semibold leading-tight">{data.name}</p>
+      {data.nameBn ? (
+        <RasterText text={data.nameBn} sizePx={BN_SHELF_PX} className="h-[9pt]" />
+      ) : null}
       <div className="flex items-baseline justify-between gap-[1mm]">
         <p className="text-[16pt] font-bold leading-none tabular-nums">
           {formatBDT(paisa(data.pricePaisa))}
@@ -168,6 +178,9 @@ function BarcodeLabel({ data }: { data: ShelfLabelData }) {
   return (
     <div className="flex h-full flex-col gap-[0.5mm] overflow-hidden px-[2mm] py-[1.5mm] text-ink">
       <p className="truncate text-[6.5pt] font-medium leading-tight">{data.name}</p>
+      {data.nameBn ? (
+        <RasterText text={data.nameBn} sizePx={BN_SMALL_PX} className="h-[7.5pt]" />
+      ) : null}
       <BarcodeSvg code={data.barcode} className="min-h-0 flex-1" />
       <p className="text-center text-[8pt] font-bold leading-none tabular-nums">
         {formatBDT(paisa(data.pricePaisa))}
@@ -184,6 +197,9 @@ function RepackLabel({ data }: { data: RepackLabelDto | ProductionLabelDto }) {
   return (
     <div className="flex h-full flex-col gap-[0.4mm] overflow-hidden p-[1.8mm] text-[6pt] leading-tight text-ink">
       <p className="line-clamp-2 text-[8pt] font-semibold">{name}</p>
+      {data.productNameBn ? (
+        <RasterText text={data.productNameBn} sizePx={BN_SHELF_PX} className="h-[9pt]" />
+      ) : null}
       <p className="flex justify-between gap-[1mm]">
         <span>
           Net {formatQty(milliQty(data.netQuantity.qtyMilli))} {data.netQuantity.unitCode}
@@ -375,6 +391,7 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
         item: {
           key: pick.key,
           name: pick.name,
+          nameBn: variant.productNameBn ?? null,
           sku: pick.sku,
           unitCode: pick.unitCode,
           pricePaisa: variant.branch?.effectivePricePaisa ?? variant.pricePaisa,
