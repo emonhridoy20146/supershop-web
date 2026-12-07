@@ -38,9 +38,16 @@ function devicePosition(): Promise<GeolocationPosition> {
 export function AddressSearch({
   prefix,
   onPick,
+  label = "Find the address on the map",
+  hint = "Type a road, market or landmark, then choose it.",
+  filled = (place) => `Filled from the map: ${place.text}. Check the house and road.`,
 }: {
   prefix: string;
   onPick: (place: MapPlaceDto) => void;
+  label?: string;
+  hint?: string;
+  /** What to say once a place is taken. */
+  filled?: (place: MapPlaceDto) => string;
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -50,7 +57,7 @@ export function AddressSearch({
     try {
       const place = await find();
       onPick(place);
-      setMessage(`Filled from the map: ${place.text}. Check the house and road.`);
+      setMessage(filled(place));
     } catch {
       setMessage("The map could not find that place. Type the address below.");
     } finally {
@@ -70,12 +77,7 @@ export function AddressSearch({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <Field
-          id={id}
-          label="Find the address on the map"
-          hint="Type a road, market or landmark, then choose it."
-          className="flex-1"
-        >
+        <Field id={id} label={label} hint={hint} className="flex-1">
           <EntityPicker<MapSuggestionDto>
             id={id}
             value={null}

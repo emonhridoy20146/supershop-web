@@ -28,7 +28,7 @@ import {
   type OpeningHours,
   type SensitiveSite,
 } from "@supershop/shared";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Control } from "react-hook-form";
@@ -41,6 +41,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { mapLink, pointText, readPoint } from "@/features/maps/geo";
+import { AddressSearch } from "@/features/store/address-search";
 import { formatDate, formatPhone } from "@/lib/format";
 import { useBranchMutation } from "./api";
 import { regionLabel, useActiveRegions } from "./branches-list";
@@ -109,8 +111,12 @@ const branchFormSchema = z
     closingRuleExempt: z.boolean(),
     closingRuleExemptionRef: blankToNull(textSchema(200)),
     closingRuleExemptUntil: blankToNull(businessDateSchema),
+    /** INT-11 (D-171): "latitude, longitude", or empty for no pin. */
+    location: z.string(),
   })
   .superRefine((values, ctx) => {
+    const pin = values.location.trim() ? readPoint(values.location) : null;
+    if (pin?.error) ctx.addIssue({ code: "custom", message: pin.error, path: ["location"] });
     if (values.hoursSet) {
       const result = openingHoursSchema.safeParse(toOpeningHours(values.hours));
       if (!result.success) {
@@ -194,6 +200,7 @@ function toFormValues(branch: BranchDto | null): BranchFormInput {
     closingRuleExempt: branch?.closingRule.exempt ?? false,
     closingRuleExemptionRef: branch?.closingRule.exemptionRef ?? "",
     closingRuleExemptUntil: branch?.closingRule.exemptUntil ?? "",
+    location: branch?.location ? pointText(branch.location) : "",
   };
 }
 
@@ -228,6 +235,7 @@ function toBody(values: BranchFormOutput) {
     closingRuleExempt: values.closingRuleExempt,
     closingRuleExemptionRef: values.closingRuleExemptionRef,
     closingRuleExemptUntil: values.closingRuleExemptUntil,
+    location: values.location.trim() ? (readPoint(values.location).point ?? null) : null,
   };
 }
 
@@ -240,6 +248,7 @@ function storedBody(branch: BranchDto) {
     closingRuleExempt: branch.closingRule.exempt,
     closingRuleExemptionRef: branch.closingRule.exemptionRef,
     closingRuleExemptUntil: branch.closingRule.exemptUntil,
+    location: branch.location ?? null,
   };
 }
 
@@ -266,6 +275,7 @@ const FORM_FIELDS = [
   "closingRuleExempt",
   "closingRuleExemptionRef",
   "closingRuleExemptUntil",
+  "location",
 ] as const;
 
 function OpeningHoursEditor({
@@ -554,6 +564,8 @@ export function BranchForm({ branch, canEdit }: { branch: BranchDto | null; canE
   const hoursSet = useWatch({ control: form.control, name: "hoursSet" });
   const vatType = useWatch({ control: form.control, name: "vatRegistrationType" });
   const exempt = useWatch({ control: form.control, name: "closingRuleExempt" });
+  const pinText = useWatch({ control: form.control, name: "location" });
+  const pin = pinText.trim() ? (readPoint(pinText).point ?? null) : null;
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -718,6 +730,53 @@ export function BranchForm({ branch, canEdit }: { branch: BranchDto | null; canE
           </Field>
           {text("phone", "Phone", { type: "tel", inputMode: "tel", hint: "e.g. 01712-345678" })}
           {text("email", "E-mail", { type: "email", inputMode: "email" })}
+        </FormSection>
+        <FormSection
+          title="On the map"
+          description="Where the branch is: riders and couriers see how far each order goes, and the storefront finds the nearest branch."
+        >
+          <Field
+            id="branch-location"
+            label="Map pin"
+            hint="Latitude, longitude (copy it from Google Maps), or find the place below."
+            error={errors.location?.message}
+          >
+            <Input
+              {...describedBy("branch-location", errors.location?.message)}
+              {...form.register("location")}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="24.8465, 89.3773"
+              className="font-mono"
+            />
+          </Field>
+          <div className="flex items-end">
+            {pin ? (
+              <a
+                href={mapLink(pin)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center gap-1 text-sm hover:underline"
+              >
+                See it on Google Maps
+                <ExternalLink className="size-3.5" aria-label="opens Google Maps" />
+              </a>
+            ) : null}
+          </div>
+          <div className="md:col-span-2">
+            <AddressSearch
+              prefix="branch"
+              label="Find the branch on the map"
+              hint="Type the road or market, or stand in the shop and use your location."
+              filled={(place) => `Pinned at ${place.text}.`}
+              onPick={(place) =>
+                form.setValue("location", pointText(place.location), {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
+          </div>
         </FormSection>
         <FormSection
           title="Opening hours"

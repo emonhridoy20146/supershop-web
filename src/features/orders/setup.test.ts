@@ -44,7 +44,16 @@ describe("zones and slots", () => {
       minimum: "Enter the minimum order (0 for none)",
     });
     expect(zoneProblems({ name: "A", areas: [], postcodes: [], fee: 0, minimum: 0 }).areas).toBe(
-      "List at least one area or postcode",
+      "List at least one area or postcode, or draw the zone",
+    );
+  });
+
+  it("takes a drawn outline instead of areas, and names its wrong line (INT-11)", () => {
+    const zone = { name: "A", areas: [], postcodes: [], fee: 0, minimum: 0 };
+    const outline = "24.85, 89.37\n24.85, 89.38\n24.84, 89.38";
+    expect(zoneProblems({ ...zone, outline })).toEqual({});
+    expect(zoneProblems({ ...zone, outline: "24.85, 89.37\nhere" }).outline).toBe(
+      "Line 2: Write it as latitude, longitude (e.g. 24.8465, 89.3773)",
     );
   });
 

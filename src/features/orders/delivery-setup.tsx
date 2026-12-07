@@ -22,7 +22,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Field, FormError } from "@/components/form/field";
+import { describedBy, Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/page-header";
@@ -42,8 +42,11 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { outlineText, pointText, readOutline } from "@/features/maps/geo";
+import { OutlinePreview } from "@/features/maps/outline-preview";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
+import { AddressSearch } from "@/features/store/address-search";
 import { api } from "@/lib/api";
 import { minutesText, setupKeys, splitList, useSetupMutation } from "./setup-api";
 
@@ -87,11 +90,16 @@ export function zoneProblems(input: {
   minimum: number | null;
   /** ONL-21: express is optional; when on it needs a surcharge (0 for none) and minutes. */
   express?: { enabled: boolean; surcharge: number | null; minutes: string };
+  /** INT-11 (D-171): the outline typed for the map, if any; it can stand for the areas. */
+  outline?: string;
 }): Record<string, string> {
   const problems: Record<string, string> = {};
   if (!input.name.trim()) problems.name = "Enter a name";
-  if (input.areas.length + input.postcodes.length === 0)
-    problems.areas = "List at least one area or postcode";
+  const drawn = (input.outline ?? "").trim() !== "";
+  const outline = drawn ? readOutline(input.outline ?? "") : null;
+  if (outline?.error) problems.outline = outline.error;
+  if (input.areas.length + input.postcodes.length === 0 && !drawn)
+    problems.areas = "List at least one area or postcode, or draw the zone";
   const bad = input.postcodes.find((code) => !/^\d{4}$/.test(code));
   if (bad) problems.postcodes = `${bad} is not a 4-digit postcode`;
   if (input.fee === null) problems.fee = "Enter the delivery fee (0 for free)";
@@ -126,7 +134,9 @@ function ZoneForm({
   const [surcharge, setSurcharge] = useState<Paisa | null>(paisa(zone?.expressSurchargePaisa ?? 0));
   const [minutes, setMinutes] = useState(String(zone?.expressMinutes ?? 60));
   const [nextDay, setNextDay] = useState(zone?.nextDayEnabled ?? true);
+  const [outline, setOutline] = useState(zone?.polygon ? outlineText(zone.polygon) : "");
   const [tried, setTried] = useState(false);
+  const corners = outline.trim() ? (readOutline(outline).corners ?? null) : null;
   const areaList = splitList(areas);
   const postcodeList = splitList(postcodes);
   const problems = zoneProblems({
@@ -136,6 +146,7 @@ function ZoneForm({
     fee,
     minimum,
     express: { enabled: express, surcharge, minutes },
+    outline,
   });
   const shown = (key: string) => (tried ? problems[key] : undefined);
   return (
@@ -157,6 +168,7 @@ function ZoneForm({
             ? { expressSurchargePaisa: surcharge ?? paisa(0), expressMinutes: Number(minutes) }
             : {}),
           nextDayEnabled: nextDay,
+          polygon: corners,
         };
         mutation.mutate(
           zone
@@ -216,6 +228,48 @@ function ZoneForm({
           onChange={(event) => setPostcodes(event.target.value)}
         />
       </Field>
+      <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+        <legend className="px-1 text-sm font-medium">Outline on the map (optional)</legend>
+        <p className="text-xs text-muted-foreground">
+          An address pinned on the map inside the outline is served by this zone, whatever its area
+          is called. Walk the edge of the zone and list its corners in order.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+          <Field
+            id="zone-outline"
+            label="Corners"
+            hint="One per line as latitude, longitude (copy them from Google Maps)."
+            error={shown("outline")}
+            className="flex-1"
+          >
+            <Textarea
+              {...describedBy("zone-outline", shown("outline"))}
+              rows={5}
+              className="font-mono text-xs"
+              placeholder={"24.8512, 89.3701\n24.8519, 89.3842\n24.8401, 89.3850"}
+              value={outline}
+              onChange={(event) => setOutline(event.target.value)}
+            />
+          </Field>
+          {corners ? (
+            <OutlinePreview
+              corners={corners}
+              label={`Outline of the zone with ${corners.length} corners`}
+            />
+          ) : null}
+        </div>
+        <AddressSearch
+          prefix="zone"
+          label="Add a corner from the map"
+          hint="Find a road end, a market or a landmark on the edge of the zone."
+          filled={(place) => `${place.text} added as a corner.`}
+          onPick={(place) =>
+            setOutline((current) =>
+              [current.trimEnd(), pointText(place.location)].filter(Boolean).join("\n"),
+            )
+          }
+        />
+      </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="zone-fee" label="Delivery fee" required error={shown("fee")}>
           <MoneyInput id="zone-fee" value={fee} onChange={setFee} />
@@ -346,7 +400,11 @@ export function DeliveryZones() {
                 )}
               </div>
               <p className="text-sm break-words text-muted-foreground">
-                {[...zone.areas, ...zone.postcodes].join(", ")}
+                {[
+                  ...zone.areas,
+                  ...zone.postcodes,
+                  ...(zone.polygon ? [`drawn on the map (${zone.polygon.length} corners)`] : []),
+                ].join(", ")}
               </p>
               <dl className="grid grid-cols-3 gap-2 text-sm">
                 <div>
