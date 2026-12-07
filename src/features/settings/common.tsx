@@ -81,19 +81,27 @@ export function ViewOnlyNotice({ permission }: { permission: Permission }) {
   );
 }
 
-/** A temporary password shown exactly once, with copy (AUTH-08). Never stored by the web app. */
+/**
+ * A secret shown exactly once, with copy: a temporary password (AUTH-08), an API key or a webhook
+ * signing secret (INT-05). Never stored by the web app.
+ */
 export function SecretDialog({
   open,
   onOpenChange,
   title,
   description,
   secret,
+  what = "password",
+  advice = "Give it to the person directly. They must choose their own password when they first sign in.",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
   secret: string | null;
+  /** What the secret is, in lower case: "password", "API key", "signing secret". */
+  what?: string;
+  advice?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -105,7 +113,7 @@ export function SecretDialog({
       toast.success("Copied");
     } catch {
       setRevealed(true);
-      toast.error("Copy is blocked by the browser. Select the password and copy it by hand.");
+      toast.error(`Copy is blocked by the browser. Show the ${what} and copy it by hand.`);
     }
   };
   return (
@@ -127,7 +135,7 @@ export function SecretDialog({
         <div className="flex items-center gap-2 rounded-md border bg-muted/40 p-3">
           <code
             className="min-w-0 flex-1 break-all font-mono text-base select-all"
-            aria-label="Temporary password"
+            aria-label={what === "password" ? "Temporary password" : what}
           >
             {revealed ? secret : "•".repeat(Math.min(secret?.length ?? 12, 24))}
           </code>
@@ -135,19 +143,18 @@ export function SecretDialog({
             variant="ghost"
             size="icon"
             onClick={() => setRevealed((value) => !value)}
-            aria-label={revealed ? "Hide password" : "Show password"}
+            aria-label={revealed ? `Hide ${what}` : `Show ${what}`}
           >
             <Eye aria-hidden />
           </Button>
         </div>
         <Alert tone="warning" title="This is the only time it is shown">
-          Give it to the person directly. They must choose their own password when they first sign
-          in.
+          {advice}
         </Alert>
         <DialogFooter>
           <Button variant="outline" onClick={() => void copy()}>
             {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-            {copied ? "Copied" : "Copy password"}
+            {copied ? "Copied" : `Copy ${what}`}
           </Button>
           <Button onClick={() => onOpenChange(false)}>Done</Button>
         </DialogFooter>
