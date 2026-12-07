@@ -4,12 +4,14 @@ import type { Permission } from "@supershop/shared";
 import {
   CalendarClock,
   CalendarRange,
+  ClipboardCheck,
   Compass,
   Gauge,
   Layers,
   Lightbulb,
   LineChart,
   ShoppingBasket,
+  Target,
 } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
@@ -37,6 +39,14 @@ const TABS: readonly { readonly tab: SectionTab; readonly anyOf: readonly Permis
   {
     tab: { href: `${ANALYTICS_ROOT}/insights`, label: "Insights", icon: Lightbulb },
     anyOf: ["analytics.view", "loss_prevention.view"],
+  },
+  {
+    tab: { href: `${ANALYTICS_ROOT}/kpis`, label: "KPI targets", icon: Target },
+    anyOf: ["kpi.view"],
+  },
+  {
+    tab: { href: `${ANALYTICS_ROOT}/scorecards`, label: "Scorecards", icon: ClipboardCheck },
+    anyOf: ["kpi.view"],
   },
   {
     tab: { href: `${ANALYTICS_ROOT}/forecasts`, label: "Forecast", icon: LineChart },

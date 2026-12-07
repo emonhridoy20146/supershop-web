@@ -168,3 +168,27 @@ export const RISK_BADGES: Readonly<Record<ChurnRisk, { label: string; tone: Tone
   high: { label: "At risk", tone: "destructive" },
   lost: { label: "Lost", tone: "neutral" },
 };
+
+// Scorecards (SRM-06, WMS-12, HRM-12) ------------------------------------------------------------
+
+const GOOD_SCORE = 80;
+const FAIR_SCORE = 60;
+
+/** A 0–100 scorecard score: 80+ good, 60+ fair, below that weak. */
+export function scoreTone(score: number | null): Tone {
+  if (score === null) return "neutral";
+  if (score >= GOOD_SCORE) return "success";
+  if (score >= FAIR_SCORE) return "warning";
+  return "destructive";
+}
+
+const MINUTES_PER_HOUR = 60;
+
+/** 125 → "2 h 5 min", 45 → "45 min", null → "—". */
+export function minutesText(minutes: number | null): string {
+  if (minutes === null) return "—";
+  const hours = Math.trunc(minutes / MINUTES_PER_HOUR);
+  const rest = minutes % MINUTES_PER_HOUR;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}

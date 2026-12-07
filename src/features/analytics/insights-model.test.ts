@@ -6,6 +6,7 @@ import {
   compareOf,
   elasticityText,
   lossSubjectOf,
+  minutesText,
   monthLabel,
   parsePeriod,
   periodQuery,
@@ -14,6 +15,7 @@ import {
   retentionLevel,
   riskOf,
   scoreBand,
+  scoreTone,
 } from "./insights-model";
 
 const TODAY = "2026-12-07";
@@ -93,5 +95,26 @@ describe("figures", () => {
     expect(
       cohortOffsets([{ months: [{ offset: 0 }, { offset: SECOND }] }, { months: [] }]),
     ).toEqual([0, 1, SECOND]);
+  });
+});
+
+describe("scorecards", () => {
+  it("tones the score and writes minutes", () => {
+    const GOOD = 85;
+    const FAIR = 70;
+    const WEAK = 40;
+    const LONG = 125;
+    const SHORT = 45;
+    const HOURS = 120;
+    expect([GOOD, FAIR, WEAK, null].map(scoreTone)).toEqual([
+      "success",
+      "warning",
+      "destructive",
+      "neutral",
+    ]);
+    expect(minutesText(LONG)).toBe("2 h 5 min");
+    expect(minutesText(SHORT)).toBe("45 min");
+    expect(minutesText(HOURS)).toBe("2 h");
+    expect(minutesText(null)).toBe("—");
   });
 });
