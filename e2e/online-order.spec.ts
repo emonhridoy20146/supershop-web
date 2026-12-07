@@ -211,3 +211,34 @@ test("goods refused at the door lower the cash, and the rider's cash is counted 
   await expect(page.getByText(`Handed in for ${me.user.name}`)).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Short ৳10.00");
 });
+
+/**
+ * Task 7.19 on 7.10 (ONL-15, D-172): the proof a rider needs is picked from its four choices on
+ * the rules page, and the API keeps exactly that value.
+ */
+test("the proof of delivery is chosen on the rules page", async ({ page, isMobile }) => {
+  test.skip(isMobile, "A settings change; once is enough");
+  requirePassword();
+  await signIn(page);
+  const { api } = await productWithStock(page);
+  try {
+    await page.goto("/settings/rules");
+    const proof = page
+      .getByRole("listitem")
+      .filter({ has: page.getByText("Proof of delivery", { exact: true }) });
+    await proof.locator("#setting-online-deliveryProof").click();
+    await expect(page.getByRole("option")).toHaveText([
+      "The customer's code or a doorstep photo",
+      "The customer's code",
+      "A doorstep photo",
+      "No proof",
+    ]);
+    await page.getByRole("option", { name: "A doorstep photo", exact: true }).click();
+    await proof.getByRole("button", { name: "Save" }).click();
+    await expect(proof.getByRole("button", { name: "Save" })).toBeDisabled();
+    const saved = await api.get<{ key: string; value: unknown }[]>("/settings");
+    expect(saved.find((setting) => setting.key === "online.deliveryProof")?.value).toBe("photo");
+  } finally {
+    await api.put("/settings/online.deliveryProof", { value: "otp_or_photo" });
+  }
+});

@@ -248,6 +248,7 @@ const CHOICE_KEYS: ReadonlySet<string> = new Set([
   "purchasing.psrMissing",
   "sales.belowDeclaredPrice",
   "hr.absenceDeductionMethod",
+  "online.deliveryProof",
 ]);
 
 /** Kinds edited as a value (a list or a file) rather than typed text. */
@@ -316,7 +317,17 @@ const CHOICES: Readonly<Record<string, readonly { value: string; label: string }
     { value: "quarantine", label: "Quarantine them" },
     { value: "block", label: "Refuse to post" },
   ],
+  "online.deliveryProof": [
+    { value: "otp_or_photo", label: "The customer's code or a doorstep photo" },
+    { value: "otp", label: "The customer's code" },
+    { value: "photo", label: "A doorstep photo" },
+    { value: "none", label: "No proof" },
+  ],
 };
+
+/** The fixed list a "choice" setting is picked from (empty for any other setting). */
+export const choicesOf = (key: string): readonly { value: string; label: string }[] =>
+  CHOICES[key] ?? [];
 
 /** The merchant account's fields, to name the one the schema refused. */
 const QR_FIELD_LABELS: Readonly<Record<string, string>> = {
@@ -496,7 +507,8 @@ function show(setting: SettingDto, value: unknown) {
   if (kind === "qty") return formatQty(milliQty(Number(value)));
   if (kind === "choice")
     return (
-      CHOICES[setting.key]?.find((choice) => choice.value === String(value))?.label ?? String(value)
+      choicesOf(setting.key).find((choice) => choice.value === String(value))?.label ??
+      String(value)
     );
   return String(value);
 }
@@ -829,7 +841,7 @@ function SettingRow({
                     setText(value);
                   }}
                   placeholder="Choose"
-                  options={CHOICES[setting.key] ?? []}
+                  options={choicesOf(setting.key)}
                   disabled={!editable}
                 />
               </div>

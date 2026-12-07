@@ -1,6 +1,7 @@
-import { paisa } from "@supershop/shared";
+import { paisa, SETTING_DEFINITIONS } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
-import { kindOf, parseSettingInput, settingDescription } from "./operating-rules";
+import { z } from "zod";
+import { choicesOf, kindOf, parseSettingInput, settingDescription } from "./operating-rules";
 import { geofenceOf } from "./structured-settings";
 
 describe("kindOf", () => {
@@ -355,5 +356,38 @@ describe("online payment set-up (INT-01, INT-02, D-170)", () => {
         tag: "70",
       }).error,
     ).toBe("Account tag: A tag from 26 to 51");
+  });
+});
+
+/** A setting's schema without its nullable, default or optional wrappers. */
+function innerSchema(schema: z.ZodType): z.ZodType {
+  const wrapped =
+    schema instanceof z.ZodNullable ||
+    schema instanceof z.ZodDefault ||
+    schema instanceof z.ZodOptional;
+  return wrapped ? innerSchema(schema.unwrap() as z.ZodType) : schema;
+}
+
+describe("settings with a fixed list of values", () => {
+  /** Edited by a picker of their own rather than the choice list. */
+  const OWN_PICKER = new Set(["online.courierHomeDistrict"]);
+
+  it("are each picked from exactly the values the API takes (D-172 delivery proof included)", () => {
+    const enums = Object.entries(SETTING_DEFINITIONS).flatMap(([key, definition]) => {
+      const schema = innerSchema(definition.schema as z.ZodType);
+      return schema instanceof z.ZodEnum && !OWN_PICKER.has(key)
+        ? [{ key, values: schema.options.map(String), fallback: definition.defaultValue }]
+        : [];
+    });
+    expect(enums.map((entry) => entry.key)).toContain("online.deliveryProof");
+    enums.forEach(({ key, values, fallback }) => {
+      expect(kindOf(key, fallback), key).toBe("choice");
+      expect(
+        choicesOf(key)
+          .map((choice) => choice.value)
+          .sort(),
+        key,
+      ).toEqual([...values].sort());
+    });
   });
 });
