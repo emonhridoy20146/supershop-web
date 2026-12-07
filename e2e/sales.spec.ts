@@ -9,6 +9,14 @@ import {
 } from "./helpers";
 
 /**
+ * The till's "sale complete" banner with an invoice number branch-counter-year-serial:
+ * "Sale MN-W1-2627-000019 complete" matches, "Sale complete" does not.
+ */
+const SALE_COMPLETE = /Sale [A-Z0-9]+-[A-Z0-9]+-\d{4}-\d{6} complete/;
+/** The invoice number in that banner: "MN-W1-2627-000019" (not "Sale" or "complete"). */
+const INVOICE_NO = /[A-Z0-9]+-[A-Z0-9]+-\d{4}-\d{6}/;
+
+/**
  * 3.18 (docs/09 §1): login → create product → receive stock → sell at the POS → Z report, and
  * credit sale → collection. Products, stock and customers are set up through the API (fast and
  * repeatable); selling, closing the shift and taking the payment go through the screens.
@@ -34,7 +42,7 @@ test("create product → receive stock → sell at the POS → Z report", async 
   await page.keyboard.press("F12");
   await page.getByRole("button", { name: /^Exact/ }).click();
   await page.getByRole("button", { name: /Complete sale/ }).click();
-  await expect(page.getByText(/Sale B\w+-\d+-\d{4}-\d{6} complete/)).toBeVisible();
+  await expect(page.getByText(SALE_COMPLETE)).toBeVisible();
 
   // POS-08: the receipt link by SMS (the dev gateway logs it; a spent budget skips it).
   await page.getByRole("button", { name: "Send by SMS" }).click();
@@ -87,7 +95,7 @@ test("credit sale at the POS → collection in the back office", async ({ page }
   await page.getByRole("button", { name: "Add payment" }).click();
   await expect(page.getByText("On credit")).toBeVisible();
   await page.getByRole("button", { name: /Complete sale/ }).click();
-  await expect(page.getByText(/Sale B\w+-\d+-\d{4}-\d{6} complete/)).toBeVisible();
+  await expect(page.getByText(SALE_COMPLETE)).toBeVisible();
 
   await page.goto(`/credit/collections/new?customer=${customer.id}`);
   await expect(page.getByText(/Owes ৳60\.00 in 1 bill/)).toBeVisible();
@@ -152,9 +160,9 @@ test("sale → return at the counter (F9) → cash back", async ({ page }) => {
   await page.keyboard.press("F12");
   await page.getByRole("button", { name: /^Exact/ }).click();
   await page.getByRole("button", { name: /Complete sale/ }).click();
-  const done = page.getByText(/Sale B\w+-\d+-\d{4}-\d{6} complete/);
+  const done = page.getByText(SALE_COMPLETE);
   await expect(done).toBeVisible();
-  const invoiceNo = /B\w+-\d+-\d{4}-\d{6}/.exec(await done.innerText())?.[0] ?? "";
+  const invoiceNo = INVOICE_NO.exec(await done.innerText())?.[0] ?? "";
 
   // POS-09: the receipt's barcode (here typed) finds the sale; one of the two comes back.
   await page.keyboard.press("F9");
@@ -183,7 +191,7 @@ test("sale → void in the back office with a manager's PIN", async ({ page }) =
   await page.keyboard.press("F12");
   await page.getByRole("button", { name: /^Exact/ }).click();
   await page.getByRole("button", { name: /Complete sale/ }).click();
-  await expect(page.getByText(/Sale B\w+-\d+-\d{4}-\d{6} complete/)).toBeVisible();
+  await expect(page.getByText(SALE_COMPLETE)).toBeVisible();
   const [sale] = await api.get<{ id: string; invoiceNo: string }[]>(
     "/sales?pageSize=1&sort=-soldAt",
   );

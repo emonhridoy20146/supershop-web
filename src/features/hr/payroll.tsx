@@ -709,8 +709,8 @@ function PaymentForm({
                 const ids = (failure.details as { employeeIds?: string[] }).employeeIds ?? [];
                 const names = ids.map(
                   (employeeId) =>
-                    run.payslips?.find((slip) => slip.employee.id === employeeId)?.employee
-                      .name ?? "an employee",
+                    run.payslips?.find((slip) => slip.employee.id === employeeId)?.employee.name ??
+                    "an employee",
                 );
                 return setProblem(
                   `Wages go to a bank account or wallet only with the worker's written consent. None is on record for ${names.join(", ")}. Record it on their Consents tab, or pay them in cash.`,

@@ -15,6 +15,8 @@ const PUBLIC_PATHS = new Set([
   "/supplier/login",
   // The staff service worker caches it at install; it must load without a session.
   "/m/offline",
+  // A card holder's own balance check (MKT-05); the card number is what they type.
+  "/gift-card-balance",
 ]);
 /** The storefront's own pages: signing in to them is the customer's SMS code (AUTH-04). */
 export const CUSTOMER_PATHS = ["/my-account", "/checkout", "/orders"];

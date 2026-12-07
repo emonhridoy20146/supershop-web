@@ -16,6 +16,7 @@ import {
   ClipboardList,
   CreditCard,
   FileDown,
+  Gift,
   HandCoins,
   IdCard,
   Inbox,
@@ -482,6 +483,13 @@ export const NAVIGATION: readonly NavSection[] = [
           "nps",
           "referrals",
         ],
+      },
+      {
+        href: "/gift-cards",
+        label: "Gift cards",
+        icon: Gift,
+        anyOf: ["gift_card.view"],
+        keywords: ["voucher", "prepaid", "gift voucher", "balance", "e-card", "printed cards"],
       },
       {
         href: "/credit",

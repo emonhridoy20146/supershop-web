@@ -93,7 +93,7 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
     payments: {
       title: "Payment methods",
       description:
-        "Methods the counters take, and the merchant numbers and QR codes shown to customers.",
+        "Methods the counters take, the merchant numbers and QR codes shown to customers, how long gift cards stay valid and the most a customer's wallet may hold.",
     },
     display: {
       title: "Customer display",

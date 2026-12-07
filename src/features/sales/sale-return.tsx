@@ -423,6 +423,7 @@ const REFUND_TO_LABELS: Readonly<Record<(typeof REFUND_CHANNEL_VALUES)[number], 
   store_credit: "Store credit",
   cod: "Off the cash to collect",
   original_method: "Sent back by the same method",
+  gift_card: "Back onto the gift card",
 };
 
 /** A recorded return: what came back and where the money went. */

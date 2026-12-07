@@ -19,7 +19,7 @@ import { answerBody, answerProblem, emptyAnswerForm, type AnswerForm } from "./f
 const notFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 const noRetryOn404 = (count: number, error: unknown) => !notFound(error) && count < 2;
 
-function PublicShell({ children }: { children: React.ReactNode }) {
+export function PublicShell({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col items-center bg-muted/40 px-4 py-8">
       <div className="flex w-full max-w-lg flex-col gap-6 rounded-xl border bg-card p-5 shadow-sm sm:p-8">

@@ -66,6 +66,7 @@ import { CustomerConsents } from "@/features/messaging/consents";
 import { CustomerMessages } from "@/features/messaging/message-log";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
+import { CustomerWallet } from "@/features/stored-value/wallet";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { customerKeys, useCustomer, useCustomerMutation } from "./api";
@@ -805,6 +806,16 @@ export function CustomerPage({ id }: { id: string }) {
           // Purchase history needs the full customer details (AUTH-14, D-083).
           ...(can("customer.view_details")
             ? [{ value: "purchases", label: "Purchases", content: <Purchases customer={data} /> }]
+            : []),
+          // MKT-06: the customer's wallet (store credit): balance, top-up, pay-out, cashback.
+          ...(can("wallet.view")
+            ? [
+                {
+                  value: "wallet",
+                  label: "Wallet",
+                  content: <CustomerWallet customer={data} />,
+                },
+              ]
             : []),
           ...(can("credit.view")
             ? [{ value: "credit", label: "Credit", content: <CreditSummary customer={data} /> }]
