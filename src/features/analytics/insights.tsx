@@ -28,8 +28,10 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  BadgePercent,
   BarChart3,
   Grid3x3,
+  Megaphone,
   PieChart,
   ShieldAlert,
   Tags,
@@ -149,6 +151,22 @@ const PAGES: readonly InsightPage[] = [
     description: "Regular customers who have not come back when they usually would.",
     permissions: ["analytics.view", "customer.view"],
   },
+  {
+    href: `${INSIGHTS}/promotions`,
+    label: "Promotion results",
+    icon: BadgePercent,
+    description:
+      "What each promotion cost, what it sold, the lift over its products' usual sales and the extra margin it earned.",
+    permissions: ["analytics.view"],
+  },
+  {
+    href: `${INSIGHTS}/campaigns`,
+    label: "Campaign results",
+    icon: Megaphone,
+    description:
+      "How many who got each message bought within the window, what they spent, and the return on its cost.",
+    permissions: ["analytics.view"],
+  },
 ];
 
 function usePages(): readonly InsightPage[] {
@@ -206,7 +224,7 @@ export function InsightsIndex() {
 
 // Shared filters ----------------------------------------------------------------------------------
 
-function usePeriodState(extra: Record<string, string>) {
+export function usePeriodState(extra: Record<string, string>) {
   const [raw, setRaw] = useQueryStates(
     {
       from: parseAsString,
@@ -253,18 +271,18 @@ function useBranchFilter({
   };
 }
 
-function useScopeText(branchId: string): string {
+export function useScopeText(branchId: string): string {
   const { me } = useSession();
   return branchId
     ? (me.branches.find((branch) => branch.id === branchId)?.name ?? "One branch")
     : "Every branch";
 }
 
-function periodText(from: string, to: string): string {
+export function periodText(from: string, to: string): string {
   return from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to)}`;
 }
 
-function PeriodFilters({
+export function PeriodFilters({
   period,
   set,
   selects = [],
@@ -298,14 +316,14 @@ function PeriodFilters({
   );
 }
 
-function insightQuery<T>(name: string, path: string, query: Record<string, string>) {
+export function insightQuery<T>(name: string, path: string, query: Record<string, string>) {
   return {
     queryKey: ["analytics", "insights", name, query] as const,
     queryFn: () => api.get<T>(path, { ...ALL_BRANCHES, query }),
   };
 }
 
-function Tone({ tone, children }: { tone: string; children: ReactNode }) {
+export function Tone({ tone, children }: { tone: string; children: ReactNode }) {
   return (
     <span
       className={cn(

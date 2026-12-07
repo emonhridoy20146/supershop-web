@@ -17,6 +17,7 @@ export const PAY_LINE_LABELS: Readonly<Record<PayLineCode, string>> = {
   conveyance: "Conveyance",
   other: "Other allowance",
   overtime: "Overtime",
+  commission: "Commission",
   festival_bonus: "Festival bonus",
   absence: "Absence",
   unpaid_leave: "Unpaid leave",
