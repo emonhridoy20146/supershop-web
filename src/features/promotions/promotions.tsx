@@ -673,11 +673,16 @@ export function PromotionPage({ id }: { id: string }) {
     },
   } as const;
   const eligibility = [
-    data.eligibility.memberOnly || data.eligibility.customerGroupIds.length > 0
+    data.eligibility.memberOnly ||
+    data.eligibility.customerGroupIds.length > 0 ||
+    data.eligibility.tierIds.length > 0
       ? "Members only"
       : "Every customer",
     data.eligibility.customerGroupIds.length > 0
       ? `${data.eligibility.customerGroupIds.length} customer group(s)`
+      : null,
+    data.eligibility.tierIds.length > 0
+      ? `${data.eligibility.tierIds.length} membership tier(s)`
       : null,
     data.couponOnly ? "with a coupon code" : null,
   ]

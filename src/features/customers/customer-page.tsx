@@ -69,6 +69,7 @@ import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { customerKeys, useCustomer, useCustomerMutation } from "./api";
 import { CREDIT_TONE } from "./customers-list";
+import { CustomerTier } from "./tiers";
 
 function Pager({
   page,
@@ -763,6 +764,7 @@ export function CustomerPage({ id }: { id: string }) {
           { label: "Code", value: <span className="font-mono">{data.code}</span> },
           ...(data.phone ? [{ label: "Mobile", value: formatBdPhone(data.phone) }] : []),
           { label: "Points", value: data.pointsBalance.toLocaleString("en-US") },
+          ...(data.tier ? [{ label: "Tier", value: data.tier.name }] : []),
           ...(data.credit
             ? [{ label: "Owes", value: <Money value={paisa(data.credit.balancePaisa)} /> }]
             : []),
@@ -792,6 +794,7 @@ export function CustomerPage({ id }: { id: string }) {
         tabs={[
           { value: "overview", label: "Overview", content: <Overview customer={data} /> },
           { value: "points", label: "Points", content: <Points customer={data} /> },
+          { value: "tier", label: "Tier", content: <CustomerTier customerId={data.id} /> },
           // Purchase history needs the full customer details (AUTH-14, D-083).
           ...(can("customer.view_details")
             ? [{ value: "purchases", label: "Purchases", content: <Purchases customer={data} /> }]

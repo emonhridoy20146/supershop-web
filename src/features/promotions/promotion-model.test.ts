@@ -87,6 +87,21 @@ describe("promotion form", () => {
     expect(valid({ ...form, percent: "abc" }).success).toBe(false);
   });
 
+  it("limits an offer to membership tiers (MKT-01) and keeps them on edit", () => {
+    const gold = "01a22900-0000-7000-8000-000000000006";
+    const form = {
+      ...emptyForm(now),
+      name: "Gold week",
+      percent: "5",
+      appliesToAll: true,
+      tierIds: [gold],
+    };
+    expect(bodyOf(form)).toMatchObject({
+      eligibility: { memberOnly: true, customerGroupIds: [], tierIds: [gold] },
+    });
+    expect(valid(form).success).toBe(true);
+  });
+
   it("describes offers and round-trips a saved promotion", () => {
     const dto = {
       id,

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CustomerDto, CustomerGroupDto } from "@supershop/shared";
+import type { CustomerDto, CustomerGroupDto, CustomerTierDto, TierDto } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchAllPages } from "@/features/settings/api";
 import { api } from "@/lib/api";
@@ -15,6 +15,8 @@ export const customerKeys = {
   sales: (id: string, query: object) => ["customers", "sales", id, query] as const,
   groups: (query: object) => ["customers", "groups", query] as const,
   everyGroup: (status: string) => ["customers", "groups", "every", status] as const,
+  tiers: (active: string) => ["customers", "tiers", active] as const,
+  customerTier: (id: string) => ["customers", "tier", id] as const,
 };
 
 export const useCustomer = (id: string) =>
@@ -31,6 +33,21 @@ export function useAllCustomerGroups(status: "active" | "all" = "active") {
     staleTime: 60_000,
   });
 }
+
+/** MKT-01: the membership tiers, lowest rank first. */
+export function useTiers(active: "active" | "inactive" | "all" = "active") {
+  return useQuery({
+    queryKey: customerKeys.tiers(active),
+    queryFn: () => fetchAllPages<TierDto>("/tiers", { active, sort: "rank" }),
+    staleTime: 60_000,
+  });
+}
+
+export const useCustomerTier = (id: string) =>
+  useQuery({
+    queryKey: customerKeys.customerTier(id),
+    queryFn: () => api.get<CustomerTierDto>(`/tiers/customers/${id}`),
+  });
 
 /** Any customer write; every customer query is refreshed afterwards. */
 export function useCustomerMutation() {

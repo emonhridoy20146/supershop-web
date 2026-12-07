@@ -84,6 +84,8 @@ export interface PromotionForm {
   readonly channels: readonly SaleChannel[];
   readonly memberOnly: boolean;
   readonly groupIds: readonly string[];
+  /** Membership tiers (MKT-01); none = every customer. */
+  readonly tierIds: readonly string[];
   readonly couponOnly: boolean;
   readonly tenderOn: boolean;
   readonly tenderMethods: readonly PaymentMethod[];
@@ -168,6 +170,7 @@ export function emptyForm(now: Date): PromotionForm {
     channels: [],
     memberOnly: false,
     groupIds: [],
+    tierIds: [],
     couponOnly: false,
     tenderOn: false,
     tenderMethods: [],
@@ -293,9 +296,9 @@ export function bodyOf(form: PromotionForm): Record<string, unknown> {
     targets: usesTargets && !form.appliesToAll ? form.targets.map(target) : [],
     exclusions: form.exclusions.map(target),
     eligibility: {
-      memberOnly: form.memberOnly || form.groupIds.length > 0,
+      memberOnly: form.memberOnly || form.groupIds.length > 0 || form.tierIds.length > 0,
       customerGroupIds: form.groupIds,
-      tierIds: [],
+      tierIds: form.tierIds,
     },
     couponOnly: form.couponOnly,
     tender: form.tenderOn
@@ -436,6 +439,7 @@ export function formOf(promotion: PromotionDto, now: Date): PromotionForm {
     channels: promotion.channels,
     memberOnly: promotion.eligibility.memberOnly,
     groupIds: promotion.eligibility.customerGroupIds,
+    tierIds: promotion.eligibility.tierIds,
     couponOnly: promotion.couponOnly,
     tenderOn: promotion.tender !== null,
     tenderMethods: promotion.tender?.methods ?? [],

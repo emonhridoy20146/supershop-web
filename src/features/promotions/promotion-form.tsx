@@ -31,7 +31,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useAllCustomerGroups } from "@/features/customers/api";
+import { useAllCustomerGroups, useTiers } from "@/features/customers/api";
 import { errorMessage, isStale, useAllBranches } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { ApiError, api } from "@/lib/api";
@@ -135,6 +135,7 @@ export function PromotionEditor({
   const queryClient = useQueryClient();
   const branches = useAllBranches("active");
   const groups = useAllCustomerGroups("active");
+  const tiers = useTiers("active");
   const current = promotion ?? null;
   const started = current !== null && current.status !== "scheduled";
   const [id] = useState(() => current?.id ?? uuidv7());
@@ -990,7 +991,7 @@ export function PromotionEditor({
             id="pr-member"
             label="Members only"
             description="Only for a customer chosen at the till."
-            checked={form.memberOnly || form.groupIds.length > 0}
+            checked={form.memberOnly || form.groupIds.length > 0 || form.tierIds.length > 0}
             onCheckedChange={(memberOnly) => set({ memberOnly })}
           />
           {err("eligibility.memberOnly") ? (
@@ -1020,6 +1021,31 @@ export function PromotionEditor({
               ))}
             </div>
             <p className="text-xs text-muted-foreground">None = every customer.</p>
+          </div>
+        ) : null}
+        {(tiers.data ?? []).length > 0 ? (
+          <div className="flex flex-col gap-2 md:col-span-2">
+            <span className="text-sm font-medium">Membership tiers</span>
+            <div className="flex flex-wrap gap-4">
+              {(tiers.data ?? []).map((tier) => (
+                <Check
+                  key={tier.id}
+                  id={`pr-tier-${tier.id}`}
+                  label={tier.name}
+                  checked={form.tierIds.includes(tier.id)}
+                  onChange={(on) =>
+                    set({
+                      tierIds: on
+                        ? [...form.tierIds, tier.id]
+                        : form.tierIds.filter((value) => value !== tier.id),
+                    })
+                  }
+                />
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Tier pricing: only customers in a ticked tier get it. None = every tier.
+            </p>
           </div>
         ) : null}
         <div className="md:col-span-2">
