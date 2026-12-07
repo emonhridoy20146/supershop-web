@@ -78,17 +78,13 @@ test("a company is added, given a buyer, held and edited", async ({ page }) => {
   await expect(buyers).toContainText("Places and approves orders");
 
   // On hold and back.
-  const more = async (label: string) => {
-    await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitem", { name: label }).click();
-  };
-  await more("Put on hold");
+  await page.getByRole("button", { name: "Put on hold" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Put on hold" }).click();
   await expect(page.getByText("On hold").first()).toBeVisible();
   await expect
     .poll(async () => (await api.get<BusinessCustomerDto>(`/b2b/customers/${companyId}`)).status)
     .toBe("on_hold");
-  await more("Make active");
+  await page.getByRole("button", { name: "Make active" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Make active" }).click();
   await expect
     .poll(async () => (await api.get<BusinessCustomerDto>(`/b2b/customers/${companyId}`)).status)

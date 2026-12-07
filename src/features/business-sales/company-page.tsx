@@ -13,7 +13,6 @@ import {
 } from "@supershop/shared";
 import { Pencil, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -91,7 +90,6 @@ const STATUS_NOTES: Readonly<Record<BusinessCustomerStatus, string>> = {
 };
 
 function CompanyDocument({ company }: { company: BusinessCustomerDto }) {
-  const router = useRouter();
   const { can } = useSession();
   const manage = can("business_customer.manage");
   const mutation = useB2bMutation<BusinessCustomerDto>();
@@ -124,24 +122,6 @@ function CompanyDocument({ company }: { company: BusinessCustomerDto }) {
           ) : undefined
         }
         actions={[
-          ...(can("sales_order.manage")
-            ? [
-                {
-                  label: "New order",
-                  onSelect: () =>
-                    router.push(`${B2B_ROOT}/orders/new?customerId=${company.customer.id}`),
-                },
-              ]
-            : []),
-          ...(can("quote.create")
-            ? [
-                {
-                  label: "New quote",
-                  onSelect: () =>
-                    router.push(`${B2B_ROOT}/quotes/new?customerId=${company.customer.id}`),
-                },
-              ]
-            : []),
           ...moves.map((move) => ({
             label: move.label,
             destructive: move.to === "closed",

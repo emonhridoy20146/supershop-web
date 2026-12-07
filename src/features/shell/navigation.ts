@@ -530,7 +530,7 @@ export const NAVIGATION: readonly NavSection[] = [
         href: "/business-sales/customers",
         label: "Business sales",
         icon: Building2,
-        anyOf: ["business_customer.view", "beat.manage"],
+        anyOf: ["business_customer.view"],
         keywords: [
           "b2b",
           "wholesale",
