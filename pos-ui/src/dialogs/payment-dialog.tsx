@@ -8,20 +8,23 @@ import {
   type PaymentMethod,
   type SaleBuyer,
 } from "@supershop/shared";
-import { Banknote, CreditCard, Gift, Smartphone, Trash2, Wallet } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Banknote, CreditCard, Gift, QrCode, Smartphone, Trash2, Wallet } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PayTo } from "../display";
 import { buyerThresholdOf } from "../buyer-model";
+import { qrIntentOf } from "../cart/cart";
 import type { PaidBill } from "../offline";
 import {
   cashDue,
   giftCardAmount,
   giftCardProblem,
   methodOptions,
+  qrPayment,
   quickCashAmounts,
   referenceLabel,
   referenceMissing,
   referenceText,
+  usesDynamicQr,
 } from "../payment-model";
 import { PosDataError } from "../data-source";
 import { errorText, type PosController } from "../use-pos";
@@ -32,6 +35,7 @@ import { PosDialog } from "../ui/dialog";
 import { PosAlert, PosField, PosInput } from "../ui/field";
 import { PosMoney } from "../ui/money";
 import { ApprovalDialog } from "./approval-dialog";
+import { BanglaQrPanel, useBanglaQr } from "./bangla-qr-panel";
 import { BuyerDialog } from "./buyer-dialog";
 
 const ICONS: Partial<Record<PaymentMethod, typeof Banknote>> = {
@@ -40,6 +44,7 @@ const ICONS: Partial<Record<PaymentMethod, typeof Banknote>> = {
   nagad: Smartphone,
   rocket: Smartphone,
   card: CreditCard,
+  bangla_qr: QrCode,
   credit: Wallet,
   gift_card: Gift,
 };
@@ -54,9 +59,12 @@ function PaymentDialogBody({
   onOpenChange,
   onPaid,
   onQuote,
+  online = true,
 }: {
   pos: PosController;
   open: boolean;
+  /** False while the server cannot be reached (POS-28): no dynamic QR then. */
+  online?: boolean;
   onOpenChange: (open: boolean) => void;
   onPaid: (bill: PaidBill) => void;
   /** Paid so far, change due and where to pay, for the customer display (CFD-01, CFD-04). */
@@ -73,6 +81,22 @@ function PaymentDialogBody({
   const [checkingCard, setCheckingCard] = useState(false);
   /** POS-32: the server asked for the buyer; holds the threshold it named. */
   const [buyerNeeded, setBuyerNeeded] = useState<{ thresholdPaisa: number | null } | null>(null);
+  /** POS-25: paid QRs taken off the bill; the money is in, so they can be put back. */
+  const [spareQrs, setSpareQrs] = useState<CartPayment[]>([]);
+  /** Asked once before leaving a payment screen that holds a paid QR. */
+  const [leaving, setLeaving] = useState(false);
+  const qrPaid = useCallback(
+    (intent: Parameters<typeof qrPayment>[0]) =>
+      setPayments((current) => [...current, qrPayment(intent)]),
+    [],
+  );
+  const qr = useBanglaQr(pos.source.banglaQr, pos.shift?.terminal.id ?? null, qrPaid);
+  const dynamicQr = usesDynamicQr(
+    method,
+    pos.catalogDto?.payments?.dynamicBanglaQr,
+    pos.source,
+    online,
+  );
 
   const rules = pos.catalogDto?.rules;
   const options = useMemo(
@@ -137,6 +161,7 @@ function PaymentDialogBody({
     setError(null);
     if (!option || option.unavailable) return setError(option?.unavailable ?? "Choose a method");
     if (method === "gift_card") return void addGiftCard(value);
+    if (dynamicQr) return void showQr(value);
     if (method === "points") {
       const points = Number(amount.trim());
       if (!Number.isSafeInteger(points) || points <= 0) return setError("Enter the points to use");
@@ -162,6 +187,24 @@ function PaymentDialogBody({
     setAmount("");
     setReference("");
     setCardBin("");
+  };
+
+  /** POS-25: a QR of the typed amount, or of everything still due. */
+  const showQr = async (value: number | null) => {
+    if (qr.phase === "waiting") return setError("A QR is already on the screen: wait or cancel it");
+    const typed = value ?? (amount.trim() === "" ? due : takaOf(amount));
+    if (typed === null || typed <= 0)
+      return setError(due > 0 ? "Enter the amount" : "Nothing is left to pay");
+    setAmount("");
+    await qr.show(typed);
+  };
+
+  const paidQrsHeld = [...payments, ...spareQrs].filter((payment) => qrIntentOf(payment) !== null);
+  /** Leaving drops the payments typed here; a paid QR's money would sit unused, so ask first. */
+  const close = (next: boolean) => {
+    if (next || pos.paying) return onOpenChange(next);
+    if (paidQrsHeld.length > 0 && !leaving) return setLeaving(true);
+    onOpenChange(false);
   };
 
   const complete = async (list: CartPayment[], buyer?: SaleBuyer) => {
@@ -192,17 +235,30 @@ function PaymentDialogBody({
   const changeDue = totals?.changePaisa ?? 0;
   const account =
     (pos.catalogDto?.payments?.accounts ?? []).find((entry) => entry.method === method) ?? null;
-  const qr =
-    (pos.catalogDto?.payments?.qrImages ?? []).find((entry) => entry.method === method) ?? null;
-  const payToKey =
-    account || qr
+  const qrImage = dynamicQr
+    ? null
+    : ((pos.catalogDto?.payments?.qrImages ?? []).find((entry) => entry.method === method) ?? null);
+  const qrOnScreen = qr.phase === "waiting" ? qr.intent : null;
+  const staticPayTo =
+    account || qrImage
       ? JSON.stringify({
           method: PAYMENT_METHOD_LABELS[method],
           label: account?.label ?? PAYMENT_METHOD_LABELS[method],
           number: account?.number ?? null,
-          qrUrl: qr?.url ?? null,
+          qrUrl: qrImage?.url ?? null,
         })
       : "";
+  // CFD-04 + POS-25: a QR of the amount takes the customer display while it waits.
+  const payToKey = qrOnScreen?.qrPayload
+    ? JSON.stringify({
+        method: PAYMENT_METHOD_LABELS.bangla_qr,
+        label: PAYMENT_METHOD_LABELS.bangla_qr,
+        number: null,
+        qrUrl: null,
+        qrText: qrOnScreen.qrPayload,
+        amountPaisa: qrOnScreen.amountPaisa,
+      })
+    : staticPayTo;
   useEffect(() => {
     onQuote?.({
       paid: paidSoFar,
@@ -215,13 +271,13 @@ function PaymentDialogBody({
     <>
       <PosDialog
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={close}
         title="Take payment"
         className="max-w-3xl"
         footer={
           <>
-            <PosButton size="lg" onClick={() => onOpenChange(false)} disabled={pos.paying}>
-              Back to the bill
+            <PosButton size="lg" onClick={() => close(false)} disabled={pos.paying}>
+              {leaving ? "Leave anyway" : "Back to the bill"}
             </PosButton>
             <PosButton
               size="lg"
@@ -331,7 +387,7 @@ function PaymentDialogBody({
                   <span className="font-mono font-semibold">{account.number}</span>
                 </PosAlert>
               ) : null}
-              {option?.needsReference ? (
+              {option?.needsReference && !dynamicQr ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <PosField
                     id="pos-pay-reference"
@@ -389,13 +445,46 @@ function PaymentDialogBody({
                   size="lg"
                   variant="secondary"
                   type="submit"
-                  disabled={checkingCard}
-                  aria-busy={checkingCard}
+                  disabled={checkingCard || qr.busy}
+                  aria-busy={checkingCard || qr.busy}
                 >
-                  {checkingCard ? "Checking the card…" : "Add payment"}
+                  {submitLabel(dynamicQr, checkingCard, qr.busy)}
                 </PosButton>
               </div>
             </form>
+            {dynamicQr && !qr.intent ? (
+              <p className="text-sm text-muted-foreground">
+                The QR carries the amount; the customer scans it with any bank or MFS app and the
+                payment is added here once it arrives.
+              </p>
+            ) : null}
+            <BanglaQrPanel state={qr} />
+            {spareQrs.map((spare) =>
+              spare.method === "points" ? null : (
+                <PosAlert key={spare.id ?? spare.reference} tone="warning">
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      A paid Bangla QR of <PosMoney value={spare.amountPaisa} /> is off the bill.
+                    </span>
+                    <PosButton
+                      size="sm"
+                      onClick={() => {
+                        setSpareQrs((current) => current.filter((entry) => entry !== spare));
+                        setPayments((current) => [...current, spare]);
+                      }}
+                    >
+                      Put it back
+                    </PosButton>
+                  </span>
+                </PosAlert>
+              ),
+            )}
+            {leaving ? (
+              <PosAlert tone="warning">
+                The customer has paid by Bangla QR. Complete the sale, or the payment stays unused
+                until a manager refunds it from Online payments.
+              </PosAlert>
+            ) : null}
             {error ? <PosAlert tone="destructive">{error}</PosAlert> : null}
             {paymentIssues.map((issue) => (
               <PosAlert key={`${issue.code}-${issue.message}`} tone="destructive">
@@ -443,9 +532,11 @@ function PaymentDialogBody({
                         variant="ghost"
                         size="icon"
                         aria-label={`Remove ${PAYMENT_METHOD_LABELS[payment.method]} payment`}
-                        onClick={() =>
-                          setPayments((current) => current.filter((_, at) => at !== index))
-                        }
+                        onClick={() => {
+                          if (qrIntentOf(payment) !== null)
+                            setSpareQrs((current) => [...current, payment]);
+                          setPayments((current) => current.filter((_, at) => at !== index));
+                        }}
                       >
                         <Trash2 aria-hidden />
                       </PosButton>
@@ -498,6 +589,12 @@ function PaymentDialogBody({
       />
     </>
   );
+}
+
+function submitLabel(dynamicQr: boolean, checkingCard: boolean, qrBusy: boolean): string {
+  if (checkingCard) return "Checking the card…";
+  if (!dynamicQr) return "Add payment";
+  return qrBusy ? "Making the QR…" : "Show the QR";
 }
 
 /** Mounted only while open, so every opening starts from a clean form. */

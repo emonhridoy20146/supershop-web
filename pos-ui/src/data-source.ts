@@ -13,6 +13,7 @@ import type {
   OpenShiftBody,
   OverrideDto,
   OverrideType,
+  PaymentIntentDto,
   PosCatalogDto,
   PricingCoupon,
   PricingCustomer,
@@ -88,6 +89,12 @@ export interface PosDataSource {
    */
   giftCardBalance(code: string): Promise<GiftCardBalanceDto>;
 
+  /**
+   * POS-25 (D-170): dynamic Bangla QR codes of an amount, paid through the acquirer. Only while
+   * the server can be reached; the desktop POS leaves it out (its Bangla QR stays the static code).
+   */
+  readonly banglaQr?: PosQrPayments;
+
   createSale(body: CreateSaleBody): Promise<SaleDto>;
   /** A sale by invoice number (the receipt barcode); null when not found. */
   findSale(invoiceNo: string): Promise<SaleDto | null>;
@@ -124,6 +131,24 @@ export interface PosDataSource {
    * them when it can. The desktop POS has its own local store and leaves this out.
    */
   readonly offline?: PosOfflineQueue;
+}
+
+/** A QR of an amount for one counter: a retried request (same id) returns the same QR. */
+export interface QrRequest {
+  readonly id: string;
+  readonly terminalId: string;
+  readonly amountPaisa: number;
+  readonly billRef: string | null;
+}
+
+/** POS-25: the counter's side of a dynamic Bangla QR payment. */
+export interface PosQrPayments {
+  create(request: QrRequest): Promise<PaymentIntentDto>;
+  /** Asked every few seconds while the customer pays: the acquirer's callback marks it paid. */
+  get(id: string): Promise<PaymentIntentDto>;
+  /** The cashier types the transaction id from the customer's app (a supervisor when the acquirer calls back). */
+  confirm(id: string, transactionId: string): Promise<PaymentIntentDto>;
+  cancel(id: string): Promise<void>;
 }
 
 /** The parts of a receipt the counter cannot know offline: the shop's name and address. */

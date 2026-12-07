@@ -1,3 +1,4 @@
+import type { PaymentIntentDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
   cashDue,
@@ -6,6 +7,12 @@ import {
   methodOptions,
   quickCashAmounts,
   referenceText,
+  countdownText,
+  qrOverText,
+  qrPayment,
+  qrPhase,
+  qrSecondsLeft,
+  usesDynamicQr,
 } from "./payment-model";
 
 describe("quickCashAmounts", () => {
@@ -130,5 +137,83 @@ describe("gift card payments", () => {
     expect(referenceText("gift_card", "1234567890123456")).toBe("•••• •••• •••• 3456");
     expect(referenceText("bkash", "TX99")).toBe("TX99");
     expect(referenceText("cash", null)).toBeNull();
+  });
+});
+
+describe("dynamic Bangla QR (POS-25)", () => {
+  const NOW = Date.parse("2026-12-07T10:00:00.000Z");
+  const FOUR_MINUTES_FIVE = "2026-12-07T10:04:05.400Z";
+  const SECONDS_LEFT = 245;
+  const AMOUNT = 51_250;
+  const intent: PaymentIntentDto = {
+    id: "01a25100-0000-7000-8000-000000000001",
+    provider: "bangla_qr",
+    purpose: "pos_sale",
+    branch: null,
+    terminalId: null,
+    order: null,
+    saleId: null,
+    amountPaisa: AMOUNT,
+    appliedPaisa: 0,
+    refundedPaisa: 0,
+    status: "pending",
+    reference: "QR-1",
+    qrPayload: "000201",
+    redirectUrl: null,
+    transactionId: null,
+    confirmedVia: null,
+    confirmedBy: null,
+    failureReason: null,
+    settlementId: null,
+    expiresAt: FOUR_MINUTES_FIVE,
+    paidAt: null,
+    createdAt: "2026-12-07T09:59:00.000Z",
+    refunds: [],
+  };
+  const unused = () => Promise.reject(new Error("not called"));
+  const reachable = {
+    mode: "online" as const,
+    banglaQr: { create: unused, get: unused, confirm: unused, cancel: unused },
+  };
+
+  it("is used only for Bangla QR at a branch with a merchant, while online", () => {
+    expect(usesDynamicQr("bangla_qr", true, reachable, true)).toBe(true);
+    expect(usesDynamicQr("bkash", true, reachable, true)).toBe(false);
+    expect(usesDynamicQr("bangla_qr", false, reachable, true)).toBe(false);
+    expect(usesDynamicQr("bangla_qr", undefined, reachable, true)).toBe(false);
+    expect(usesDynamicQr("bangla_qr", true, reachable, false)).toBe(false);
+    expect(usesDynamicQr("bangla_qr", true, { mode: "offline" }, true)).toBe(false);
+    expect(usesDynamicQr("bangla_qr", true, { mode: "online" }, true)).toBe(false);
+  });
+
+  it("counts down in minutes and seconds, never below zero", () => {
+    expect(qrSecondsLeft(FOUR_MINUTES_FIVE, NOW)).toBe(SECONDS_LEFT);
+    expect(countdownText(SECONDS_LEFT)).toBe("4:05");
+    expect(qrSecondsLeft("2026-12-07T09:00:00.000Z", NOW)).toBe(0);
+    expect(countdownText(0)).toBe("0:00");
+  });
+
+  it("waits while pending and in time, and stops when paid, cancelled or run out", () => {
+    expect(qrPhase(intent, NOW)).toBe("waiting");
+    expect(qrPhase(intent, Date.parse(FOUR_MINUTES_FIVE))).toBe("over");
+    expect(qrPhase({ ...intent, status: "paid" }, NOW)).toBe("paid");
+    expect(qrPhase({ ...intent, status: "cancelled" }, NOW)).toBe("over");
+    expect(qrOverText({ ...intent, status: "expired" })).toBe(
+      "This QR ran out before it was paid. Show a new one.",
+    );
+    expect(qrOverText({ ...intent, status: "failed", failureReason: "Declined" })).toBe(
+      "The payment did not go through: Declined",
+    );
+  });
+
+  it("pays the bill with the exact amount and the transaction id", () => {
+    expect(qrPayment({ ...intent, status: "paid", transactionId: "TRX9" })).toEqual({
+      id: intent.id,
+      method: "bangla_qr",
+      amountPaisa: AMOUNT,
+      reference: "TRX9",
+      cardBin: null,
+      intentId: intent.id,
+    });
   });
 });

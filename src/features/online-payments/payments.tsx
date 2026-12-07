@@ -15,7 +15,7 @@ import {
   type PaymentRefundDto,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowDownLeft, CreditCard, Undo2 } from "lucide-react";
+import { ArrowDownLeft, CheckCheck, CreditCard, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -38,7 +38,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useSession } from "@/features/auth/session";
 import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -392,6 +394,82 @@ function RefundDialog({ intent, onClose }: { intent: PaymentIntentDto; onClose: 
   );
 }
 
+const TRANSACTION_ID_MAX = 60;
+
+/**
+ * POS-25 (D-170): a supervisor confirms a counter's Bangla QR by hand with the transaction id the
+ * customer's app shows, when the acquirer's word did not arrive. The till then takes it.
+ */
+function ConfirmQrDialog({ intent, onClose }: { intent: PaymentIntentDto; onClose: () => void }) {
+  const mutation = useOnlinePaymentMutation<PaymentIntentDto>();
+  const [transactionId, setTransactionId] = useState("");
+  const [missing, setMissing] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const problem = missing ? "Enter the transaction ID" : undefined;
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent>
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const typed = transactionId.trim();
+            setMissing(typed === "");
+            setFailure(null);
+            if (typed === "") return;
+            mutation.mutate(
+              {
+                path: `/online-payments/intents/${intent.id}/confirm`,
+                body: { transactionId: typed },
+              },
+              {
+                onSuccess: () => {
+                  toast.success("Payment confirmed");
+                  onClose();
+                },
+                onError: (error) => setFailure(firstProblem(error)),
+              },
+            );
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Confirm {intent.reference}</DialogTitle>
+            <DialogDescription>
+              Only when the customer shows a completed payment of{" "}
+              <Money value={paisa(intent.amountPaisa)} /> in their app. The counter then adds it to
+              the bill.
+            </DialogDescription>
+          </DialogHeader>
+          <Field id="op-confirm-transaction" label="Transaction ID" required error={problem}>
+            <Input
+              {...describedBy("op-confirm-transaction", problem)}
+              value={transactionId}
+              maxLength={TRANSACTION_ID_MAX}
+              autoComplete="off"
+              className="font-mono"
+              onChange={(event) => setTransactionId(event.target.value)}
+            />
+          </Field>
+          <FormError message={failure} />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending}>
+              Confirm payment
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A counter QR still waiting (or run out) can be confirmed by hand; a waiting one cancelled. */
+const confirmableQr = (intent: PaymentIntentDto) =>
+  intent.provider === "bangla_qr" && (intent.status === "pending" || intent.status === "expired");
+
 function RefundsOfIntent({ refunds }: { refunds: readonly PaymentRefundDto[] }) {
   if (refunds.length === 0)
     return (
@@ -473,6 +551,9 @@ export function OnlinePaymentPage({ id }: { id: string }) {
   const { can } = useSession();
   const query = useIntent(id);
   const [refunding, setRefunding] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const cancelMutation = useOnlinePaymentMutation<PaymentIntentDto>();
   const crumbs = [{ label: "Online payments", href: ROOT }];
   if (!query.data)
     return (
@@ -488,6 +569,9 @@ export function OnlinePaymentPage({ id }: { id: string }) {
   const intent = query.data;
   const blocked = refundBlocked(intent);
   const canRefund = can("payment_gateway.refund") && blocked === null;
+  const canConfirm = confirmableQr(intent) && can("pos.access");
+  const canCancel =
+    intent.provider === "bangla_qr" && intent.status === "pending" && can("pos.access");
   return (
     <>
       <DocumentPage
@@ -500,13 +584,14 @@ export function OnlinePaymentPage({ id }: { id: string }) {
           ...(intent.order ? [{ label: "Order", value: intent.order.number }] : []),
           ...(intent.paidAt ? [{ label: "Paid", value: formatDateTime(intent.paidAt) }] : []),
         ]}
-        primaryAction={
-          canRefund ? (
-            <Button onClick={() => setRefunding(true)}>
-              <Undo2 aria-hidden />
-              Refund
-            </Button>
-          ) : undefined
+        primaryAction={primaryActionOf(
+          canRefund ? () => setRefunding(true) : null,
+          canConfirm ? () => setConfirming(true) : null,
+        )}
+        actions={
+          canCancel
+            ? [{ label: "Cancel the QR", onSelect: () => setCancelling(true), destructive: true }]
+            : []
         }
         tabs={[
           {
@@ -532,6 +617,48 @@ export function OnlinePaymentPage({ id }: { id: string }) {
         timeline={{ entityType: "payment_intent", entityId: intent.id }}
       />
       {refunding ? <RefundDialog intent={intent} onClose={() => setRefunding(false)} /> : null}
+      {confirming ? <ConfirmQrDialog intent={intent} onClose={() => setConfirming(false)} /> : null}
+      <ConfirmDialog
+        open={cancelling}
+        onOpenChange={setCancelling}
+        title={`Cancel ${intent.reference}?`}
+        description="The customer can no longer pay this QR. Cancel it only if they have not paid."
+        confirmLabel="Cancel the QR"
+        destructive
+        requireReason
+        pending={cancelMutation.isPending}
+        onConfirm={(reason) =>
+          cancelMutation.mutate(
+            { path: `/online-payments/intents/${intent.id}/cancel`, body: { reason } },
+            {
+              onSuccess: () => {
+                toast.success("QR cancelled");
+                setCancelling(false);
+              },
+              onError: (error) => toast.error(errorMessage(error)),
+            },
+          )
+        }
+      />
     </>
   );
+}
+
+/** Refund for a paid payment; confirming for a counter QR still waiting for its money. */
+function primaryActionOf(onRefund: (() => void) | null, onConfirm: (() => void) | null) {
+  if (onRefund)
+    return (
+      <Button onClick={onRefund}>
+        <Undo2 aria-hidden />
+        Refund
+      </Button>
+    );
+  if (onConfirm)
+    return (
+      <Button onClick={onConfirm}>
+        <CheckCheck aria-hidden />
+        Confirm payment
+      </Button>
+    );
+  return undefined;
 }

@@ -598,6 +598,10 @@ export const DOC_REF_ROUTES: Readonly<Record<DocRefType, string>> = {
   sale: "/sales",
   sale_return: "/sales/returns",
   online_order: "/online-orders",
+  // 7.11 (B2B-03…05): the back-office pages of business sales; /b2b is the buyers' portal.
+  quote: "/business-sales/quotes",
+  sales_order: "/business-sales/orders",
+  challan: "/business-sales/challans",
   supplier_payment: "/purchasing/payments",
   payment_batch: "/purchasing/payment-batches",
   expense: "/expenses",

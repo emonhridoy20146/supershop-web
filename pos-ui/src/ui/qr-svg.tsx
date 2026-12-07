@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { qrModules } from "@/lib/qr";
-import { cn } from "@/lib/cn";
+import { qrModules } from "../qr";
+import { cn } from "./cn";
 
 /** A QR code drawn as SVG in the ink colour, with the 4-module quiet zone the standard needs. */
 export function QrSvg({

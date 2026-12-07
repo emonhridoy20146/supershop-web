@@ -7,10 +7,11 @@ import {
   PAYMENT_METHOD_LABELS,
   subtractPaisa,
   type GiftCardBalanceDto,
+  type PaymentIntentDto,
   type PaymentMethod,
   type PricingRules,
 } from "@supershop/shared";
-import type { PosCustomer } from "./data-source";
+import type { PosCustomer, PosDataSource } from "./data-source";
 
 /** Quick cash buttons (05 §9): exact, then the next ৳50, ৳100, ৳500 and ৳1,000 above it. */
 export function quickCashAmounts(due: number): number[] {
@@ -120,4 +121,70 @@ export function giftCardAmount(card: GiftCardBalanceDto, duePaisa: number): numb
  */
 export function cashDue(cashTotalPaisa: number, paidPaisa: number): number {
   return Math.max(0, subtractPaisa(paisa(cashTotalPaisa), paisa(paidPaisa)));
+}
+
+// Dynamic Bangla QR (POS-25, D-170) --------------------------------------------------------------
+
+/** How often the counter asks whether the customer has paid the QR on the screen. */
+export const QR_POLL_MS = 2_000;
+const MS_PER_SECOND = 1_000;
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_DIGITS = 2;
+
+/**
+ * Whether Bangla QR is taken with a QR of the bill amount: the branch has a merchant account
+ * and the counter can reach the server. Otherwise the static code and a typed transaction id.
+ */
+export function usesDynamicQr(
+  method: PaymentMethod,
+  dynamicBanglaQr: boolean | undefined,
+  source: Pick<PosDataSource, "banglaQr" | "mode">,
+  online: boolean,
+): boolean {
+  const reachable = source.mode === "online" && source.banglaQr !== undefined && online;
+  return method === "bangla_qr" && dynamicBanglaQr === true && reachable;
+}
+
+/** Whole seconds a QR is still good for, never below zero. */
+export function qrSecondsLeft(expiresAt: string, nowMs: number): number {
+  return Math.max(0, Math.floor((Date.parse(expiresAt) - nowMs) / MS_PER_SECOND));
+}
+
+/** "4:05" */
+export function countdownText(seconds: number): string {
+  const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
+  const rest = String(seconds % SECONDS_PER_MINUTE).padStart(SECONDS_DIGITS, "0");
+  return `${minutes}:${rest}`;
+}
+
+/** The bill payment a paid QR makes: its exact amount, the transaction id as the reference. */
+export function qrPayment(intent: PaymentIntentDto) {
+  return {
+    id: intent.id,
+    method: "bangla_qr" as const,
+    amountPaisa: intent.amountPaisa,
+    reference: intent.transactionId,
+    cardBin: null,
+    intentId: intent.id,
+  };
+}
+
+/** Where a QR on the screen stands, as the counter acts on it. */
+export type QrPhase = "waiting" | "paid" | "over";
+
+export function qrPhase(intent: PaymentIntentDto, nowMs: number): QrPhase {
+  if (intent.status === "paid") return "paid";
+  if (intent.status === "pending" || intent.status === "created")
+    return qrSecondsLeft(intent.expiresAt, nowMs) > 0 ? "waiting" : "over";
+  return "over";
+}
+
+/** What the counter says once a QR can no longer be paid. */
+export function qrOverText(intent: PaymentIntentDto): string {
+  if (intent.status === "cancelled") return "This QR was cancelled.";
+  if (intent.status === "failed")
+    return intent.failureReason
+      ? `The payment did not go through: ${intent.failureReason}`
+      : "The payment did not go through.";
+  return "This QR ran out before it was paid. Show a new one.";
 }

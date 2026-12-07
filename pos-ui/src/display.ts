@@ -76,6 +76,9 @@ export interface PayTo {
   readonly number: string | null;
   /** The merchant QR picture uploaded for this method. */
   readonly qrUrl: string | null;
+  /** POS-25: a dynamic Bangla QR of the amount, drawn on the display (EMV payload). */
+  readonly qrText?: string | null;
+  readonly amountPaisa?: number | null;
 }
 
 export function displayChannelName(branchId: string, terminal: string): string {

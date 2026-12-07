@@ -1204,6 +1204,7 @@ function Counter({
         open={dialog === "pay"}
         onOpenChange={closeDialog}
         onQuote={setPaying}
+        online={queueState.online}
         onPaid={(bill) => {
           setLastPaid(bill);
           closeDialog(false);

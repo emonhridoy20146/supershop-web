@@ -1,14 +1,15 @@
 /**
- * QR codes (ISO/IEC 18004) for receipts: byte mode, error correction level M, versions 1–10
- * (up to 213 bytes, enough for a receipt link). Drawn in-house like the barcodes (D-073); the
+ * QR codes (ISO/IEC 18004) for receipt links and dynamic Bangla QR payments (D-087, D-170):
+ * byte mode, error correction level M, versions 1–13 (up to 331 bytes: a receipt link, or the
+ * longest EMV payload a merchant set-up can make, about 260). Drawn in-house like the barcodes (D-073); the
  * steps follow the standard: data bits, Reed–Solomon blocks, function patterns, the codeword
  * zig-zag, then the mask with the lowest penalty and its format and version bits.
  */
 
-const MAX_VERSION = 10;
-// Level M, versions 1–10 (ISO/IEC 18004 table 9).
-const ECC_PER_BLOCK = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
-const BLOCKS = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+const MAX_VERSION = 13;
+// Level M, versions 1–13 (ISO/IEC 18004 table 9).
+const ECC_PER_BLOCK = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22];
+const BLOCKS = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9];
 /** Format-information bits for level M. */
 const LEVEL_M_BITS = 0;
 
@@ -188,7 +189,7 @@ export function qrModules(text: string): boolean[][] {
   ) {
     version += 1;
   }
-  if (version > MAX_VERSION) throw new RangeError("Too long for a receipt QR code");
+  if (version > MAX_VERSION) throw new RangeError("Too long for a QR code");
   const size = version * 4 + 17;
   const modules = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
   const fixed = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));

@@ -412,7 +412,13 @@ function salePayment(payment: CartPayment): CreateSaleBody["payments"][number] {
     cardBin: payment.cardBin ?? null,
     campaignCode: payment.campaignCode ?? null,
     approvalId: payment.approvalId ?? null,
+    intentId: qrIntentOf(payment),
   };
+}
+
+/** POS-25: the paid dynamic Bangla QR a counter payment carries, if any. */
+export function qrIntentOf(payment: CartPayment): string | null {
+  return "intentId" in payment && typeof payment.intentId === "string" ? payment.intentId : null;
 }
 
 /** The request that completes the sale; the server prices it again (D-078). */

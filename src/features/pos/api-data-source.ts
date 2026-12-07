@@ -13,6 +13,7 @@ import type {
   GiftCardDto,
   HeldCartDto,
   OverrideDto,
+  PaymentIntentDto,
   PosCatalogDto,
   PricingCoupon,
   PricingCustomer,
@@ -122,6 +123,22 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
         balancePaisa: card.balancePaisa,
         expiresOn: card.expiresOn,
       };
+    },
+
+    banglaQr: {
+      create: (request) => call(api.post<PaymentIntentDto>("/online-payments/intents/qr", request)),
+      get: (id) => call(api.get<PaymentIntentDto>(`/online-payments/intents/${id}`)),
+      confirm: (id, transactionId) =>
+        call(
+          api.post<PaymentIntentDto>(`/online-payments/intents/${id}/confirm`, { transactionId }),
+        ),
+      async cancel(id) {
+        await call(
+          api.post<PaymentIntentDto>(`/online-payments/intents/${id}/cancel`, {
+            reason: "Cancelled at the counter",
+          }),
+        );
+      },
     },
 
     async openPrescriptions({ q, customerId }) {

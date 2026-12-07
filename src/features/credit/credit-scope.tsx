@@ -30,6 +30,7 @@ export interface CreditScope {
 export const CHANNEL_LABELS: Readonly<Record<SaleChannel, string>> = {
   pos: "At the counter",
   online: "Online orders",
+  b2b: "Business sales",
 };
 
 export const DEFAULT_SCOPE: CreditScope = {

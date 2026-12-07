@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BarcodeSvg } from "@/components/barcode-svg";
 import { PrintRoot } from "@/components/print-root";
-import { QrSvg } from "@/components/qr-svg";
+import { QrSvg } from "@supershop/pos-ui";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 

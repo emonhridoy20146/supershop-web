@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { openDisplayChannel, type DisplayState } from "./display";
 import { cn } from "./ui/cn";
 import { PosMoney } from "./ui/money";
+import { QrSvg } from "./ui/qr-svg";
 
 /**
  * The customer display (CFD-01…05): dark, large type, the last scanned item highlighted, the
@@ -134,6 +135,13 @@ export function CustomerDisplay({ channel }: { channel: string }) {
       </ol>
       {state.payTo ? (
         <div className="mx-8 mb-4 flex items-center justify-center gap-8 rounded-lg border border-primary/50 bg-primary/10 px-6 py-4">
+          {state.payTo.qrText ? (
+            <QrSvg
+              text={state.payTo.qrText}
+              label={`${state.payTo.method} QR code`}
+              className="size-56 rounded-md bg-paper p-2"
+            />
+          ) : null}
           {state.payTo.qrUrl ? (
             <Picture
               src={state.payTo.qrUrl}
@@ -146,6 +154,9 @@ export function CustomerDisplay({ channel }: { channel: string }) {
               Pay with {state.payTo.method}
               {state.payTo.number ? ` to ${state.payTo.label}` : ""}
             </p>
+            {state.payTo.amountPaisa ? (
+              <PosMoney value={state.payTo.amountPaisa} className="block text-5xl font-bold" />
+            ) : null}
             {state.payTo.number ? (
               <p className="font-mono text-5xl font-bold tracking-wider">{state.payTo.number}</p>
             ) : (
