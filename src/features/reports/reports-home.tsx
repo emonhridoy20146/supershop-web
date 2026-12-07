@@ -67,6 +67,27 @@ export const REPORT_AREAS: readonly {
     })),
   })),
   {
+    title: "Cash",
+    reports: [
+      {
+        href: "/accounting/cash-flow",
+        title: "Cash-flow statement",
+        description:
+          "Cash in and out by operating, investing and financing activities, from the journal.",
+        icon: Landmark,
+        allOf: ["report.accounting"],
+      },
+      {
+        href: "/accounting/cash-forecast",
+        title: "Cash forecast",
+        description:
+          "Cash expected over the coming days from credit, cheques, bills, loans, expenses and payroll due.",
+        icon: Landmark,
+        allOf: ["report.accounting"],
+      },
+    ],
+  },
+  {
     title: "Alerts and suggestions",
     reports: [
       {
