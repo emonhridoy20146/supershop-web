@@ -59,7 +59,8 @@ function WhenCell({ order }: { order: OrderDto }) {
   );
 }
 
-const FULFILMENT_SHORT: Readonly<Record<OrderDto["fulfilment"], string>> = {
+/** Delivery, pickup or courier, in one word. */
+export const FULFILMENT_SHORT: Readonly<Record<OrderDto["fulfilment"], string>> = {
   delivery: "Delivery",
   pickup: "Pickup",
   courier: "Courier",

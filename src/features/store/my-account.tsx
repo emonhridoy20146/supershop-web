@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLogout, useMe } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
+import { MySchedules } from "@/features/schedules/customer";
 
 /** AUTH-04: the signed-in customer's own details, and signing out. */
 export function MyAccount() {
@@ -78,6 +79,7 @@ export function MyAccount() {
       </Card>
       <Balances />
       <MyOrders />
+      <MySchedules />
       <Button
         variant="outline"
         className="self-start"

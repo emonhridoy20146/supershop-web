@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   CalendarDays,
   CalendarHeart,
+  CalendarSync,
   ChefHat,
   ClipboardCheck,
   ClipboardList,
@@ -452,6 +453,13 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: ShoppingBag,
         anyOf: ["order.view"],
         keywords: ["website", "delivery", "pickup", "picking", "rider", "cod", "phone order"],
+      },
+      {
+        href: "/online-orders/schedules",
+        label: "Scheduled orders",
+        icon: CalendarSync,
+        anyOf: ["order.view"],
+        keywords: ["recurring", "repeat", "subscription", "weekly", "monthly", "regular order"],
       },
       {
         href: "/couriers",

@@ -281,6 +281,22 @@ export function StaffOrderPage({ id }: { id: string }) {
               ]
             : []),
           { label: "Total", value: <Money value={paisa(data.totalPaisa)} /> },
+          // ONL-17: placed by the customer's scheduled order.
+          ...(data.scheduleId
+            ? [
+                {
+                  label: "Scheduled order",
+                  value: (
+                    <Link
+                      href={`/online-orders/schedules/${data.scheduleId}`}
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      See the schedule
+                    </Link>
+                  ),
+                },
+              ]
+            : []),
           ...(courier
             ? [
                 {

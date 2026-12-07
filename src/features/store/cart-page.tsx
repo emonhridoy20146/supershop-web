@@ -10,7 +10,7 @@ import {
   type SubstitutionPreference,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Package, ShoppingCart, Trash2 } from "lucide-react";
+import { CalendarSync, Package, ShoppingCart, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Money } from "@/components/money";
@@ -238,6 +238,13 @@ function Cart() {
                 }}
               >
                 {store.customer ? "Checkout" : "Sign in and checkout"}
+              </Link>
+            </Button>
+            {/* ONL-17: the same basket placed for the customer every week or month. */}
+            <Button variant="outline" asChild>
+              <Link href="/my-account/schedules/new">
+                <CalendarSync aria-hidden />
+                Order these regularly
               </Link>
             </Button>
             <Button variant="ghost" asChild>

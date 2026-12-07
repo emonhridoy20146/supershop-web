@@ -154,6 +154,14 @@ export function StoreOrderPage({ id }: { id: string }) {
         <p className="text-sm text-muted-foreground">
           Placed {formatDateTime(data.placedAt)} at {data.branch.name}. We send an SMS as it moves.
         </p>
+        {data.scheduleId ? (
+          <Link
+            href={`/my-account/schedules/${data.scheduleId}`}
+            className="self-start text-sm text-primary underline-offset-4 hover:underline"
+          >
+            Placed by your regular order
+          </Link>
+        ) : null}
       </div>
 
       {data.onlinePayment?.status === "awaiting" ? (
