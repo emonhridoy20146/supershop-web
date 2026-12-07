@@ -1,7 +1,7 @@
 "use client";
 
 import type { Permission } from "@supershop/shared";
-import { Building2, ClipboardList, FileText, Tags, Truck } from "lucide-react";
+import { Building2, ClipboardList, FileText, MapPinned, Route, Tags, Truck } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
@@ -28,11 +28,18 @@ const TABS: readonly { readonly tab: SectionTab; readonly permission: Permission
     tab: { href: `${B2B_ROOT}/challans`, label: "Challans", icon: Truck },
     permission: "business_customer.view",
   },
+  {
+    tab: { href: `${B2B_ROOT}/beats`, label: "Beats", icon: Route },
+    permission: "beat.manage",
+  },
+  {
+    tab: { href: `${B2B_ROOT}/visits`, label: "Visits", icon: MapPinned },
+    permission: "beat.manage",
+  },
 ];
 
 /**
- * B2B-01…08: the business sales section's tabs, as far as the person may open them. Beats join
- * with their screen (7.21 slice E).
+ * B2B-01…08: the business sales section's tabs, as far as the person may open them.
  */
 export function BusinessSalesNav() {
   const { can } = useSession();
