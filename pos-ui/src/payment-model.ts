@@ -6,6 +6,7 @@ import {
   paisa,
   PAYMENT_METHOD_LABELS,
   subtractPaisa,
+  type CartPayment,
   type GiftCardBalanceDto,
   type PaymentIntentDto,
   type PaymentMethod,
@@ -158,7 +159,7 @@ export function countdownText(seconds: number): string {
 }
 
 /** The bill payment a paid QR makes: its exact amount, the transaction id as the reference. */
-export function qrPayment(intent: PaymentIntentDto) {
+export function qrPayment(intent: PaymentIntentDto): CartPayment {
   return {
     id: intent.id,
     method: "bangla_qr" as const,
