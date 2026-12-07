@@ -12,9 +12,22 @@ import {
   type CodSettlementDto,
   type OrderDto,
   type Paisa,
+  type RiderStopDto,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bike, ClipboardList, HandCoins, MapPin, Phone, Truck, Undo2, Wallet } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Bike,
+  ClipboardList,
+  HandCoins,
+  MapPin,
+  Navigation,
+  Phone,
+  Truck,
+  Undo2,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -37,6 +50,8 @@ import { addressText, isLate, orderKeys, useOrderStep, whenText } from "./api";
 import { OrderStatusBadge } from "./board";
 import { DeliverForm, RequestReturnForm } from "./order-page";
 import { ORDER_PAYMENT_AT_DOOR } from "./online-payment";
+import { RouteHeader, useMyRoute, useSetRoute, useShareLocation } from "./rider-route";
+import { distanceText, moveStop, routeStops, sharesLocation } from "./route-model";
 
 /** Cash a rider still holds for delivered cash-on-delivery orders. */
 export type CodHeldRow = CodHeldDto;
@@ -107,6 +122,22 @@ export function MyDeliveries({ frame = "backoffice" }: { frame?: "backoffice" | 
   });
   const [delivering, setDelivering] = useState<OrderDto | null>(null);
   const [bringingBack, setBringingBack] = useState<OrderDto | null>(null);
+  // ONL-15: the stops in route order; the phone shares its position while an order is out.
+  const route = useMyRoute();
+  const setRoute = useSetRoute();
+  const open = orders.data?.data ?? [];
+  const stops = route.data
+    ? routeStops(route.data, open)
+    : deliveryOrder(open).map((order) => ({ order, stop: null }));
+  const share = useShareLocation(frame === "handheld" && sharesLocation(route.data, open));
+  const move = (index: number, delta: number) => {
+    const ids = moveStop(
+      stops.map((entry) => entry.order.id),
+      index,
+      delta,
+    );
+    setRoute.mutate(ids, { onError: (error) => toast.error(errorMessage(error)) });
+  };
   return (
     <>
       {frame === "backoffice" ? (
@@ -134,16 +165,31 @@ export function MyDeliveries({ frame = "backoffice" }: { frame?: "backoffice" | 
           description="When an order is given to you it appears here."
         />
       ) : (
-        <ul className="flex flex-col gap-3">
-          {deliveryOrder(orders.data.data).map((order) => (
-            <DeliveryCard
-              key={order.id}
-              order={order}
-              onDeliver={() => setDelivering(order)}
-              onBringBack={() => setBringingBack(order)}
-            />
-          ))}
-        </ul>
+        <div className="flex flex-col gap-3">
+          {route.data ? (
+            <RouteHeader route={route.data} stops={stops.length} share={share} />
+          ) : null}
+          <ol className="flex flex-col gap-3" aria-label="Stops in order">
+            {stops.map(({ order, stop }, index) => (
+              <DeliveryCard
+                key={order.id}
+                order={order}
+                stop={stop}
+                onDeliver={() => setDelivering(order)}
+                onBringBack={() => setBringingBack(order)}
+                move={
+                  route.data && stops.length > 1
+                    ? {
+                        up: index > 0 ? () => move(index, -1) : null,
+                        down: index < stops.length - 1 ? () => move(index, 1) : null,
+                        busy: setRoute.isPending,
+                      }
+                    : null
+                }
+              />
+            ))}
+          </ol>
+        </div>
       )}
       <Dialog
         open={delivering !== null}
@@ -177,12 +223,23 @@ export function MyDeliveries({ frame = "backoffice" }: { frame?: "backoffice" | 
   );
 }
 
+/** Moving a stop in the rider's own order; null at an end. */
+interface StopMoves {
+  readonly up: (() => void) | null;
+  readonly down: (() => void) | null;
+  readonly busy: boolean;
+}
+
 function DeliveryCard({
   order,
+  stop,
+  move,
   onDeliver,
   onBringBack,
 }: {
   order: OrderDto;
+  stop: RiderStopDto | null;
+  move: StopMoves | null;
   onDeliver: () => void;
   onBringBack: () => void;
 }) {
@@ -194,12 +251,22 @@ function DeliveryCard({
       <Card>
         <CardContent className="flex flex-col gap-3 pt-6">
           <div className="flex items-start justify-between gap-2">
-            <Link
-              href={`/online-orders/${order.id}`}
-              className="font-mono font-medium hover:underline"
-            >
-              {order.number}
-            </Link>
+            <span className="flex items-center gap-2">
+              {stop ? (
+                <span
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                  aria-label={`Stop ${stop.position}`}
+                >
+                  {stop.position}
+                </span>
+              ) : null}
+              <Link
+                href={`/online-orders/${order.id}`}
+                className="font-mono font-medium hover:underline"
+              >
+                {order.number}
+              </Link>
+            </span>
             <OrderStatusBadge status={order.status} />
           </div>
           <div className="flex flex-col gap-1 text-sm">
@@ -217,6 +284,7 @@ function DeliveryCard({
                 {address}
               </span>
             ) : null}
+            {stop ? <StopWay stop={stop} number={order.number} /> : null}
             <span className="text-muted-foreground">
               {whenText(order, formatDate)}
               {order.etaAt ? (
@@ -285,9 +353,56 @@ function DeliveryCard({
               )
             ) : null}
           </div>
+          {move ? (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!move.up || move.busy}
+                onClick={move.up ?? undefined}
+                aria-label={`Move order ${order.number} earlier`}
+              >
+                <ArrowUp aria-hidden />
+                Earlier
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!move.down || move.busy}
+                onClick={move.down ?? undefined}
+                aria-label={`Move order ${order.number} later`}
+              >
+                <ArrowDown aria-hidden />
+                Later
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
     </li>
+  );
+}
+
+/** ONL-15: how far from the previous stop, and directions in the phone's map app. */
+function StopWay({ stop, number }: { stop: RiderStopDto; number: string }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {stop.legM !== null ? (
+        <span className="text-muted-foreground">
+          {distanceText(stop.legM)} from {stop.position === 1 ? "the shop" : "the stop before"}
+        </span>
+      ) : null}
+      <a
+        href={stop.navigationUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="flex items-center gap-1 text-primary hover:underline"
+        aria-label={`Directions to order ${number}`}
+      >
+        <Navigation className="size-4" aria-hidden />
+        Directions
+      </a>
+    </span>
   );
 }
 

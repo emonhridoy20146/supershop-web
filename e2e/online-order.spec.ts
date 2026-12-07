@@ -236,8 +236,13 @@ test("the proof of delivery is chosen on the rules page", async ({ page, isMobil
     await page.getByRole("option", { name: "A doorstep photo", exact: true }).click();
     await proof.getByRole("button", { name: "Save" }).click();
     await expect(proof.getByRole("button", { name: "Save" })).toBeDisabled();
-    const saved = await api.get<{ key: string; value: unknown }[]>("/settings");
-    expect(saved.find((setting) => setting.key === "online.deliveryProof")?.value).toBe("photo");
+    // The button is disabled while saving too, so wait for the stored value itself.
+    await expect
+      .poll(async () => {
+        const saved = await api.get<{ key: string; value: unknown }[]>("/settings");
+        return saved.find((setting) => setting.key === "online.deliveryProof")?.value;
+      })
+      .toBe("photo");
   } finally {
     await api.put("/settings/online.deliveryProof", { value: "otp_or_photo" });
   }
