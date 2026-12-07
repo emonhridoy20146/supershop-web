@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cashDue, methodOptions, quickCashAmounts } from "./payment-model";
+import {
+  cashDue,
+  giftCardAmount,
+  giftCardProblem,
+  methodOptions,
+  quickCashAmounts,
+  referenceText,
+} from "./payment-model";
 
 describe("quickCashAmounts", () => {
   it("offers the exact amount and the next notes above it, once each", () => {
@@ -54,7 +61,7 @@ describe("methodOptions", () => {
     );
   });
 
-  it("asks for a reference for wallets, cards and bank", () => {
+  it("asks for a reference for wallets, cards, bank and gift cards (the card number)", () => {
     const needs = methodOptions(null, rules).filter((option) => option.needsReference);
     expect(needs.map((option) => option.method)).toEqual([
       "bkash",
@@ -63,6 +70,7 @@ describe("methodOptions", () => {
       "card",
       "bangla_qr",
       "bank",
+      "gift_card",
     ]);
   });
 });
@@ -88,5 +96,39 @@ describe("cashDue", () => {
     expect(cashDue(5000, 2000)).toBe(3000);
     expect(cashDue(5000, 0)).toBe(5000);
     expect(cashDue(5000, 6000)).toBe(0);
+  });
+});
+
+describe("gift card payments", () => {
+  const card = {
+    maskedCode: "•••• •••• •••• 3456",
+    status: "active" as const,
+    balancePaisa: 40_000,
+    expiresOn: "2028-12-07",
+  };
+
+  it("takes what is due up to the card's balance", () => {
+    expect(giftCardProblem(card, 40_000)).toBeNull();
+    expect(giftCardProblem(card, 40_001)).toBe(
+      "•••• •••• •••• 3456 holds ৳400.00; take the rest another way",
+    );
+    expect(giftCardAmount(card, 25_000)).toBe(25_000);
+    expect(giftCardAmount(card, 90_000)).toBe(40_000);
+  });
+
+  it("refuses cards that cannot pay", () => {
+    expect(giftCardProblem({ ...card, status: "blocked" }, 100)).toBe(
+      "•••• •••• •••• 3456 cannot pay: blocked",
+    );
+    expect(giftCardProblem({ ...card, status: "inactive" }, 100)).toBe(
+      "•••• •••• •••• 3456 cannot pay: not yet sold",
+    );
+    expect(giftCardProblem({ ...card, balancePaisa: 0 }, 100)).toBe("•••• •••• •••• 3456 is empty");
+  });
+
+  it("shows a card only by its last four digits", () => {
+    expect(referenceText("gift_card", "1234567890123456")).toBe("•••• •••• •••• 3456");
+    expect(referenceText("bkash", "TX99")).toBe("TX99");
+    expect(referenceText("cash", null)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import {
   formatBDT,
+  giftCardCodeSchema,
   paisa,
   PAYMENT_METHOD_LABELS,
   uuidv7,
@@ -7,12 +8,21 @@ import {
   type PaymentMethod,
   type SaleBuyer,
 } from "@supershop/shared";
-import { Banknote, CreditCard, Smartphone, Trash2, Wallet } from "lucide-react";
+import { Banknote, CreditCard, Gift, Smartphone, Trash2, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { PayTo } from "../display";
 import { buyerThresholdOf } from "../buyer-model";
 import type { PaidBill } from "../offline";
-import { cashDue, methodOptions, quickCashAmounts } from "../payment-model";
+import {
+  cashDue,
+  giftCardAmount,
+  giftCardProblem,
+  methodOptions,
+  quickCashAmounts,
+  referenceLabel,
+  referenceMissing,
+  referenceText,
+} from "../payment-model";
 import { PosDataError } from "../data-source";
 import { errorText, type PosController } from "../use-pos";
 import { takaOf } from "../ui/amount";
@@ -31,6 +41,7 @@ const ICONS: Partial<Record<PaymentMethod, typeof Banknote>> = {
   rocket: Smartphone,
   card: CreditCard,
   credit: Wallet,
+  gift_card: Gift,
 };
 
 /**
@@ -58,6 +69,8 @@ function PaymentDialogBody({
   const [cardBin, setCardBin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [creditApproval, setCreditApproval] = useState(false);
+  /** POS-23: a gift card number is being checked with the server. */
+  const [checkingCard, setCheckingCard] = useState(false);
   /** POS-32: the server asked for the buyer; holds the threshold it named. */
   const [buyerNeeded, setBuyerNeeded] = useState<{ thresholdPaisa: number | null } | null>(null);
 
@@ -85,9 +98,45 @@ function PaymentDialogBody({
     (issue) => issue.severity === "error" && !issue.lineId && issue.code !== "COUPON_INVALID",
   );
 
+  /** POS-23: the card is checked with the server first; with no amount typed, what is due. */
+  const addGiftCard = async (value: number | null) => {
+    const parsed = giftCardCodeSchema.safeParse(reference);
+    if (!parsed.success) return setError(referenceMissing("gift_card"));
+    const code = parsed.data;
+    if (payments.some((payment) => payment.method === "gift_card" && payment.reference === code))
+      return setError("This card is already on the bill");
+    const typed = value ?? (amount.trim() === "" ? null : takaOf(amount));
+    if (typed !== null && typed <= 0) return setError("Enter the amount");
+    setCheckingCard(true);
+    try {
+      const card = await pos.source.giftCardBalance(code);
+      const paid = typed ?? giftCardAmount(card, due);
+      const problem = giftCardProblem(card, paid);
+      if (problem) {
+        setError(problem);
+        // Offer what the card holds; the rest goes on another method.
+        if (card.status === "active" && card.balancePaisa > 0)
+          setAmount(formatBDT(paisa(card.balancePaisa), { symbol: false }).replace(/,/g, ""));
+        return;
+      }
+      if (paid <= 0) return setError("Nothing is left to pay");
+      setPayments((current) => [
+        ...current,
+        { id: uuidv7(), method: "gift_card", amountPaisa: paid, reference: code, cardBin: null },
+      ]);
+      setAmount("");
+      setReference("");
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setCheckingCard(false);
+    }
+  };
+
   const add = (value: number | null) => {
     setError(null);
     if (!option || option.unavailable) return setError(option?.unavailable ?? "Choose a method");
+    if (method === "gift_card") return void addGiftCard(value);
     if (method === "points") {
       const points = Number(amount.trim());
       if (!Number.isSafeInteger(points) || points <= 0) return setError("Enter the points to use");
@@ -96,9 +145,7 @@ function PaymentDialogBody({
       const paid = value ?? takaOf(amount);
       if (paid === null || paid <= 0) return setError("Enter the amount");
       if (option.needsReference && reference.trim() === "")
-        return setError(
-          method === "card" ? "Enter the card approval code" : "Enter the transaction ID",
-        );
+        return setError(referenceMissing(method));
       if (method === "card" && cardBin !== "" && !/^\d{4,8}$/.test(cardBin))
         return setError("Only the first 4 to 8 card digits");
       setPayments((current) => [
@@ -288,12 +335,18 @@ function PaymentDialogBody({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <PosField
                     id="pos-pay-reference"
-                    label={method === "card" ? "Approval code" : "Transaction ID"}
+                    label={referenceLabel(method)}
+                    hint={
+                      method === "gift_card"
+                        ? "Scan the card or type its 16 digits; its balance is checked."
+                        : undefined
+                    }
                   >
                     <PosInput
                       id="pos-pay-reference"
                       autoComplete="off"
-                      maxLength={60}
+                      inputMode={method === "gift_card" ? "numeric" : undefined}
+                      maxLength={method === "gift_card" ? 24 : 60}
                       value={reference}
                       onChange={(event) => setReference(event.target.value)}
                       className="font-mono"
@@ -332,8 +385,14 @@ function PaymentDialogBody({
                     Fill {formatBDT(paisa(due))}
                   </PosButton>
                 ) : null}
-                <PosButton size="lg" variant="secondary" type="submit">
-                  Add payment
+                <PosButton
+                  size="lg"
+                  variant="secondary"
+                  type="submit"
+                  disabled={checkingCard}
+                  aria-busy={checkingCard}
+                >
+                  {checkingCard ? "Checking the card…" : "Add payment"}
                 </PosButton>
               </div>
             </form>
@@ -370,7 +429,7 @@ function PaymentDialogBody({
                       {PAYMENT_METHOD_LABELS[payment.method]}
                       {payment.method !== "points" && payment.reference ? (
                         <span className="ml-1 font-mono text-xs text-muted-foreground">
-                          {payment.reference}
+                          {referenceText(payment.method, payment.reference)}
                         </span>
                       ) : null}
                     </span>

@@ -29,6 +29,8 @@ const REFUND_TO: Readonly<Record<string, string>> = {
   store_credit: "Store credit",
   original_method: "Send back by the same method",
   cod: "Off the cash to collect",
+  // POS-23: what a gift card paid goes back onto the same card.
+  gift_card: "Back onto the gift card",
 };
 
 const CHOOSABLE: readonly PaymentMethod[] = [

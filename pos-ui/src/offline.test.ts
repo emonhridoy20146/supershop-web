@@ -61,12 +61,15 @@ describe("isUnreachable", () => {
 });
 
 describe("offlinePaymentProblem", () => {
-  it("allows cash, cards and wallets and refuses credit and store credit", () => {
+  it("allows cash, cards and wallets and refuses credit, store credit and gift cards", () => {
     expect(offlinePaymentProblem([{ method: "cash" }, { method: "bkash" }])).toBeNull();
     expect(offlinePaymentProblem([{ method: "cash" }, { method: "credit" }])).toMatch(
       /Credit \(baki\) cannot be taken offline/,
     );
     expect(offlinePaymentProblem([{ method: "store_credit" }])).toMatch(/Store credit/);
+    expect(offlinePaymentProblem([{ method: "gift_card" }])).toMatch(
+      /Gift cards cannot be taken offline/,
+    );
   });
 });
 

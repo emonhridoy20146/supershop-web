@@ -26,6 +26,7 @@ export function isUnreachable(error: unknown): boolean {
 const NEEDS_SERVER: Partial<Record<PaymentMethod, string>> = {
   credit: "Credit (baki)",
   store_credit: "Store credit",
+  gift_card: "Gift cards",
 };
 
 /** Why these payments cannot be taken without the server, or null when they can. */

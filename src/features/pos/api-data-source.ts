@@ -10,6 +10,7 @@ import {
 import type {
   CashMovementDto,
   CustomerDto,
+  GiftCardDto,
   HeldCartDto,
   OverrideDto,
   PosCatalogDto,
@@ -112,6 +113,16 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
     pricingCustomer: (id) =>
       call(api.get<PricingCustomer & { storeCreditPaisa: number }>(`/pos/customers/${id}`)),
     createCustomer: (body) => call(api.post<CustomerDto>("/customers", body)),
+
+    async giftCardBalance(code) {
+      const card = await call(api.post<GiftCardDto>("/gift-cards/lookup", { code }));
+      return {
+        maskedCode: card.maskedCode,
+        status: card.status,
+        balancePaisa: card.balancePaisa,
+        expiresOn: card.expiresOn,
+      };
+    },
 
     async openPrescriptions({ q, customerId }) {
       const page = (extra: Record<string, string>) =>

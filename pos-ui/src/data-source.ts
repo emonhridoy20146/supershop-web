@@ -7,6 +7,7 @@ import type {
   CreateSaleBody,
   CreateSaleReturnBody,
   CustomerDto,
+  GiftCardBalanceDto,
   HeldCartDto,
   HoldCartBody,
   OpenShiftBody,
@@ -80,6 +81,12 @@ export interface PosDataSource {
    * against — the customer's first; `q` matches patient, doctor or BMDC number.
    */
   openPrescriptions(query: { q?: string; customerId?: string | null }): Promise<PosPrescription[]>;
+
+  /**
+   * POS-23 (7.7): a gift card's status and balance by its 16-digit number, before it is taken as
+   * a payment. Needs the server (the desktop POS answers only while online).
+   */
+  giftCardBalance(code: string): Promise<GiftCardBalanceDto>;
 
   createSale(body: CreateSaleBody): Promise<SaleDto>;
   /** A sale by invoice number (the receipt barcode); null when not found. */
