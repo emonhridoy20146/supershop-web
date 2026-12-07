@@ -32,6 +32,7 @@ import { deliveryLabel } from "@/features/orders/api";
 import { onlinePaymentNote, payPath } from "@/features/orders/online-payment";
 import { addressLine } from "./address";
 import { useStore } from "./store-state";
+import { RiderPanel } from "./tracking";
 
 /** The steps an order goes through; a pickup is handed over at the shop (ONL-05). */
 export function orderSteps(fulfilment: OrderFulfilment): readonly OrderStatus[] {
@@ -45,10 +46,50 @@ export function stepIndex(status: OrderStatus, fulfilment: OrderFulfilment): num
   return orderSteps(fulfilment).indexOf(status);
 }
 
-function stepLabel(status: OrderStatus, fulfilment: OrderFulfilment): string {
+export function stepLabel(status: OrderStatus, fulfilment: OrderFulfilment): string {
   if (status === "delivered" && fulfilment === "pickup") return "Collected";
   if (status === "packed" && fulfilment === "pickup") return "Ready to collect";
   return ORDER_STATUS_LABELS[status];
+}
+
+/** The steps as a row of ticks; the current one is marked for screen readers. */
+export function OrderProgress({
+  status,
+  fulfilment,
+}: {
+  status: OrderStatus;
+  fulfilment: OrderFulfilment;
+}) {
+  const steps = orderSteps(fulfilment);
+  const current = stepIndex(status, fulfilment);
+  return (
+    <ol className="flex flex-col gap-0 sm:flex-row sm:gap-2" aria-label="Order progress">
+      {steps.map((step, index) => {
+        const done = index <= current;
+        return (
+          <li
+            key={step}
+            aria-current={index === current ? "step" : undefined}
+            className="flex flex-1 items-center gap-2 py-1 sm:flex-col sm:items-start"
+          >
+            <span
+              className={cn(
+                "grid size-6 shrink-0 place-content-center rounded-full border text-xs",
+                done ? "border-primary bg-primary text-primary-foreground" : "bg-background",
+              )}
+              aria-hidden
+            >
+              {done ? <Check className="size-3.5" /> : index + 1}
+            </span>
+            <span className={cn("text-sm", done ? "font-medium" : "text-muted-foreground")}>
+              {stepLabel(step, fulfilment)}
+              <span className="sr-only">{done ? " (done)" : ""}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 /** How the shopper pays this order, in one line. */
@@ -95,9 +136,7 @@ export function StoreOrderPage({ id }: { id: string }) {
   if (order.isPending) return <PageSkeleton rows={5} />;
   if (order.isError) return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
   const data = order.data;
-  const steps = orderSteps(data.fulfilment);
-  const current = stepIndex(data.status, data.fulfilment);
-  const stopped = current < 0;
+  const stopped = stepIndex(data.status, data.fulfilment) < 0;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -131,33 +170,10 @@ export function StoreOrderPage({ id }: { id: string }) {
           Nothing is owed for it. Call the shop if you have a question.
         </Alert>
       ) : (
-        <ol className="flex flex-col gap-0 sm:flex-row sm:gap-2" aria-label="Order progress">
-          {steps.map((step, index) => {
-            const done = index <= current;
-            return (
-              <li
-                key={step}
-                aria-current={index === current ? "step" : undefined}
-                className="flex flex-1 items-center gap-2 py-1 sm:flex-col sm:items-start"
-              >
-                <span
-                  className={cn(
-                    "grid size-6 shrink-0 place-content-center rounded-full border text-xs",
-                    done ? "border-primary bg-primary text-primary-foreground" : "bg-background",
-                  )}
-                  aria-hidden
-                >
-                  {done ? <Check className="size-3.5" /> : index + 1}
-                </span>
-                <span className={cn("text-sm", done ? "font-medium" : "text-muted-foreground")}>
-                  {stepLabel(step, data.fulfilment)}
-                  <span className="sr-only">{done ? " (done)" : ""}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <OrderProgress status={data.status} fulfilment={data.fulfilment} />
       )}
+
+      {data.rider ? <RiderPanel rider={data.rider} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
         <Card>

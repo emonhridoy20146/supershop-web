@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
 import { codeErrorText, codeProblem, phoneProblem, resendText } from "./sign-in";
 import { cartBadge, firstName } from "./store-header";
+import { TRACK_POLL_MS, trackingInterval } from "./model";
 
 describe("customer sign-in", () => {
   it("counts down to a new code", () => {
@@ -55,5 +56,14 @@ describe("store header", () => {
   it("greets by the first name", () => {
     expect(firstName("Rahima Begum")).toBe("Rahima");
     expect(firstName("  Karim ")).toBe("Karim");
+  });
+});
+
+describe("order tracking", () => {
+  it("asks often while the rider is out, slowly before, never once over", () => {
+    expect(trackingInterval("out_for_delivery")).toBe(TRACK_POLL_MS);
+    expect(trackingInterval("packed")).toBeGreaterThan(TRACK_POLL_MS);
+    expect(trackingInterval("delivered")).toBe(false);
+    expect(trackingInterval("cancelled")).toBe(false);
   });
 });

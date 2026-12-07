@@ -4,6 +4,7 @@ import {
   milliQty,
   paisa,
   savingBelowMrpBp,
+  type OrderStatus,
   type SaleType,
   type StoreProductCardDto,
   type StoreProductDto,
@@ -116,4 +117,16 @@ export function itemOfProduct(product: StoreProductDto, variant: StoreVariantDto
     variant,
     product.variants.length,
   );
+}
+
+/** ONL-15 (D-172): while the order is out the rider moves: ask every 30 s. */
+export const TRACK_POLL_MS = 30_000;
+/** Before and after, the order changes slowly. */
+const SLOW_POLL_MS = 120_000;
+const FINAL: readonly OrderStatus[] = ["delivered", "cancelled", "returned"];
+
+/** How often a tracking view asks again: fast while out, slowly before, never once it is over. */
+export function trackingInterval(status: OrderStatus): number | false {
+  if (FINAL.includes(status)) return false;
+  return status === "out_for_delivery" ? TRACK_POLL_MS : SLOW_POLL_MS;
 }

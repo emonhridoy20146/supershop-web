@@ -17,6 +17,7 @@ import type {
 } from "@supershop/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { trackingInterval } from "./model";
 
 /** Store requests never carry a back-office branch header: the branch is in the query. */
 const NO_BRANCH = { branchId: null } as const;
@@ -155,7 +156,9 @@ export function useStoreOrder(id: string) {
   return useQuery({
     queryKey: storeKeys.order(id),
     queryFn: () => api.get<StoreOrderDto>(`/store/orders/${encodeURIComponent(id)}`, NO_BRANCH),
-    refetchInterval: 60_000,
+    // ONL-15: every 30 s while the rider is on the way, slowly before, not at all once over.
+    refetchInterval: (query) =>
+      query.state.data ? trackingInterval(query.state.data.status) : false,
   });
 }
 
