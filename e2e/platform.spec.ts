@@ -114,7 +114,6 @@ test("the owner views the system as a cashier, read-only, and stops", async ({ p
     permissions: CASHIER_PERMISSIONS,
     label: "ViewAs",
   });
-  await cashier.page.context().close();
   const [user] = await api.get<{ id: string }[]>(
     `/users?q=${encodeURIComponent(cashier.name)}&pageSize=1`,
   );
@@ -167,4 +166,14 @@ test("the owner views the system as a cashier, read-only, and stops", async ({ p
   await expect(
     history.getByRole("listitem").filter({ hasText: cashier.name }).first(),
   ).toContainText("They cannot find the product list", { timeout: FIRST_LOAD_MS });
+
+  // The cashier sees it on their own account page, where the notice links.
+  await cashier.page.goto("/account#security");
+  const mine = cashier.page.getByRole("list", { name: "Support views of your account" });
+  await expect(mine.getByRole("listitem").first()).toContainText(
+    "They cannot find the product list",
+    { timeout: FIRST_LOAD_MS },
+  );
+  await expect(mine.getByRole("listitem").first()).toContainText("viewed the system as you");
+  await cashier.page.context().close();
 });

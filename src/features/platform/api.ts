@@ -22,6 +22,7 @@ export const platformKeys = {
   effective: (branchId: string | null) =>
     [...ROOT, "feature-flags", "effective", branchId] as const,
   viewAs: (query: object) => [...ROOT, "impersonation", query] as const,
+  myViews: (page: number) => [...ROOT, "impersonation", "mine", page] as const,
 };
 
 export const FEATURE_FLAGS = "/settings/feature-flags";
@@ -51,6 +52,18 @@ export const useViewAsHistory = (query: { page: number; targetUserId?: string })
     queryFn: () =>
       api.list<ImpersonationDto>("/impersonation", {
         query: { page: query.page, pageSize: HISTORY_PAGE_SIZE, targetUserId: query.targetUserId },
+      }),
+  });
+
+const MY_VIEWS_PAGE_SIZE = 10;
+
+/** OPS-08: when someone viewed the system as the signed-in user. */
+export const useMyViews = (page: number) =>
+  useQuery({
+    queryKey: platformKeys.myViews(page),
+    queryFn: () =>
+      api.list<ImpersonationDto>("/impersonation/mine", {
+        query: { page, pageSize: MY_VIEWS_PAGE_SIZE },
       }),
   });
 

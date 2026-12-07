@@ -32,6 +32,7 @@ import {
   useRevokeSession,
 } from "@/features/auth/api";
 import { PasswordInput } from "@/features/auth/password-input";
+import { MyViewsCard } from "@/features/platform/view-as";
 import { useSession } from "@/features/auth/session";
 import { formatDateTime, formatPhone, formatRelative } from "@/lib/format";
 import { describeUserAgent } from "@/lib/user-agent";
@@ -269,6 +270,7 @@ export function AccountPage() {
             )}
           </CardContent>
         </Card>
+        <MyViewsCard className="lg:col-span-2" />
       </div>
       <PinDialogForm open={pinOpen} onOpenChange={setPinOpen} hasPin={me.user.hasPin} />
       <ConfirmDialog

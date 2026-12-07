@@ -2,6 +2,7 @@
 
 import type { ImpersonationDto } from "@supershop/shared";
 import { Eye, History } from "lucide-react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,7 +12,7 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { formatDateTime } from "@/lib/format";
-import { useViewAs, useViewAsHistory } from "./api";
+import { useMyViews, useViewAs, useViewAsHistory } from "./api";
 import {
   clockText,
   emptyViewAs,
@@ -184,15 +185,19 @@ export function ViewAsBanner() {
   );
 }
 
-function SessionRow({ session }: { session: ImpersonationDto }) {
+function SessionRow({ session, who }: { session: ImpersonationDto; who?: ReactNode }) {
   return (
     <li className="flex flex-col gap-1 border-b py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">
-          {session.impersonator.name} viewed as{" "}
-          <Link href={`/settings/users/${session.target.id}`} className="underline">
-            {session.target.name}
-          </Link>
+          {who ?? (
+            <>
+              {session.impersonator.name} viewed as{" "}
+              <Link href={`/settings/users/${session.target.id}`} className="underline">
+                {session.target.name}
+              </Link>
+            </>
+          )}
         </span>
         <Badge tone={session.active ? "warning" : "neutral"}>{sessionStateText(session)}</Badge>
       </div>
@@ -201,6 +206,43 @@ function SessionRow({ session }: { session: ImpersonationDto }) {
         {formatDateTime(session.startedAt)} to {formatDateTime(session.endedAt ?? session.endsAt)}
       </p>
     </li>
+  );
+}
+
+function Pager({
+  page,
+  total,
+  pageSize,
+  onPage,
+}: {
+  page: number;
+  total: number;
+  pageSize: number;
+  onPage: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return (
+    <div className="flex items-center justify-between gap-2 pt-3 text-sm">
+      <span className="text-muted-foreground">
+        {total} session{total === 1 ? "" : "s"}
+      </span>
+      <span className="flex items-center gap-2">
+        <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+          Previous
+        </Button>
+        <span className="tabular-nums">
+          {page} / {pages}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={page >= pages}
+          onClick={() => onPage(page + 1)}
+        >
+          Next
+        </Button>
+      </span>
+    </div>
   );
 }
 
@@ -231,7 +273,6 @@ export function ViewAsHistory() {
       </>
     );
   const { data, meta } = history.data;
-  const pages = Math.max(1, Math.ceil(meta.total / meta.pageSize));
   return (
     <>
       {header}
@@ -254,35 +295,56 @@ export function ViewAsHistory() {
                 <SessionRow key={session.id} session={session} />
               ))}
             </ul>
-            <div className="flex items-center justify-between gap-2 pt-3 text-sm">
-              <span className="text-muted-foreground">
-                {meta.total} session{meta.total === 1 ? "" : "s"}
-              </span>
-              <span className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="tabular-nums">
-                  {page} / {pages}
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= pages}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Next
-                </Button>
-              </span>
-            </div>
+            <Pager page={page} total={meta.total} pageSize={meta.pageSize} onPage={setPage} />
           </CardContent>
         </Card>
       )}
     </>
+  );
+}
+
+/**
+ * OPS-08: on the person's own account page, every time support viewed the system as them
+ * (the `impersonation.started` notification links here).
+ */
+export function MyViewsCard({ className }: { className?: string }) {
+  const [page, setPage] = useState(1);
+  const views = useMyViews(page);
+  let body: ReactNode;
+  if (views.isError) body = <ErrorState error={views.error} onRetry={() => void views.refetch()} />;
+  else if (views.isPending) body = <PageSkeleton rows={2} />;
+  else if (views.data.data.length === 0)
+    body = <p className="text-sm text-muted-foreground">Nobody has viewed the system as you.</p>;
+  else
+    body = (
+      <>
+        <ul aria-label="Support views of your account">
+          {views.data.data.map((session) => (
+            <SessionRow
+              key={session.id}
+              session={session}
+              who={`${session.impersonator.name} viewed the system as you`}
+            />
+          ))}
+        </ul>
+        <Pager
+          page={page}
+          total={views.data.meta.total}
+          pageSize={views.data.meta.pageSize}
+          onPage={setPage}
+        />
+      </>
+    );
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle>Support views of your account</CardTitle>
+        <CardDescription>
+          Each time someone saw the system as you, read-only, to help. Tell your manager about any
+          you do not recognise.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>{body}</CardContent>
+    </Card>
   );
 }
