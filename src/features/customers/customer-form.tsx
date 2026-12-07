@@ -1,6 +1,12 @@
 "use client";
 
-import { normalizeBdPhone, uuidv7, type CustomerDto } from "@supershop/shared";
+import {
+  birthDateSchema,
+  businessDateOf,
+  normalizeBdPhone,
+  uuidv7,
+  type CustomerDto,
+} from "@supershop/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -27,6 +33,7 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
   const [name, setName] = useState(current?.name ?? "");
   const [phone, setPhone] = useState(current?.phone ?? "");
   const [email, setEmail] = useState(current?.email ?? "");
+  const [birthDate, setBirthDate] = useState(current?.birthDate ?? "");
   const [groupId, setGroupId] = useState(current?.group?.id ?? "");
   const [consent, setConsent] = useState(current?.marketingConsent ?? false);
   const [notes, setNotes] = useState(current?.notes ?? "");
@@ -44,6 +51,8 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
     const normalized = phone.trim() ? normalizeBdPhone(phone) : null;
     if (phone.trim() && normalized === null)
       problems.phone = "Enter a Bangladeshi mobile number, e.g. 01712 345678";
+    if (birthDate && !birthDateSchema.safeParse(birthDate).success)
+      problems.birthDate = "Enter a date of birth in the past";
     setErrors(problems);
     if (Object.keys(problems).length > 0) return;
     setFormError(null);
@@ -51,6 +60,7 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
       name: name.trim(),
       phone: normalized,
       email: email.trim() || null,
+      birthDate: birthDate || null,
       groupId: groupId || null,
       marketingConsent: consent,
       notes: notes.trim() || null,
@@ -171,6 +181,24 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
             maxLength={200}
             autoComplete="off"
             aria-invalid={errors.email ? true : undefined}
+          />
+        </Field>
+        <Field
+          id="customer-birthDate"
+          label="Date of birth"
+          hint="For birthday offers. Optional."
+          error={errors.birthDate}
+        >
+          <Input
+            id="customer-birthDate"
+            type="date"
+            value={birthDate}
+            max={businessDateOf(new Date())}
+            onChange={(event) => {
+              touch();
+              setBirthDate(event.target.value);
+            }}
+            aria-invalid={errors.birthDate ? true : undefined}
           />
         </Field>
         <Field id="customer-group" label="Group" error={errors.groupId}>
