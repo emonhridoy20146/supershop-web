@@ -127,12 +127,11 @@ test("campaign composer, launch, recipients and cancel", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Cancel campaign" }).click();
   await expect(page.getByText(`${later.name}: cancelled`)).toBeVisible();
 
-  // The list finds both.
+  // The list finds both (links on wide screens, cards that open the campaign on phones).
   await page.goto(`/marketing/campaigns?q=${stamp}`);
-  await expect(page.getByRole("link", { name }).filter({ visible: true })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: later.name }).filter({ visible: true }),
-  ).toBeVisible();
+  await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.getByText(later.name, { exact: true }).filter({ visible: true }).click();
+  await page.waitForURL(new RegExp(`/marketing/campaigns/${later.id}$`));
 
   await api.patch(`/segments/${segment.id}`, {
     name: segment.name,

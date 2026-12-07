@@ -86,6 +86,7 @@ function useCampaign(id: string) {
 /** MKT-03: every campaign, with how far it got. */
 export function CampaignsList() {
   const { can } = useSession();
+  const router = useRouter();
   const screen = useListScreen<CampaignDto>({
     screen: "marketing.campaigns",
     path: "/campaigns",
@@ -203,15 +204,11 @@ export function CampaignsList() {
             extra={screen.savedViews}
           />
         }
+        onOpen={(entry) => router.push(`/marketing/campaigns/${entry.id}`)}
         renderCard={(entry) => (
           <div className="flex flex-col gap-1">
             <div className="flex items-start justify-between gap-2">
-              <Link
-                href={`/marketing/campaigns/${entry.id}`}
-                className="font-medium hover:underline"
-              >
-                {entry.name}
-              </Link>
+              <span className="font-medium">{entry.name}</span>
               <CampaignStatus campaign={entry} />
             </div>
             <span className="text-sm text-muted-foreground">

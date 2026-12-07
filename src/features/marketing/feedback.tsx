@@ -33,7 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
-import { errorMessage, useAllBranches } from "@/features/settings/common";
+import { errorMessage, fieldErrorsOf, useAllBranches } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -57,6 +57,9 @@ import {
 const ANY = "any";
 const fromAny = (value: string) => (value === ANY ? "" : value);
 const PICKER_SIZE = 20;
+/** A dialog with one message line: the API's field message reads better than the generic one. */
+const firstProblem = (failure: unknown) =>
+  Object.values(fieldErrorsOf(failure))[0] ?? errorMessage(failure);
 const BAND_BAR = {
   promoter: "bg-success",
   passive: "bg-warning",
@@ -231,7 +234,7 @@ function RecordDialog({ branchId, onClose }: { branchId: string; onClose: () => 
                   toast.success("Feedback recorded");
                   onClose();
                 },
-                onError: (failure) => setProblem(errorMessage(failure)),
+                onError: (failure) => setProblem(firstProblem(failure)),
               },
             );
           }}

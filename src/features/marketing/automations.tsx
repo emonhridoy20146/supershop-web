@@ -67,6 +67,7 @@ const sentText = (automation: AutomationDto) =>
 /** MKT-04: messages that go out by themselves on an event. */
 export function AutomationsList() {
   const { can } = useSession();
+  const router = useRouter();
   const screen = useListScreen<AutomationDto>({
     screen: "marketing.automations",
     path: "/automations",
@@ -174,15 +175,11 @@ export function AutomationsList() {
             extra={screen.savedViews}
           />
         }
+        onOpen={(entry) => router.push(`/marketing/automations/${entry.id}`)}
         renderCard={(entry) => (
           <div className="flex flex-col gap-1">
             <div className="flex items-start justify-between gap-2">
-              <Link
-                href={`/marketing/automations/${entry.id}`}
-                className="font-medium hover:underline"
-              >
-                {entry.name}
-              </Link>
+              <span className="font-medium">{entry.name}</span>
               <StatusBadge status={entry.isActive ? "active" : "inactive"} />
             </div>
             <span className="text-sm text-muted-foreground">

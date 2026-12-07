@@ -89,6 +89,7 @@ const typeText = (segment: Pick<SegmentDto, "isDynamic">) =>
 /** MKT-02: every segment with its size and when it was last counted. */
 export function SegmentsList() {
   const { can } = useSession();
+  const router = useRouter();
   const screen = useListScreen<SegmentDto>({
     screen: "customers.segments",
     path: "/segments",
@@ -197,6 +198,7 @@ export function SegmentsList() {
             extra={screen.savedViews}
           />
         }
+        onOpen={(entry) => router.push(`/customers/segments/${entry.id}`)}
         renderCard={(entry) => (
           <div className="flex flex-col gap-1">
             <div className="flex items-start justify-between gap-2">

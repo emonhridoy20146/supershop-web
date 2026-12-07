@@ -61,6 +61,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
+import { CustomerReferrals } from "@/features/marketing/referrals";
 import { CustomerConsents } from "@/features/messaging/consents";
 import { CustomerMessages } from "@/features/messaging/message-log";
 import { errorMessage } from "@/features/settings/common";
@@ -795,6 +796,12 @@ export function CustomerPage({ id }: { id: string }) {
           { value: "overview", label: "Overview", content: <Overview customer={data} /> },
           { value: "points", label: "Points", content: <Points customer={data} /> },
           { value: "tier", label: "Tier", content: <CustomerTier customerId={data.id} /> },
+          // MKT-07: their code to share, and who brought whom.
+          {
+            value: "referrals",
+            label: "Referrals",
+            content: <CustomerReferrals customer={data} />,
+          },
           // Purchase history needs the full customer details (AUTH-14, D-083).
           ...(can("customer.view_details")
             ? [{ value: "purchases", label: "Purchases", content: <Purchases customer={data} /> }]

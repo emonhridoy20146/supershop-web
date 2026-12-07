@@ -73,7 +73,11 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
       title: "Credit (baki)",
       description: "Manager approvals over the limit and offline credit.",
     },
-    loyalty: { title: "Loyalty points", description: "How customers earn and spend points." },
+    loyalty: {
+      title: "Loyalty and referrals",
+      description:
+        "How customers earn and spend points, how membership tiers and RFM scores are worked out, and the referral programme's rewards.",
+    },
     purchasing: {
       title: "Purchasing",
       description: "Cost warnings and input VAT on supplier bills.",
@@ -107,7 +111,7 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
     sms: {
       title: "SMS",
       description:
-        "The monthly SMS budget, what one SMS part costs, and the owner's daily summary.",
+        "The monthly SMS budget, what one SMS part costs, the owner's daily summary, how fast campaigns send and how long feedback links stay open.",
     },
     pharmacy: {
       title: "Pharmacy",
@@ -718,7 +722,7 @@ function SettingRow({
                 />
               </div>
             ) : kind === "choice" ? (
-              <div className="w-full md:w-56">
+              <div className="min-w-0 flex-1 md:w-56 md:flex-none">
                 <SelectControl
                   id={id}
                   value={text}
