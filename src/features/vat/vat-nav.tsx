@@ -8,11 +8,14 @@ import {
   FileStack,
   FileText,
   ListChecks,
+  ReceiptText,
   Scale,
   ShieldCheck,
   ShoppingBag,
+  Stamp,
 } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
+import { useSession } from "@/features/auth/session";
 
 const TABS: readonly SectionTab[] = [
   {
@@ -30,8 +33,19 @@ const TABS: readonly SectionTab[] = [
   { href: "/vat/adjustments", label: "Adjustments", icon: Scale },
   { href: "/vat/notes", label: "Credit and debit notes", icon: FileText },
   { href: "/vat/coefficients", label: "Mushak 4.3", icon: Factory },
+  { href: "/vat/fiscal/receipts", label: "Fiscal receipts", icon: ReceiptText },
 ];
 
+/** INT-09: the devices are managed by whoever holds fiscal_device.manage. */
+const DEVICES_TAB: SectionTab = {
+  href: "/vat/fiscal/devices",
+  label: "Fiscal devices",
+  icon: Stamp,
+};
+
 export function VatNav() {
-  return <SectionTabs label="VAT" tabs={TABS} />;
+  const { can } = useSession();
+  return (
+    <SectionTabs label="VAT" tabs={can("fiscal_device.manage") ? [...TABS, DEVICES_TAB] : TABS} />
+  );
 }

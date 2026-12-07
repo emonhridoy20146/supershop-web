@@ -55,6 +55,11 @@ import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { saleKeys, useMoneyMutation, useSale } from "./api";
+import {
+  FiscalStampNotice,
+  FiscalStampValue,
+  fiscalReceiptsOf,
+} from "@/features/fiscal/fiscal-stamp";
 import { ApprovalDialog } from "./approval";
 import {
   RECEIPT_WIDTHS,
@@ -703,6 +708,7 @@ export function SalePage({ id }: { id: string }) {
                     were put back.
                   </Alert>
                 ) : null}
+                <FiscalStampNotice stamp={data.fiscal} docNo={data.invoiceNo} docType="sale" />
                 <SaleReview sale={data} />
                 {returnedAny ? (
                   <Alert tone="info" title="Goods were returned">
@@ -782,6 +788,21 @@ export function SalePage({ id }: { id: string }) {
                   <Row label="VAT registered">
                     {data.vatRegistered ? `Yes · BIN ${data.bin ?? "—"}` : "No"}
                   </Row>
+                  {data.fiscal ? (
+                    <Row label="Fiscal approval">
+                      <FiscalStampValue stamp={data.fiscal} docNo={data.invoiceNo} docType="sale" />
+                    </Row>
+                  ) : null}
+                  {data.fiscal && data.status === "voided" && can("vat.view") ? (
+                    <Row label="Void, fiscal">
+                      <Link
+                        href={fiscalReceiptsOf(data.invoiceNo, "void")}
+                        className="hover:underline"
+                      >
+                        Signed void document
+                      </Link>
+                    </Row>
+                  ) : null}
                   <Row label="Pricing check">
                     <span className="font-mono text-xs">{data.pricingHash.slice(0, 16)}</span>
                   </Row>

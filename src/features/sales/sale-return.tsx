@@ -31,6 +31,7 @@ import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FiscalStampNotice, FiscalStampValue } from "@/features/fiscal/fiscal-stamp";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
@@ -459,6 +460,21 @@ export function SaleReturnPage({ id }: { id: string }) {
           ),
         },
         { label: "Refunded", value: <Money value={paisa(data.refundPaisa)} /> },
+        ...(data.fiscal
+          ? [
+              {
+                label: "Fiscal approval",
+                value: (
+                  <FiscalStampValue
+                    stamp={data.fiscal}
+                    docNo={data.number}
+                    docType="return"
+                    compact
+                  />
+                ),
+              },
+            ]
+          : []),
       ]}
       tabs={[
         {
@@ -466,6 +482,7 @@ export function SaleReturnPage({ id }: { id: string }) {
           label: "Items",
           content: (
             <div className="flex flex-col gap-4">
+              <FiscalStampNotice stamp={data.fiscal} docNo={data.number} docType="return" />
               <p className="text-sm">
                 <span className="text-muted-foreground">Reason: </span>
                 {data.reason}
