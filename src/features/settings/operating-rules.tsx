@@ -109,6 +109,11 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
       description:
         "The monthly SMS budget, what one SMS part costs, and the owner's daily summary.",
     },
+    pharmacy: {
+      title: "Pharmacy",
+      description:
+        "Whether a branch sells medicines, how long a prescription stays valid, shelf life on receipt and returns of medicines.",
+    },
   };
 
 const GROUP_ORDER: readonly SettingGroup[] = [
@@ -124,6 +129,7 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "online",
   "hr",
   "sms",
+  "pharmacy",
 ];
 
 type Kind =
