@@ -91,6 +91,10 @@ function Footer() {
           <Link href="/policies" className="underline hover:text-foreground">
             Returns, refunds and delivery terms
           </Link>
+          {" · "}
+          <Link href="/membership" className="underline hover:text-foreground">
+            Membership levels
+          </Link>
         </p>
       </div>
     </footer>

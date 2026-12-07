@@ -44,6 +44,7 @@ const TRACKING_TAB = /^Tracking/;
  * does not. https://regex101.com/?regex=%5ECourier
  */
 const COURIER_CHOICE = /^Courier/;
+const ZONE_FEE_PAISA = 3_000;
 /**
  * Any visible text, to pick a shop button: "Main branch" matches, "" does not.
  * https://regex101.com/?regex=%5CS
@@ -276,6 +277,17 @@ test("a shopper outside the delivery areas sends the order by courier", async ({
   if (!branchId) throw new Error("The owner has no branch");
   await api.put("/settings/online.enabled", { value: true, branchId });
   await api.put("/settings/online.couriers", { value: ["steadfast"], branchId });
+  // Home delivery reaches one area only, so the shopper's area is outside it.
+  const stamp = String(Date.now());
+  await api.post("/delivery-zones", {
+    id: uuidv7(),
+    branchId,
+    name: `E2E near ${stamp}`,
+    areas: [`E2E near ${stamp}`],
+    postcodes: [],
+    feePaisa: ZONE_FEE_PAISA,
+    minOrderPaisa: 0,
+  });
   const [product] = await api.get<{ slug: string }[]>(
     `/products?q=${encodeURIComponent(name)}&pageSize=1`,
   );

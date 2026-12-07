@@ -12,6 +12,8 @@ const PUBLIC_PATHS = new Set([
   "/sign-in",
   "/cart",
   "/policies",
+  // The shop's membership levels (MKT-01): public, like the terms.
+  "/membership",
   "/supplier/login",
   "/b2b/sign-in",
   // The staff service worker caches it at install; it must load without a session.

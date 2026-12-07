@@ -50,6 +50,7 @@ import { AddressSearch } from "./address-search";
 import { payPath } from "@/features/orders/online-payment";
 import { BranchGate } from "./catalog";
 import { useStore } from "./store-state";
+import { courierNote, defaultFulfilment, offersCourier } from "./membership-model";
 
 export interface CheckoutForm {
   readonly fulfilment: OrderFulfilment;
@@ -216,7 +217,7 @@ function Checkout({ contactName }: { contactName: string }) {
   const slots = useStoreSlots(branch?.id ?? null);
   const canDeliver = (branch?.zones ?? 0) > 0;
   const [form, setForm] = useState<CheckoutForm>({
-    fulfilment: canDeliver || !branch?.pickup ? "delivery" : "pickup",
+    fulfilment: defaultFulfilment(branch),
     address: EMPTY_ADDRESS,
     speed: "scheduled",
     slot: "",
@@ -322,8 +323,8 @@ function Checkout({ contactName }: { contactName: string }) {
                   {
                     value: "courier",
                     label: "Courier",
-                    note: "Outside our delivery areas, anywhere in Bangladesh",
-                    off: false,
+                    note: courierNote(branch),
+                    off: !offersCourier(branch),
                   },
                 ] as const
               ).map((option) => (
@@ -644,7 +645,7 @@ function Checkout({ contactName }: { contactName: string }) {
               quote={shown}
               refreshing={quote.isFetching}
               fulfilment={form.fulfilment}
-              onCourier={() => set({ fulfilment: "courier" })}
+              onCourier={offersCourier(branch) ? () => set({ fulfilment: "courier" }) : null}
             />
           ) : null}
           {refused.length > 0 ? (
@@ -692,8 +693,8 @@ function Review({
   quote: StoreQuoteDto;
   refreshing: boolean;
   fulfilment: OrderFulfilment;
-  /** ONL-18: the address is outside the delivery areas; send it by courier instead. */
-  onCourier: () => void;
+  /** ONL-18: the address is outside the delivery areas; send it by courier instead (if one ships). */
+  onCourier: (() => void) | null;
 }) {
   const pickup = fulfilment === "pickup";
   const outsideZones =
@@ -723,7 +724,7 @@ function Review({
               <li key={`${entry.code}-${entry.variantId ?? ""}`}>{entry.message}</li>
             ))}
           </ul>
-          {outsideZones ? (
+          {outsideZones && onCourier ? (
             <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onCourier}>
               Send it by courier instead
             </Button>

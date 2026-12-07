@@ -13,6 +13,7 @@ import type {
   StoreProductDto,
   StoreQuoteDto,
   StoreSlotDto,
+  StoreTierDto,
   StoreZoneDto,
   SubstitutionPreference,
 } from "@supershop/shared";
@@ -94,6 +95,14 @@ export function useStoreRecommendations(branchId: string | null, productId: stri
       }),
     enabled: branchId !== null,
     staleTime: 5 * 60_000,
+  });
+}
+
+/** MKT-01: the shop's membership levels, for its public membership page. */
+export function useStoreTiers() {
+  return useQuery({
+    queryKey: ["store", "tiers"] as const,
+    queryFn: () => api.get<StoreTierDto[]>("/store/tiers", NO_BRANCH),
   });
 }
 

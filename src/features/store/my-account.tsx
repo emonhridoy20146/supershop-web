@@ -22,6 +22,7 @@ import { useLogout, useMe } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { MySchedules } from "@/features/schedules/customer";
 import { MyTickets } from "@/features/service/customer";
+import { MembershipCard } from "./membership";
 
 /** AUTH-04: the signed-in customer's own details, and signing out. */
 export function MyAccount() {
@@ -200,10 +201,11 @@ function Balances() {
   if (account.isPending) return <PageSkeleton rows={2} />;
   if (account.isError)
     return <ErrorState error={account.error} onRetry={() => void account.refetch()} />;
-  const { points, credit } = account.data;
-  if (!points.enabled && !credit) return null;
+  const { points, credit, membership } = account.data;
+  if (!points.enabled && !credit && !membership?.enabled) return null;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      {membership?.enabled ? <MembershipCard membership={membership} /> : null}
       {points.enabled ? (
         <Card>
           <CardHeader>
