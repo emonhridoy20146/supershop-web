@@ -301,3 +301,44 @@ describe("delivery appointments (SUP-16)", () => {
     });
   });
 });
+
+describe("online payment set-up (INT-01, INT-02, D-170)", () => {
+  const merchant = {
+    tag: "26",
+    guid: "bd.com.example",
+    merchantId: "M12345",
+    mcc: "5411",
+    merchantName: "SuperShop",
+    city: "Rajshahi",
+    callback: true,
+  };
+
+  it("edits the gateways as a list and the QR merchant as an account or nothing", () => {
+    expect(kindOf("payments.onlineGateways", [])).toBe("gateways");
+    expect(kindOf("payments.banglaQrMerchant", null)).toBe("qrMerchant");
+    expect(
+      parseSettingInput("payments.onlineGateways", "gateways", "", null, ["bkash", "nagad"]),
+    ).toEqual({ value: ["bkash", "nagad"] });
+    expect(parseSettingInput("payments.banglaQrMerchant", "qrMerchant", "", null, null)).toEqual({
+      value: null,
+    });
+    expect(
+      parseSettingInput("payments.banglaQrMerchant", "qrMerchant", "", null, merchant).error,
+    ).toBeUndefined();
+  });
+
+  it("names the merchant field that is wrong", () => {
+    expect(
+      parseSettingInput("payments.banglaQrMerchant", "qrMerchant", "", null, {
+        ...merchant,
+        mcc: "54",
+      }).error,
+    ).toBe("Category code: Four digits");
+    expect(
+      parseSettingInput("payments.banglaQrMerchant", "qrMerchant", "", null, {
+        ...merchant,
+        tag: "70",
+      }).error,
+    ).toBe("Account tag: A tag from 26 to 51");
+  });
+});

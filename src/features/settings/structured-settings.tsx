@@ -20,6 +20,10 @@ import {
   type ColdMonitoringConfig,
   type DispatchCheckConfig,
   type ProductionPlanningConfig,
+  PAYMENT_GATEWAY_LABELS,
+  PAYMENT_GATEWAYS,
+  type BanglaQrMerchant,
+  type PaymentGateway,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
@@ -885,6 +889,167 @@ export function ProductionPlanningEditor({
           }}
         />
       </label>
+    </div>
+  );
+}
+
+const GATEWAY_LABELS: Readonly<Record<PaymentGateway, string>> = {
+  ...PAYMENT_GATEWAY_LABELS,
+  sslcommerz: "SSLCOMMERZ (cards and banks)",
+};
+
+/** INT-01 (D-170): the gateways a shopper may pay an online order through; none turns it off. */
+export function GatewaysEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: readonly PaymentGateway[];
+  onChange: (value: PaymentGateway[]) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <fieldset id={id} className="grid grid-cols-1 gap-1 sm:grid-cols-3">
+      <legend className="sr-only">Online payment gateways</legend>
+      {PAYMENT_GATEWAYS.map((gateway) => (
+        <label
+          key={gateway}
+          className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent/50"
+        >
+          <Checkbox
+            checked={value.includes(gateway)}
+            disabled={disabled}
+            onCheckedChange={(next) =>
+              onChange(
+                next === true
+                  ? PAYMENT_GATEWAYS.filter((entry) => entry === gateway || value.includes(entry))
+                  : value.filter((entry) => entry !== gateway),
+              )
+            }
+          />
+          {GATEWAY_LABELS[gateway]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** A new merchant account: the acquirer fills in the rest. */
+const NEW_QR_MERCHANT: BanglaQrMerchant = {
+  tag: "26",
+  guid: "",
+  merchantId: "",
+  mcc: "5411",
+  merchantName: "",
+  city: "",
+  callback: true,
+};
+
+type QrTextField = Exclude<keyof BanglaQrMerchant, "callback">;
+
+const QR_FIELDS: readonly {
+  key: QrTextField;
+  label: string;
+  hint: string;
+  maxLength: number;
+  mono?: boolean;
+}[] = [
+  {
+    key: "merchantName",
+    label: "Merchant name",
+    hint: "As the payer's app shows it",
+    maxLength: 25,
+  },
+  { key: "city", label: "City", hint: "Up to 15 letters", maxLength: 15 },
+  { key: "merchantId", label: "Merchant id", hint: "From the acquirer", maxLength: 25, mono: true },
+  {
+    key: "mcc",
+    label: "Category code (MCC)",
+    hint: "5411 for a grocery",
+    maxLength: 4,
+    mono: true,
+  },
+  {
+    key: "tag",
+    label: "Account tag",
+    hint: "26 to 51, from the acquirer",
+    maxLength: 2,
+    mono: true,
+  },
+  {
+    key: "guid",
+    label: "Acquirer id (GUID)",
+    hint: "From the acquirer",
+    maxLength: 32,
+    mono: true,
+  },
+];
+
+/**
+ * INT-02, POS-25 (D-170): the merchant account dynamic Bangla QR codes pay into. Off, the counters
+ * show the static QR picture and the cashier types the payment's reference.
+ */
+export function QrMerchantEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: BanglaQrMerchant | null;
+  onChange: (value: BanglaQrMerchant | null) => void;
+  disabled?: boolean;
+}) {
+  const set = (patch: Partial<BanglaQrMerchant>) =>
+    onChange({ ...(value ?? NEW_QR_MERCHANT), ...patch });
+  return (
+    <div id={id} className="flex w-full flex-col gap-3">
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <Switch
+          checked={value !== null}
+          disabled={disabled}
+          onCheckedChange={(checked) => onChange(checked ? (value ?? NEW_QR_MERCHANT) : null)}
+        />
+        Show a dynamic QR with the bill amount at the counters
+      </label>
+      {value ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {QR_FIELDS.map((field) => (
+              <label key={field.key} className="flex flex-col gap-1 text-sm">
+                {field.label}
+                <Input
+                  value={value[field.key]}
+                  maxLength={field.maxLength}
+                  autoComplete="off"
+                  disabled={disabled}
+                  className={cn(field.mono && "font-mono")}
+                  onChange={(event) => set({ [field.key]: event.target.value })}
+                />
+                <span className="text-xs text-muted-foreground">{field.hint}</span>
+              </label>
+            ))}
+          </div>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <Switch
+              checked={value.callback}
+              disabled={disabled}
+              onCheckedChange={(callback) => set({ callback })}
+              className="mt-0.5"
+            />
+            <span className="flex flex-col gap-0.5">
+              The acquirer confirms each payment to us
+              <span className="text-xs text-muted-foreground">
+                On: the till sees the payment by itself and only a supervisor can confirm one by
+                hand. Off: the cashier confirms each with the transaction id the payer&apos;s app
+                shows.
+              </span>
+            </span>
+          </label>
+        </>
+      ) : null}
     </div>
   );
 }

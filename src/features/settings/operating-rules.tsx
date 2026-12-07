@@ -24,6 +24,9 @@ import {
   formatTemperature,
   type MatchTolerance,
   type RailLimits,
+  PAYMENT_GATEWAY_LABELS,
+  type BanglaQrMerchant,
+  type PaymentGateway,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, RotateCcw } from "lucide-react";
@@ -60,6 +63,8 @@ import {
   type Geofence,
   QrImagesEditor,
   type QrImage,
+  GatewaysEditor,
+  QrMerchantEditor,
 } from "./structured-settings";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -158,7 +163,9 @@ type Kind =
   | "dock"
   | "coldMonitoring"
   | "coldDispatch"
-  | "productionPlanning";
+  | "productionPlanning"
+  | "gateways"
+  | "qrMerchant";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -209,6 +216,8 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "hr.clockInGeofence") return "geofence";
   if (key === "purchasing.farmGradeFactorsBp") return "grades";
   if (key === "payments.railLimits") return "railLimits";
+  if (key === "payments.onlineGateways") return "gateways";
+  if (key === "payments.banglaQrMerchant") return "qrMerchant";
   if (key === "purchasing.matchTolerance") return "matchTolerance";
   if (key === "purchasing.dock") return "dock";
   if (key === "inventory.coldMonitoring") return "coldMonitoring";
@@ -248,6 +257,8 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "coldMonitoring",
   "coldDispatch",
   "productionPlanning",
+  "gateways",
+  "qrMerchant",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -295,6 +306,16 @@ const CHOICES: Readonly<Record<string, readonly { value: string; label: string }
     { value: "quarantine", label: "Quarantine them" },
     { value: "block", label: "Refuse to post" },
   ],
+};
+
+/** The merchant account's fields, to name the one the schema refused. */
+const QR_FIELD_LABELS: Readonly<Record<string, string>> = {
+  tag: "Account tag",
+  guid: "Acquirer id",
+  merchantId: "Merchant id",
+  mcc: "Category code",
+  merchantName: "Merchant name",
+  city: "City",
 };
 
 /** The value typed in the editor, as the setting stores it; an error message when it is not valid. */
@@ -347,6 +368,12 @@ export function parseSettingInput(
       };
     if (kind === "grades") return { error: "Write each grade as a percentage from 0 to 200" };
     if (kind === "railLimits") return { error: "Enter all three amounts" };
+    if (kind === "qrMerchant") {
+      const field = String(issue?.path[0] ?? "");
+      return {
+        error: `${QR_FIELD_LABELS[field] ?? "Merchant account"}: ${issue?.message ?? "check it"}`,
+      };
+    }
     if (kind === "matchTolerance")
       return { error: "A cost tolerance of 0 to 50 % and an amount, or 0" };
     if (kind === "dock")
@@ -430,6 +457,18 @@ function show(setting: SettingDto, value: unknown) {
   if (kind === "railLimits") {
     const limits = value as RailLimits;
     return `RTGS from ${formatBDT(paisa(limits.rtgsMinPaisa))} · NPSB up to ${formatBDT(paisa(limits.npsbMaxPaisa))} · BEFTN up to ${formatBDT(paisa(limits.beftnMaxPaisa))}`;
+  }
+  if (kind === "gateways") {
+    const gateways = value as PaymentGateway[];
+    return gateways.length === 0
+      ? "None: online payment is off"
+      : gateways.map((gateway) => PAYMENT_GATEWAY_LABELS[gateway]).join(", ");
+  }
+  if (kind === "qrMerchant") {
+    const merchant = value as BanglaQrMerchant | null;
+    return merchant
+      ? `${merchant.merchantName} · ${merchant.merchantId}${merchant.callback ? " · confirmed by the acquirer" : ""}`
+      : "Off: the static QR picture";
   }
   if (kind === "images" || kind === "qrImages") {
     const count = (value as unknown[]).length;
@@ -680,6 +719,26 @@ function SettingRow({
               <RailLimitsEditor
                 id={id}
                 value={structured as RailLimits}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "gateways" ? (
+              <GatewaysEditor
+                id={id}
+                value={structured as PaymentGateway[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "qrMerchant" ? (
+              <QrMerchantEditor
+                id={id}
+                value={structured as BanglaQrMerchant | null}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

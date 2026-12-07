@@ -157,3 +157,46 @@ test("refund, settle and reconcile a gateway payment", async ({ page, browser })
     await api.put("/settings/payments.onlineGateways", { value: [], branchId });
   }
 });
+
+test("the gateways and the Bangla QR merchant are set on the rules page", async ({ page }) => {
+  const setup = await setUp(page);
+  const { api } = setup;
+  try {
+    await page.goto("/settings/rules");
+    const gateways = page
+      .getByRole("listitem")
+      .filter({ has: page.getByText("Online payment gateways", { exact: true }) });
+    await gateways.getByRole("checkbox", { name: "Nagad" }).check();
+    await gateways.getByRole("button", { name: "Save" }).click();
+    await expect(gateways.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    const qr = page
+      .getByRole("listitem")
+      .filter({ has: page.getByText("Dynamic Bangla QR merchant account", { exact: true }) });
+    await qr.getByRole("switch", { name: "Show a dynamic QR with the bill amount" }).click();
+    await qr.getByLabel("Merchant name").fill("E2E Shop");
+    await qr.getByLabel("City").fill("Rajshahi");
+    await qr.getByLabel("Merchant id").fill("E2EM12345");
+    await qr.getByLabel("Acquirer id (GUID)").fill("bd.com.e2e");
+    await qr.getByLabel("Category code (MCC)").fill("54");
+    await qr.getByRole("button", { name: "Save" }).click();
+    await expect(qr.getByText("Category code: Four digits")).toBeVisible();
+    await qr.getByLabel("Category code (MCC)").fill("5411");
+    await qr.getByRole("button", { name: "Save" }).click();
+    await expect(qr.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await page.reload();
+    await expect(gateways.getByRole("checkbox", { name: "Nagad" })).toBeChecked();
+    await expect(
+      qr.getByRole("switch", { name: "Show a dynamic QR with the bill amount" }),
+    ).toBeChecked();
+    await expect(qr.getByLabel("Merchant id")).toHaveValue("E2EM12345");
+  } finally {
+    await api.put("/settings/payments.onlineGateways", { value: [] });
+    await api.put("/settings/payments.banglaQrMerchant", { value: null });
+    await api.put("/settings/payments.onlineGateways", {
+      value: [],
+      branchId: setup.branchId,
+    });
+  }
+});
