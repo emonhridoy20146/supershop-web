@@ -1,6 +1,6 @@
 "use client";
 
-import type { StoreCategoryDto } from "@supershop/shared";
+import type { StoreCategoryDto, StoreProductCardDto } from "@supershop/shared";
 import { ChevronLeft, ChevronRight, MapPin, Store, Tag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,7 +15,8 @@ import {
   STORE_PAGE_SIZE,
   useStoreBanners,
   useStoreCategories,
-  useStoreFeatured,
+  useStoreHome,
+  useStoreRecommendations,
   useStoreProduct,
   useStoreProducts,
 } from "./api";
@@ -210,7 +211,7 @@ function Browse({ categoryId }: { categoryId: string | null }) {
       {!categoryId && !params.q && params.page === 1 ? (
         <>
           <HomeBanners />
-          <Featured />
+          <HomeSections />
         </>
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -475,6 +476,7 @@ function ProductDetail({ slug }: { slug: string }) {
           ) : null}
         </div>
       </div>
+      <BoughtTogether productId={data.productId} />
       <CartBar count={store.count} totalPaisa={store.subtotalPaisa} href="/cart" />
     </div>
   );
@@ -524,18 +526,23 @@ function HomeBanners() {
   );
 }
 
-/** ONL-13: products the shop puts forward, in a row that scrolls sideways. */
-function Featured() {
+/** A row of product cards that scrolls sideways (featured, buy again, bought together). */
+function ProductRow({
+  id,
+  title,
+  cards,
+}: {
+  id: string;
+  title: string;
+  cards: readonly StoreProductCardDto[];
+}) {
   const store = useStore();
-  const featured = useStoreFeatured(store.branch?.id ?? null);
-  const cards = featured.data ?? [];
-  if (cards.length === 0) return null;
   return (
-    <section aria-labelledby="featured" className="flex flex-col gap-2">
-      <h2 id="featured" className="text-lg font-semibold">
-        Featured
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
+      <h2 id={id} className="text-lg font-semibold">
+        {title}
       </h2>
-      <div className="-mx-4 overflow-x-auto px-4 pb-1">
+      <div className="relative -mx-4 overflow-x-auto px-4 pb-1">
         <ul className="flex gap-3">
           {cards.map((card) => {
             const item = itemOfCard(card);
@@ -554,4 +561,54 @@ function Featured() {
       </div>
     </section>
   );
+}
+
+/** How many cards a loading row shows. */
+const ROW_SKELETONS = 4;
+
+/**
+ * ONL-13, ONL-16 (D-172): the home page's rows — for a signed-in customer "Buy again" and
+ * "Picked for you" first, then popular at this shop and featured.
+ */
+function HomeSections() {
+  const store = useStore();
+  const home = useStoreHome(store.branch?.id ?? null, store.customer !== null);
+  if (home.isPending)
+    return (
+      <div className="flex gap-3 overflow-hidden" aria-busy="true" aria-label="Loading suggestions">
+        {Array.from({ length: ROW_SKELETONS }, (_, index) => (
+          <Skeleton key={index} className="h-56 w-40 shrink-0 sm:w-48" />
+        ))}
+      </div>
+    );
+  if (home.isError)
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        Suggestions did not load.
+        <Button variant="outline" size="sm" onClick={() => void home.refetch()}>
+          Try again
+        </Button>
+      </p>
+    );
+  return (
+    <>
+      {home.data.sections.map((section) => (
+        <ProductRow
+          key={section.key}
+          id={`home-${section.key}`}
+          title={section.title}
+          cards={section.products}
+        />
+      ))}
+    </>
+  );
+}
+
+/** ONL-16 (D-172): what other shoppers bought with this product here. */
+function BoughtTogether({ productId }: { productId: string }) {
+  const store = useStore();
+  const together = useStoreRecommendations(store.branch?.id ?? null, productId);
+  const cards = together.data ?? [];
+  if (cards.length === 0) return null;
+  return <ProductRow id="bought-together" title="Frequently bought together" cards={cards} />;
 }

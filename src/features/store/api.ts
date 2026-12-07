@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  StoreHomeDto,
   StoreAccountDto,
   StoreBannerDto,
   StoreInfoDto,
@@ -65,12 +66,32 @@ export function useStoreBanners() {
   });
 }
 
-/** ONL-13: the featured products, in the order set, that the branch sells online. */
-export function useStoreFeatured(branchId: string | null) {
+/**
+ * ONL-16 (D-172): the home page's rows — buy again and picked for you for a signed-in customer,
+ * then popular at this shop and featured. Empty rows are left out by the API.
+ */
+export function useStoreHome(branchId: string | null, signedIn: boolean) {
   return useQuery({
-    queryKey: ["store", "featured", branchId ?? ""] as const,
+    queryKey: ["store", "home", branchId ?? "", signedIn] as const,
     queryFn: () =>
-      api.get<StoreProductCardDto[]>("/store/featured", { ...NO_BRANCH, query: { branchId } }),
+      api.get<StoreHomeDto>(signedIn ? "/store/home/for-me" : "/store/home", {
+        ...NO_BRANCH,
+        query: { branchId },
+      }),
+    enabled: branchId !== null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** ONL-16 (D-172): products often bought with this one at the branch. */
+export function useStoreRecommendations(branchId: string | null, productId: string) {
+  return useQuery({
+    queryKey: ["store", "recommendations", branchId ?? "", productId] as const,
+    queryFn: () =>
+      api.get<StoreProductCardDto[]>("/store/recommendations", {
+        ...NO_BRANCH,
+        query: { branchId, productId },
+      }),
     enabled: branchId !== null,
     staleTime: 5 * 60_000,
   });
