@@ -6,6 +6,7 @@ import {
   againstShelf,
   emptyPriceList,
   priceListBody,
+  allowsFractionOf,
   priceListForm,
   priceListProblems,
   removeRow,
@@ -103,6 +104,26 @@ describe("price lists (B2B-02)", () => {
       ],
     } as unknown as B2bPriceListDto);
     expect(form.rows[0]).toMatchObject({ minQtyMilli: 0, price: LIST_PAISA, allowsFraction: true });
+    const pieces = priceListForm({
+      name: "Wholesale",
+      validFrom: null,
+      validTo: null,
+      notes: null,
+      items: [
+        {
+          variantId: "soap",
+          sku: "SOAP",
+          name: "Soap",
+          minQtyMilli: 0,
+          pricePaisa: LIST_PAISA,
+          shelfPricePaisa: SHELF_PAISA,
+          unitCode: "pc",
+          saleType: "piece",
+        },
+      ],
+    } as unknown as B2bPriceListDto);
+    expect(pieces.rows[0]).toMatchObject({ unitCode: "pc", allowsFraction: false });
+    expect(allowsFractionOf("weight")).toBe(true);
     expect(againstShelf({ pricePaisa: LIST_PAISA, shelfPricePaisa: SHELF_PAISA })).toBe("below");
     expect(againstShelf({ pricePaisa: SHELF_PAISA, shelfPricePaisa: SHELF_PAISA })).toBe("same");
   });

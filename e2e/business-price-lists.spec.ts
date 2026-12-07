@@ -5,8 +5,8 @@ import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flo
 
 /**
  * Task 7.21 (B2B-02): price lists. The owner makes a list with a product below its shelf price
- * and a quantity break; a break without its quantity is refused; the list page compares each
- * price with the shelf; the break price is edited; the list is turned off.
+ * and a quantity break; a break without its quantity is refused; the list page shows the break in
+ * the product's unit and compares each price with the shelf; the break price is edited; the list is turned off.
  */
 test.beforeEach(requirePassword);
 
@@ -51,9 +51,12 @@ test("a price list with a quantity break is made, edited and turned off", async 
   });
   const prices = page.getByRole("table", { name: "Prices" });
   await expect(prices).toContainText("From the first unit");
-  await expect(prices).toContainText(`From ${BREAK_QTY}`);
   await expect(prices.getByText("Below shelf")).toHaveCount(PRICE_ROWS);
   const listId = page.url().split("/").pop() ?? "";
+  // Each break is in the product's own unit (the soap is sold by the piece).
+  const made = await api.get<B2bPriceListDto>(`/b2b/price-lists/${listId}`);
+  expect(made.items[0]).toMatchObject({ saleType: "piece" });
+  await expect(prices).toContainText(`From ${BREAK_QTY} ${made.items[0]?.unitCode ?? ""}`);
 
   await page.getByRole("link", { name: "Edit prices" }).click();
   await page.getByLabel(`Break price of ${name}`).fill(NEW_BREAK_TAKA);

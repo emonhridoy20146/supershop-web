@@ -208,9 +208,10 @@ function ShelfBadge({
   return <Badge tone={SHELF_TONES[where]}>{SHELF_LABELS[where]}</Badge>;
 }
 
-/** "From the first unit" or "From 10". */
-function fromText(minQtyMilli: number): string {
-  return minQtyMilli === 0 ? "From the first unit" : `From ${formatQty(milliQty(minQtyMilli))}`;
+/** "From the first unit" or "From 10 kg". */
+function fromText(minQtyMilli: number, unitCode: string | undefined): string {
+  if (minQtyMilli === 0) return "From the first unit";
+  return `From ${formatQty(milliQty(minQtyMilli))}${unitCode ? ` ${unitCode}` : ""}`;
 }
 
 export function PriceListPage({ id }: { id: string }) {
@@ -313,7 +314,7 @@ function PriceListDocument({ list }: { list: B2bPriceListDto }) {
                           </span>
                         </span>
                       </TableCell>
-                      <TableCell>{fromText(item.minQtyMilli)}</TableCell>
+                      <TableCell>{fromText(item.minQtyMilli, item.unitCode)}</TableCell>
                       <TableCell className="text-right">
                         <Money value={paisa(item.pricePaisa)} />
                       </TableCell>

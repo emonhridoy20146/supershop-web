@@ -4,6 +4,7 @@ import {
   type B2bPriceListDto,
   type CatalogSearchResultDto,
   type Paisa,
+  type SaleType,
 } from "@supershop/shared";
 
 /** One price of the list: the first row of a product starts at 0, later rows are breaks. */
@@ -35,7 +36,10 @@ export const emptyPriceList: PriceListForm = {
   rows: [],
 };
 
-/** Rows of a saved list: the API does not say the unit, so any quantity is typed. */
+/** A product sold by the piece takes whole quantities only; weight and volume take fractions. */
+export const allowsFractionOf = (saleType: SaleType | undefined) => saleType !== "piece";
+
+/** Rows of a saved list, each in its product's unit. */
 export function priceListForm(list: B2bPriceListDto): PriceListForm {
   return {
     name: list.name,
@@ -47,8 +51,8 @@ export function priceListForm(list: B2bPriceListDto): PriceListForm {
       variantId: item.variantId,
       sku: item.sku,
       name: item.name,
-      unitCode: "",
-      allowsFraction: true,
+      unitCode: item.unitCode ?? "",
+      allowsFraction: allowsFractionOf(item.saleType),
       shelfPricePaisa: item.shelfPricePaisa,
       minQtyMilli: item.minQtyMilli,
       price: paisa(item.pricePaisa),
@@ -72,7 +76,7 @@ export function addProduct(rows: readonly PriceRow[], item: CatalogSearchResultD
       sku: item.sku,
       name: searchName(item),
       unitCode: item.unitCode,
-      allowsFraction: item.saleType !== "piece",
+      allowsFraction: allowsFractionOf(item.saleType),
       shelfPricePaisa: item.pricePaisa,
       minQtyMilli: 0,
       price: paisa(item.pricePaisa),
