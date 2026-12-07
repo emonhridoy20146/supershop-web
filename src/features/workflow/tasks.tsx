@@ -105,7 +105,7 @@ import {
   type TaskForm,
   type TemplateForm,
 } from "./model";
-import { PersonPicker } from "./people";
+import { canFindPeople, PersonPicker } from "./people";
 import { fieldErrorsOf } from "./rules";
 
 const taskRoute = (id: string) => `/tasks/${id}`;
@@ -458,7 +458,7 @@ function AssigneeFields({
           }
           options={[
             { value: "role", label: "Anyone with a role" },
-            ...(can("user.view") ? [{ value: "user", label: "One person" }] : []),
+            ...(canFindPeople(can) ? [{ value: "user", label: "One person" }] : []),
             { value: "none", label: "Nobody yet" },
           ]}
           placeholder="Choose"

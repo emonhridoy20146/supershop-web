@@ -37,7 +37,7 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate } from "@/lib/format";
 import { useWorkflowMutation, workflowKeys } from "./api";
 import { DELEGATION_STATE, delegationState } from "./model";
-import { PersonPicker, type PersonRef } from "./people";
+import { canFindPeople, PersonPicker, type PersonRef } from "./people";
 import { fieldErrorsOf } from "./rules";
 
 const docTypesText = (docTypes: readonly WorkflowDocType[]) =>
@@ -356,7 +356,9 @@ function DelegationDialog({
             required
             error={error("toUserId")}
             hint={
-              can("user.view") ? undefined : "Finding people needs the “View users” permission."
+              canFindPeople(can)
+                ? undefined
+                : "Finding people needs the “View approvals” permission."
             }
           >
             <PersonPicker

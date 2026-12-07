@@ -1,6 +1,6 @@
 "use client";
 
-import type { UserListItemDto } from "@supershop/shared";
+import type { Permission, UserDirectoryEntryDto } from "@supershop/shared";
 import { X } from "lucide-react";
 import { EntityPicker } from "@/components/entity-picker";
 import { Button } from "@/components/ui/button";
@@ -13,16 +13,26 @@ const PEOPLE_SEARCH_SIZE = 20;
 export interface PersonRef {
   readonly id: string;
   readonly name: string;
+  /** Tells two people of the same name apart in the picker. */
+  readonly username?: string | null;
 }
 
+/** The colleague directory (D-167) answers holders of either permission. */
+export const canFindPeople = (can: (...permissions: Permission[]) => boolean): boolean =>
+  can("task.view") || can("approval.view");
+
+/** Active colleagues who share a branch with the caller (D-167). */
 export const searchPeople = async (q: string): Promise<PersonRef[]> =>
   (
-    await api.list<UserListItemDto>("/users", {
-      query: { q, status: "active", pageSize: PEOPLE_SEARCH_SIZE, sort: "name" },
+    await api.list<UserDirectoryEntryDto>("/users/directory", {
+      query: { q, pageSize: PEOPLE_SEARCH_SIZE },
     })
-  ).data.map((user) => ({ id: user.id, name: user.name }));
+  ).data.map((user) => ({ id: user.id, name: user.name, username: user.username }));
 
-/** One active user, found by name (needs `user.view`). */
+const optionText = (person: PersonRef): string =>
+  person.username ? `${person.name} · ${person.username}` : person.name;
+
+/** One active colleague, found by name or username (the colleague directory, D-167). */
 export function PersonPicker({
   id,
   value,
@@ -43,10 +53,10 @@ export function PersonPicker({
       onChange={onChange}
       search={searchPeople}
       getKey={(person) => person.id}
-      renderOption={(person) => person.name}
+      renderOption={optionText}
       renderValue={(person) => person.name}
       placeholder={placeholder}
-      queryKey={["users", "search"]}
+      queryKey={["users", "directory"]}
       invalid={invalid}
     />
   );
@@ -90,7 +100,7 @@ export function PeopleField({
           ))}
         </ul>
       ) : null}
-      {can("user.view") ? (
+      {canFindPeople(can) ? (
         <PersonPicker
           id={id}
           value={null}
@@ -103,7 +113,7 @@ export function PeopleField({
         />
       ) : (
         <p className="text-sm text-muted-foreground">
-          Naming people needs the “View users” permission; choose roles instead.
+          Naming people needs the “View tasks” or “View approvals” permission; choose roles instead.
         </p>
       )}
     </div>

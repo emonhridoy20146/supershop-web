@@ -204,6 +204,16 @@ test("two-level PO approval, comments with mentions, tasks, checklists, delegati
   // The mentioned approver reads it on the document's activity page.
   await first.page.goto(`/activity/purchase_order/${order.id}`);
   await expect(first.page.getByText(comment)).toBeVisible();
+  // They cannot list users, yet find a colleague through the directory (D-167) and reply.
+  const reply = `Slot confirmed for Tuesday ${stamp}`;
+  const replyBox = first.page.getByLabel("Add a comment").first();
+  await replyBox.fill(reply);
+  await first.page.getByRole("combobox").filter({ hasText: "@ Mention someone" }).first().click();
+  await first.page.getByPlaceholder("Search…").fill(second.name);
+  await first.page.getByRole("option", { name: second.name }).first().click();
+  expect(await replyBox.inputValue()).toContain(`@${second.name}`);
+  await first.page.getByRole("button", { name: "Post" }).first().click();
+  await expect(first.page.getByText(`Told ${second.name}`).first()).toBeVisible();
 
   // WFL-05: a task about the order for the first approver's role.
   await page.getByRole("link", { name: "Make a task about this" }).first().click();

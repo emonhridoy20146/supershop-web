@@ -40,7 +40,7 @@ import { api } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { useWorkflowMutation, workflowKeys } from "./api";
 import { docLink, mentionsInText, type Mention } from "./model";
-import { PersonPicker } from "./people";
+import { canFindPeople, PersonPicker } from "./people";
 
 const auditLabels = AUDIT_ACTIONS as Record<string, string>;
 const COMMENT_MAX = 4000;
@@ -255,7 +255,7 @@ function Composer({
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-48 flex-1">
-          {can("user.view") ? (
+          {canFindPeople(can) ? (
             <PersonPicker
               id={`${fieldId}-mention`}
               value={null}
