@@ -41,10 +41,12 @@ import {
   AddressFields,
   addressProblems,
   EMPTY_ADDRESS,
+  placeToAddress,
   type AddressInput,
 } from "./address";
 import { storeApi, storeKeys, useStoreAccount, useStoreSlots, useStoreZones } from "./api";
-import { deliveryLabel } from "@/features/orders/api";
+import { deliveryLabel, takesSlot } from "@/features/orders/api";
+import { AddressSearch } from "./address-search";
 import { payPath } from "@/features/orders/online-payment";
 import { BranchGate } from "./catalog";
 import { useStore } from "./store-state";
@@ -106,12 +108,9 @@ export function checkoutBody(branchId: string, form: CheckoutForm) {
   return {
     branchId,
     fulfilment: form.fulfilment,
-    ...(form.fulfilment === "delivery"
-      ? { address: addressBody(form.address), speed: form.speed }
-      : {}),
-    ...(slotId && slotDate && (form.fulfilment === "pickup" || form.speed === "scheduled")
-      ? { slotId, slotDate }
-      : {}),
+    ...(form.fulfilment === "pickup" ? {} : { address: addressBody(form.address) }),
+    ...(form.fulfilment === "delivery" ? { speed: form.speed } : {}),
+    ...(slotId && slotDate && takesSlot(form) ? { slotId, slotDate } : {}),
     paymentMethod: form.paymentMethod,
     couponCodes: [...form.couponCodes],
     pointsToRedeem: Number.isSafeInteger(points) && points > 0 ? points : 0,
@@ -123,8 +122,9 @@ export function checkoutBody(branchId: string, form: CheckoutForm) {
 
 /** What still has to be filled in before a quote can be asked for, or null. */
 export function formProblem(form: CheckoutForm): string | null {
-  if (form.fulfilment === "delivery") {
-    const [first] = Object.values(addressProblems(form.address));
+  if (form.fulfilment !== "pickup") {
+    const needDistrict = form.fulfilment === "courier";
+    const [first] = Object.values(addressProblems(form.address, { needDistrict }));
     if (first) return first;
   }
   if (form.points.trim() && !/^\d+$/.test(form.points.trim())) return "Points are a whole number";
@@ -303,8 +303,8 @@ function Checkout({ contactName }: { contactName: string }) {
             <CardTitle className="text-base">1. How you get it</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <fieldset className="grid gap-2 sm:grid-cols-2">
-              <legend className="sr-only">Delivery or pickup</legend>
+            <fieldset className="grid gap-2 sm:grid-cols-3">
+              <legend className="sr-only">Delivery, pickup or courier</legend>
               {(
                 [
                   {
@@ -318,6 +318,12 @@ function Checkout({ contactName }: { contactName: string }) {
                     label: "Pick up at the shop",
                     note: branch?.pickup ? (branch.address ?? branch.name) : "Not offered here",
                     off: !branch?.pickup,
+                  },
+                  {
+                    value: "courier",
+                    label: "Courier",
+                    note: "Outside our delivery areas, anywhere in Bangladesh",
+                    off: false,
                   },
                 ] as const
               ).map((option) => (
@@ -344,15 +350,21 @@ function Checkout({ contactName }: { contactName: string }) {
                 </label>
               ))}
             </fieldset>
-            {form.fulfilment === "delivery" ? (
-              <AddressFields
-                prefix="address"
-                value={form.address}
-                onChange={(address) => set({ address })}
-                problem={() => undefined}
-                areas={areas}
-              />
-            ) : null}
+            {form.fulfilment === "pickup" ? null : (
+              <>
+                <AddressSearch
+                  prefix="address"
+                  onPick={(place) => set({ address: placeToAddress(form.address, place) })}
+                />
+                <AddressFields
+                  prefix="address"
+                  value={form.address}
+                  onChange={(address) => set({ address })}
+                  problem={() => undefined}
+                  areas={form.fulfilment === "delivery" ? areas : []}
+                />
+              </>
+            )}
             <Field id="contact-name" label="Name for the order">
               <Input
                 id="contact-name"
@@ -422,8 +434,13 @@ function Checkout({ contactName }: { contactName: string }) {
                 ))}
               </fieldset>
             ) : null}
-            {form.fulfilment === "delivery" &&
-            form.speed !== "scheduled" ? null : slots.isPending ? (
+            {form.fulfilment === "courier" ? (
+              <p className="text-sm text-muted-foreground">
+                The courier collects the parcel once it is packed and brings it in a few days. You
+                can follow it from your order page.
+              </p>
+            ) : null}
+            {!takesSlot(form) ? null : slots.isPending ? (
               <PageSkeleton rows={2} />
             ) : days.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -626,7 +643,8 @@ function Checkout({ contactName }: { contactName: string }) {
             <Review
               quote={shown}
               refreshing={quote.isFetching}
-              pickup={form.fulfilment === "pickup"}
+              fulfilment={form.fulfilment}
+              onCourier={() => set({ fulfilment: "courier" })}
             />
           ) : null}
           {refused.length > 0 ? (
@@ -668,12 +686,18 @@ function Checkout({ contactName }: { contactName: string }) {
 function Review({
   quote,
   refreshing,
-  pickup,
+  fulfilment,
+  onCourier,
 }: {
   quote: StoreQuoteDto;
   refreshing: boolean;
-  pickup: boolean;
+  fulfilment: OrderFulfilment;
+  /** ONL-18: the address is outside the delivery areas; send it by courier instead. */
+  onCourier: () => void;
 }) {
+  const pickup = fulfilment === "pickup";
+  const outsideZones =
+    fulfilment === "delivery" && quote.problems.some((entry) => entry.code === "zone_not_served");
   const rows: [string, number, boolean][] = [
     ["Items", quote.subtotalPaisa, false],
     ["Offers and coupons", quote.discountPaisa, true],
@@ -681,7 +705,9 @@ function Review({
       ? []
       : ([
           [
-            deliveryLabel(quote.deliveryVatPaisa, quote.deliveryVatRateBp),
+            fulfilment === "courier"
+              ? "Courier delivery"
+              : deliveryLabel(quote.deliveryVatPaisa, quote.deliveryVatRateBp),
             quote.deliveryFeePaisa,
             false,
           ],
@@ -697,6 +723,11 @@ function Review({
               <li key={`${entry.code}-${entry.variantId ?? ""}`}>{entry.message}</li>
             ))}
           </ul>
+          {outsideZones ? (
+            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onCourier}>
+              Send it by courier instead
+            </Button>
+          ) : null}
         </Alert>
       ) : null}
       <ul className="flex flex-col gap-1 text-sm">

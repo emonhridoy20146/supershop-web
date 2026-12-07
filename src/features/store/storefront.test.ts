@@ -235,6 +235,20 @@ describe("checkout", () => {
     expect(pickup).toMatchObject({ slotId: "s1", slotDate: "2026-12-03" });
   });
 
+  it("sends a courier parcel with its address and pin, no speed and no slot (ONL-18)", () => {
+    const pin = { lat: 24.8465, lng: 89.3773 };
+    const courier = checkoutBody("b1", {
+      ...form,
+      fulfilment: "courier",
+      address: { ...form.address, district: "Bogura", division: "Rajshahi", location: pin },
+      slot: "s1|2026-12-03",
+    });
+    expect(courier.address).toMatchObject({ district: "Bogura", location: pin });
+    expect(courier).not.toHaveProperty("speed");
+    expect(courier).not.toHaveProperty("slotId");
+    expect(formProblem({ ...form, fulfilment: "courier" })).toBe("Choose the district");
+  });
+
   it("offers only the speeds the zone has", () => {
     expect(speedOptions(null).map((option) => option.value)).toEqual(["scheduled"]);
     const options = speedOptions({ express: { surchargePaisa: 2000, minutes: 45 }, nextDay: true });

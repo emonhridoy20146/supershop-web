@@ -47,14 +47,17 @@ import {
   AddressFields,
   addressProblems,
   EMPTY_ADDRESS,
+  placeToAddress,
   type AddressInput,
 } from "@/features/store/address";
+import { AddressSearch } from "@/features/store/address-search";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { blockedProblems, slotKey, slotsByDay } from "@/features/store/checkout";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api } from "@/lib/api";
+import { takesSlot } from "./api";
 import { formatDate } from "@/lib/format";
 
 export interface PhoneOrderLine {
@@ -95,7 +98,11 @@ export function phoneOrderProblems(form: PhoneOrderForm): Partial<Record<string,
   if (form.lines.length === 0) problems.lines = "Add at least one product";
   else if (form.lines.some((line) => !line.qtyMilli || line.qtyMilli <= 0))
     problems.lines = "Every product needs a quantity";
-  if (form.fulfilment === "delivery") Object.assign(problems, addressProblems(form.address));
+  if (form.fulfilment !== "pickup")
+    Object.assign(
+      problems,
+      addressProblems(form.address, { needDistrict: form.fulfilment === "courier" }),
+    );
   if (form.points.trim() && !/^\d+$/.test(form.points.trim()))
     problems.points = "Points are a whole number";
   return problems;
@@ -127,12 +134,9 @@ export function phoneOrderBody(id: string, branchId: string, form: PhoneOrderFor
     })),
     substitutionPreference: form.substitutionPreference,
     fulfilment: form.fulfilment,
-    ...(form.fulfilment === "delivery"
-      ? { address: addressBody(form.address), speed: form.speed }
-      : {}),
-    ...(slotId && slotDate && (form.fulfilment === "pickup" || form.speed === "scheduled")
-      ? { slotId, slotDate }
-      : {}),
+    ...(form.fulfilment === "pickup" ? {} : { address: addressBody(form.address) }),
+    ...(form.fulfilment === "delivery" ? { speed: form.speed } : {}),
+    ...(slotId && slotDate && takesSlot(form) ? { slotId, slotDate } : {}),
     paymentMethod: form.paymentMethod,
     couponCodes: [...new Set(coupons)],
     pointsToRedeem: form.points.trim() ? Number(form.points) : 0,
@@ -408,10 +412,17 @@ export function PhoneOrderNew() {
                   options={[
                     { value: "delivery", label: "Home delivery" },
                     { value: "pickup", label: "Pickup at the shop" },
+                    { value: "courier", label: "Courier (outside our delivery areas)" },
                   ]}
                 />
               </Field>
-              {form.fulfilment === "delivery" ? (
+              {form.fulfilment === "pickup" ? null : (
+                <AddressSearch
+                  prefix="order"
+                  onPick={(place) => set({ address: placeToAddress(form.address, place) })}
+                />
+              )}
+              {form.fulfilment !== "pickup" ? (
                 <AddressFields
                   prefix="order"
                   value={form.address}
@@ -437,7 +448,7 @@ export function PhoneOrderNew() {
                   />
                 </Field>
               ) : null}
-              {form.fulfilment === "delivery" && form.speed !== "scheduled" ? null : (
+              {!takesSlot(form) ? null : (
                 <Field id="order-slot" label="When">
                   <SelectControl
                     id="order-slot"

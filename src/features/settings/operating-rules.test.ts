@@ -327,6 +327,21 @@ describe("online payment set-up (INT-01, INT-02, D-170)", () => {
     ).toBeUndefined();
   });
 
+  it("edits a branch's couriers in order and its district or none (ONL-18)", () => {
+    expect(kindOf("online.couriers", [])).toBe("couriers");
+    expect(kindOf("online.courierHomeDistrict", null)).toBe("district");
+    expect(kindOf("online.courierFeeInsidePaisa", 7000)).toBe("money");
+    expect(
+      parseSettingInput("online.couriers", "couriers", "", null, ["steadfast", "pathao"]),
+    ).toEqual({ value: ["steadfast", "pathao"] });
+    expect(parseSettingInput("online.courierHomeDistrict", "district", "", null, null)).toEqual({
+      value: null,
+    });
+    expect(parseSettingInput("online.courierHomeDistrict", "district", "", null, "Bogura")).toEqual(
+      { value: "Bogura" },
+    );
+  });
+
   it("names the merchant field that is wrong", () => {
     expect(
       parseSettingInput("payments.banglaQrMerchant", "qrMerchant", "", null, {

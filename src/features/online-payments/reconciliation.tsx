@@ -30,8 +30,7 @@ const ROOT = "/payments/online";
 
 type ProviderRow = GatewayReconciliationDto["providers"][number];
 
-const unsettledHref = (row: ProviderRow) =>
-  `${ROOT}?provider=${row.provider}&unsettled=true`;
+const unsettledHref = (row: ProviderRow) => `${ROOT}?provider=${row.provider}&unsettled=true`;
 
 function Unsettled({ row }: { row: ProviderRow }) {
   if (row.unsettledCount === 0) return <span className="text-muted-foreground">Nothing</span>;

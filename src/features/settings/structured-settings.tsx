@@ -20,13 +20,17 @@ import {
   type ColdMonitoringConfig,
   type DispatchCheckConfig,
   type ProductionPlanningConfig,
+  BD_DISTRICTS,
+  COURIER_PROVIDER_LABELS,
+  COURIER_PROVIDERS,
   PAYMENT_GATEWAY_LABELS,
   PAYMENT_GATEWAYS,
+  type CourierProvider,
   type BanglaQrMerchant,
   type PaymentGateway,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
+import { ArrowUp, ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import { ImageUploadButton } from "@/components/image-upload";
@@ -933,6 +937,102 @@ export function GatewaysEditor({
         </label>
       ))}
     </fieldset>
+  );
+}
+
+/**
+ * ONL-18, INT-03 (D-171): the couriers a branch ships with, in the order it prefers them. Ticked
+ * ones come first in that order; the arrow moves one up.
+ */
+export function CouriersEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: readonly CourierProvider[];
+  onChange: (value: CourierProvider[]) => void;
+  disabled?: boolean;
+}) {
+  const rows = [...value, ...COURIER_PROVIDERS.filter((courier) => !value.includes(courier))];
+  const moveUp = (index: number) => {
+    const next = [...value];
+    const [moved] = next.splice(index, 1);
+    if (moved) next.splice(index - 1, 0, moved);
+    onChange(next);
+  };
+  return (
+    <fieldset id={id} className="flex flex-col gap-1">
+      <legend className="sr-only">Couriers for out-of-area orders</legend>
+      <ol className="flex flex-col gap-1">
+        {rows.map((courier) => {
+          const index = value.indexOf(courier);
+          const chosen = index >= 0;
+          return (
+            <li
+              key={courier}
+              className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent/50"
+            >
+              <label className="flex flex-1 items-center gap-2">
+                <Checkbox
+                  checked={chosen}
+                  disabled={disabled}
+                  onCheckedChange={(next) =>
+                    onChange(
+                      next === true
+                        ? [...value, courier]
+                        : value.filter((entry) => entry !== courier),
+                    )
+                  }
+                />
+                {COURIER_PROVIDER_LABELS[courier]}
+                {index === 0 ? (
+                  <span className="text-xs text-muted-foreground">(first choice)</span>
+                ) : null}
+              </label>
+              {index > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={disabled}
+                  aria-label={`Prefer ${COURIER_PROVIDER_LABELS[courier]} over ${COURIER_PROVIDER_LABELS[value[index - 1] ?? courier]}`}
+                  onClick={() => moveUp(index)}
+                >
+                  <ArrowUp aria-hidden />
+                </Button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </fieldset>
+  );
+}
+
+/** ONL-18 (D-171): the branch's district; parcels there pay the inside-district courier fee. */
+export function DistrictSelect({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: string | null;
+  onChange: (value: string | null) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <SelectControl
+      id={id}
+      value={value ?? ""}
+      onChange={(district) => onChange(district === "" ? null : district)}
+      placeholder="Not set"
+      noneLabel="Not set"
+      disabled={disabled}
+      options={BD_DISTRICTS.map((district) => ({ value: district, label: district }))}
+    />
   );
 }
 

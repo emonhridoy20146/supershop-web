@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  COURIER_PROVIDER_LABELS,
   ORDER_ONLINE_PAYMENT_STATUS_LABELS,
   type OrderOnlinePaymentDto,
   formatBdPhone,
@@ -59,6 +60,9 @@ import {
 } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
 import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
+import { bookingActions, distanceText } from "@/features/couriers/model";
+import { BookCourierDialog, ParcelPanel } from "@/features/couriers/parcel";
+import { BookingStatus } from "@/features/couriers/shared-ui";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
@@ -178,15 +182,17 @@ export function StaffOrderPage({ id }: { id: string }) {
   const order = useOrder(id);
   const step = useOrderStep(id);
   const [dialog, setDialog] = useState<
-    "assign" | "deliver" | "cancel" | "return" | "request-return" | null
+    "assign" | "deliver" | "cancel" | "return" | "request-return" | "book" | null
   >(null);
   const [coldOpen, setColdOpen] = useState(false);
+  const parcelActions = bookingActions(order.data?.status ?? "", order.data?.courier ?? null, can);
   const crumbs = [{ label: "Online orders", href: "/online-orders" }];
 
   if (order.isPending) return <PageSkeleton rows={6} />;
   if (order.isError) return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
   const data = order.data;
   const actions = orderActions(data, can);
+  const courier = data.fulfilment === "courier";
   const run = (name: string, body?: unknown, done?: string) =>
     step.mutate(
       { step: name, body },
@@ -235,6 +241,7 @@ export function StaffOrderPage({ id }: { id: string }) {
       disabled: step.isPending,
     }));
   const ForwardIcon = forward ? ACTION_ICONS[forward] : null;
+  const bookLabel = data.courier ? "Book again" : "Book courier";
 
   return (
     <>
@@ -265,6 +272,21 @@ export function StaffOrderPage({ id }: { id: string }) {
               ]
             : []),
           { label: "Total", value: <Money value={paisa(data.totalPaisa)} /> },
+          ...(courier
+            ? [
+                {
+                  label: "Courier",
+                  value: data.courier ? (
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {COURIER_PROVIDER_LABELS[data.courier.courier]}
+                      <BookingStatus status={data.courier.status} />
+                    </span>
+                  ) : (
+                    "Not booked"
+                  ),
+                },
+              ]
+            : []),
           ...(data.deliverBy && !["delivered", "cancelled", "returned"].includes(data.status)
             ? [
                 {
@@ -302,6 +324,11 @@ export function StaffOrderPage({ id }: { id: string }) {
               <ForwardIcon aria-hidden />
               {ACTION_LABELS[forward]}
             </Button>
+          ) : parcelActions.includes("book") || parcelActions.includes("book-again") ? (
+            <Button onClick={() => setDialog("book")}>
+              <Truck aria-hidden />
+              {bookLabel}
+            </Button>
           ) : undefined
         }
         actions={others}
@@ -329,6 +356,15 @@ export function StaffOrderPage({ id }: { id: string }) {
               </div>
             ),
           },
+          ...(courier
+            ? [
+                {
+                  value: "parcel",
+                  label: "Parcel",
+                  content: <ParcelPanel order={data} onBook={() => setDialog("book")} />,
+                },
+              ]
+            : []),
           {
             value: "customer",
             label: "Customer and delivery",
@@ -338,6 +374,13 @@ export function StaffOrderPage({ id }: { id: string }) {
         ]}
         timeline={{ entityType: "order", entityId: data.id }}
       />
+      {dialog === "book" ? (
+        <BookCourierDialog
+          order={data}
+          previous={data.courier ?? null}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
       <Dialog open={dialog === "assign"} onOpenChange={(open) => setDialog(open ? "assign" : null)}>
         <DialogContent>
           {dialog === "assign" ? (
@@ -565,10 +608,12 @@ function Totals({ order }: { order: OrderDto }) {
   const rows: [string, number, boolean][] = [
     ["Items", order.subtotalPaisa, false],
     ["Offers and coupon", order.discountPaisa, true],
-    ...(order.fulfilment === "delivery"
+    ...(order.fulfilment !== "pickup"
       ? ([
           [
-            deliveryLabel(order.deliveryVatPaisa, order.deliveryVatRateBp),
+            order.fulfilment === "courier"
+              ? "Courier delivery"
+              : deliveryLabel(order.deliveryVatPaisa, order.deliveryVatRateBp),
             order.deliveryFeePaisa,
             false,
           ],
@@ -808,6 +853,11 @@ function CustomerCard({ order }: { order: OrderDto }) {
               {order.fulfilment === "pickup" ? order.branch.name : (address ?? "—")}
               {order.zone ? (
                 <span className="block text-xs text-muted-foreground">Zone {order.zone.name}</span>
+              ) : null}
+              {order.fulfilment !== "pickup" && order.distanceM != null ? (
+                <span className="block text-xs text-muted-foreground">
+                  {distanceText(order.distanceM)} from the shop
+                </span>
               ) : null}
             </dd>
           </div>

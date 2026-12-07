@@ -7,6 +7,8 @@ import {
   divisionOfDistrict,
   formatBdAddress,
   type BdDivision,
+  type GeoPoint,
+  type MapPlaceDto,
 } from "@supershop/shared";
 import { Field } from "@/components/form/field";
 import { Input } from "@/components/ui/input";
@@ -24,6 +26,8 @@ export interface AddressInput {
   readonly division: string;
   readonly postcode: string;
   readonly landmark: string;
+  /** INT-11 (D-171): the pin from the map search or "use my location"; distance and zones use it. */
+  readonly location?: GeoPoint | null;
 }
 
 export const EMPTY_ADDRESS: AddressInput = {
@@ -50,12 +54,39 @@ export function addressBody(input: AddressInput) {
     ...optional("division"),
     ...optional("postcode"),
     ...optional("landmark"),
+    ...(input.location ? { location: input.location } : {}),
+  };
+}
+
+const isDistrict = (name: string | null): name is string =>
+  name !== null && (BD_DISTRICTS as readonly string[]).includes(name);
+
+/**
+ * INT-11: the address parts a place found on the map fills in, keeping what was typed where the
+ * map knows nothing. The house and road stays the shopper's own unless it is still empty.
+ */
+export function placeToAddress(input: AddressInput, place: MapPlaceDto): AddressInput {
+  const district = isDistrict(place.district) ? place.district : input.district;
+  return {
+    ...input,
+    line: input.line.trim() ? input.line : place.text,
+    area: place.area ?? input.area,
+    upazila: place.upazila ?? input.upazila,
+    district,
+    division: divisionOfDistrict(district) ?? input.division,
+    postcode: place.postcode ?? input.postcode,
+    location: place.location,
   };
 }
 
 /** What is wrong with the address, by field; empty when it can be sent. */
-export function addressProblems(input: AddressInput): Partial<Record<keyof AddressInput, string>> {
+export function addressProblems(
+  input: AddressInput,
+  options: { readonly needDistrict?: boolean } = {},
+): Partial<Record<keyof AddressInput, string>> {
   const problems: Partial<Record<keyof AddressInput, string>> = {};
+  // ONL-18: the courier's fee and deadline depend on the district.
+  if (options.needDistrict && !input.district) problems.district = "Choose the district";
   if (!input.line.trim()) problems.line = "Enter the house and road";
   if (!input.area.trim()) problems.area = "Enter the area";
   const postcode = input.postcode.trim();

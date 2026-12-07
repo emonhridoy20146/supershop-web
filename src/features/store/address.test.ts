@@ -4,6 +4,7 @@ import {
   addressLine,
   addressProblems,
   EMPTY_ADDRESS,
+  placeToAddress,
   withDistrict,
   withDivision,
 } from "./address";
@@ -58,5 +59,46 @@ describe("structured address (ONL-35)", () => {
     );
     expect(addressLine({ line: "", area: "Kachari Bazar" })).toBe("Kachari Bazar");
     expect(addressLine(null)).toBeNull();
+  });
+});
+
+describe("address from the map (INT-11)", () => {
+  const satmatha = {
+    placeId: "p1",
+    text: "Satmatha, Bogura",
+    location: { lat: 24.8465, lng: 89.3773 },
+    area: "Sadar",
+    upazila: "Bogura Sadar",
+    district: "Bogura",
+    postcode: "5800",
+  };
+
+  it("fills the parts the map knows, with the pin and the district's division", () => {
+    expect(placeToAddress(EMPTY_ADDRESS, satmatha)).toEqual({
+      line: "Satmatha, Bogura",
+      area: "Sadar",
+      upazila: "Bogura Sadar",
+      district: "Bogura",
+      division: "Rajshahi",
+      postcode: "5800",
+      landmark: "",
+      location: satmatha.location,
+    });
+  });
+
+  it("keeps the house typed and what the map does not know", () => {
+    const typed = { ...full, line: "House 4, Road 2" };
+    const vague = { ...satmatha, area: null, upazila: null, district: "Nowhere", postcode: null };
+    expect(placeToAddress(typed, vague)).toEqual({ ...typed, location: satmatha.location });
+  });
+
+  it("sends the pin, and asks for the district when a courier takes the parcel", () => {
+    expect(addressBody({ ...full, location: satmatha.location }).location).toEqual(
+      satmatha.location,
+    );
+    expect(addressProblems({ ...full, district: "" }, { needDistrict: true })).toEqual({
+      district: "Choose the district",
+    });
+    expect(addressProblems({ ...full, district: "" })).toEqual({});
   });
 });

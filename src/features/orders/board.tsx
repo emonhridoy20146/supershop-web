@@ -6,6 +6,7 @@ import {
   ORDER_SOURCES,
   ORDER_STATUS_LABELS,
   ORDER_STATUSES,
+  formatTakaPlain,
   paisa,
   type OrderDto,
 } from "@supershop/shared";
@@ -18,6 +19,7 @@ import {
   Plus,
   Settings2,
   Store,
+  Truck,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
@@ -57,9 +59,20 @@ function WhenCell({ order }: { order: OrderDto }) {
   );
 }
 
+const FULFILMENT_SHORT: Readonly<Record<OrderDto["fulfilment"], string>> = {
+  delivery: "Delivery",
+  pickup: "Pickup",
+  courier: "Courier",
+};
+
+function FulfilmentIcon({ fulfilment }: { fulfilment: OrderDto["fulfilment"] }) {
+  const Icon = { delivery: Bike, pickup: Store, courier: Truck }[fulfilment];
+  return <Icon className="size-3.5 text-muted-foreground" aria-hidden />;
+}
+
 /** "Delivery · Phone" — how it goes out and where it came from. */
 export function orderKind(order: Pick<OrderDto, "fulfilment" | "source">): string {
-  return `${order.fulfilment === "pickup" ? "Pickup" : "Delivery"} · ${ORDER_SOURCE_LABELS[order.source]}`;
+  return `${FULFILMENT_SHORT[order.fulfilment]} · ${ORDER_SOURCE_LABELS[order.source]}`;
 }
 
 /** ONL-05: the online-order board — open orders first, then any status, by slot or time. */
@@ -135,7 +148,11 @@ export function OrderBoard() {
           </span>
         </span>
       ),
-      meta: { label: "Total", align: "right", csv: (entry) => entry.totalPaisa / 100 },
+      meta: {
+        label: "Total",
+        align: "right",
+        csv: (entry) => formatTakaPlain(paisa(entry.totalPaisa)),
+      },
     },
     {
       id: "status",
@@ -251,9 +268,10 @@ export function OrderBoard() {
                 label: "How",
                 value: state.filters.fulfilment || "any",
                 options: [
-                  { value: "any", label: "Delivery and pickup" },
+                  { value: "any", label: "Any way" },
                   { value: "delivery", label: "Delivery" },
                   { value: "pickup", label: "Pickup" },
+                  { value: "courier", label: "Courier" },
                 ],
                 onChange: (value) => update({ fulfilment: value === "any" ? "" : value }),
               },
@@ -283,11 +301,7 @@ export function OrderBoard() {
               <OrderStatusBadge status={entry.status} />
             </div>
             <span className="flex items-center gap-1 text-sm">
-              {entry.fulfilment === "pickup" ? (
-                <Store className="size-3.5 text-muted-foreground" aria-hidden />
-              ) : (
-                <Bike className="size-3.5 text-muted-foreground" aria-hidden />
-              )}
+              <FulfilmentIcon fulfilment={entry.fulfilment} />
               {entry.contactName}
               {entry.source !== "web" && entry.source !== "app" ? (
                 <Phone className="size-3.5 text-muted-foreground" aria-label="Phone order" />

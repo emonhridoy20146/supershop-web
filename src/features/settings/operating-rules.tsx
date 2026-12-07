@@ -27,6 +27,8 @@ import {
   PAYMENT_GATEWAY_LABELS,
   type BanglaQrMerchant,
   type PaymentGateway,
+  COURIER_PROVIDER_LABELS,
+  type CourierProvider,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, RotateCcw } from "lucide-react";
@@ -63,6 +65,8 @@ import {
   type Geofence,
   QrImagesEditor,
   type QrImage,
+  CouriersEditor,
+  DistrictSelect,
   GatewaysEditor,
   QrMerchantEditor,
 } from "./structured-settings";
@@ -165,7 +169,9 @@ type Kind =
   | "coldDispatch"
   | "productionPlanning"
   | "gateways"
-  | "qrMerchant";
+  | "qrMerchant"
+  | "couriers"
+  | "district";
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -218,6 +224,8 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "payments.railLimits") return "railLimits";
   if (key === "payments.onlineGateways") return "gateways";
   if (key === "payments.banglaQrMerchant") return "qrMerchant";
+  if (key === "online.couriers") return "couriers";
+  if (key === "online.courierHomeDistrict") return "district";
   if (key === "purchasing.matchTolerance") return "matchTolerance";
   if (key === "purchasing.dock") return "dock";
   if (key === "inventory.coldMonitoring") return "coldMonitoring";
@@ -259,6 +267,8 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "productionPlanning",
   "gateways",
   "qrMerchant",
+  "couriers",
+  "district",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -464,6 +474,13 @@ function show(setting: SettingDto, value: unknown) {
       ? "None: online payment is off"
       : gateways.map((gateway) => PAYMENT_GATEWAY_LABELS[gateway]).join(", ");
   }
+  if (kind === "couriers") {
+    const couriers = value as CourierProvider[];
+    return couriers.length === 0
+      ? "None: no orders outside the delivery zones"
+      : couriers.map((courier) => COURIER_PROVIDER_LABELS[courier]).join(", then ");
+  }
+  if (kind === "district") return typeof value === "string" ? value : "Not set";
   if (kind === "qrMerchant") {
     const merchant = value as BanglaQrMerchant | null;
     return merchant
@@ -512,7 +529,7 @@ function SettingRow({
   );
   const [error, setError] = useState<string | null>(null);
   const atBranch = branchId !== "";
-  const wide = STRUCTURED.has(kind) || kind === "longtext";
+  const wide = (STRUCTURED.has(kind) && kind !== "district") || kind === "longtext";
   const editable = canEdit && (!atBranch || setting.branchOverride);
   const save = useMutation({
     mutationFn: (value: unknown) =>
@@ -735,6 +752,28 @@ function SettingRow({
                 }}
                 disabled={!editable}
               />
+            ) : kind === "couriers" ? (
+              <CouriersEditor
+                id={id}
+                value={structured as CourierProvider[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "district" ? (
+              <div className="min-w-0 flex-1 md:w-56 md:flex-none">
+                <DistrictSelect
+                  id={id}
+                  value={structured as string | null}
+                  onChange={(value) => {
+                    setError(null);
+                    setStructured(value);
+                  }}
+                  disabled={!editable}
+                />
+              </div>
             ) : kind === "qrMerchant" ? (
               <QrMerchantEditor
                 id={id}

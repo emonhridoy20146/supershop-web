@@ -91,6 +91,12 @@ describe("order actions", () => {
     ]);
   });
 
+  it("leaves a courier parcel's going out and delivery to the courier's tracking (ONL-18)", () => {
+    const courier = { ...base, fulfilment: "courier" as const };
+    expect(orderActions({ ...courier, status: "packed" }, everyone)).toEqual(["return"]);
+    expect(orderActions({ ...courier, status: "out_for_delivery" }, everyone)).toEqual(["return"]);
+  });
+
   it("lists the goods refused at the door (ONL-31)", () => {
     const sent = [
       item("a", "picked", 2000),
@@ -151,6 +157,7 @@ describe("order text", () => {
     ).toBe("2026-12-03, 10:00–12:00");
     expect(slotText({ slotDate: null, slot: null }, (d) => d)).toBeNull();
     expect(orderKind({ fulfilment: "pickup", source: "whatsapp" })).toBe("Pickup · WhatsApp");
+    expect(orderKind({ fulfilment: "courier", source: "web" })).toBe("Courier · Website");
     expect(orderTone("delivered")).toBe("success");
     expect(orderTone("cancelled")).toBe("neutral");
     expect(orderTone("picking")).toBe("info");
@@ -336,6 +343,27 @@ describe("phone orders", () => {
       line: "Enter the house and road",
       area: "Enter the area",
     });
+  });
+
+  it("sends a courier order with its address and district, without speed or slot (ONL-18)", () => {
+    const address = {
+      line: "House 9",
+      area: "Sadar",
+      upazila: "",
+      district: "",
+      division: "",
+      postcode: "",
+      landmark: "",
+    };
+    const courier = { ...form, fulfilment: "courier" as const, address, slot: "s1|2026-12-03" };
+    expect(phoneOrderProblems(courier)).toEqual({ district: "Choose the district" });
+    const body = phoneOrderBody("o1", "b1", {
+      ...courier,
+      address: { ...address, district: "Bogura" },
+    });
+    expect(body).toMatchObject({ fulfilment: "courier", address: { district: "Bogura" } });
+    expect(body).not.toHaveProperty("speed");
+    expect(body).not.toHaveProperty("slotId");
   });
 
   it("builds the order body with a new customer and clean coupons", () => {

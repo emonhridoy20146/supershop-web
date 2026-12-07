@@ -4,7 +4,9 @@ import {
   formatBDT,
   ORDER_TRANSITIONS,
   paisa,
+  type DeliverySpeed,
   type OrderDto,
+  type OrderFulfilment,
   type OrderItemDto,
   type OrderReturnReason,
   type OrderStatus,
@@ -85,11 +87,18 @@ export function orderActions(
   if (
     next.includes("delivered") &&
     can("order.deliver") &&
-    (order.status === "out_for_delivery" || order.fulfilment === "pickup")
+    ((order.status === "out_for_delivery" && order.fulfilment === "delivery") ||
+      order.fulfilment === "pickup")
   )
     actions.push("deliver");
-  // ONL-31: the rider cannot deliver and asks for the order to be taken back.
-  if (order.status === "out_for_delivery" && can("order.deliver") && !order.returnRequest)
+  // ONL-31: the rider cannot deliver and asks for the order to be taken back. A courier parcel's
+  // own tracking says when it is delivered or comes back (ONL-18).
+  if (
+    order.status === "out_for_delivery" &&
+    order.fulfilment === "delivery" &&
+    can("order.deliver") &&
+    !order.returnRequest
+  )
     actions.push("request-return");
   if (next.includes("cancelled") && can("order.manage")) actions.push("cancel");
   if (next.includes("returned") && can("order.manage")) actions.push("return");
@@ -163,6 +172,10 @@ const OPEN_STATUSES: ReadonlySet<string> = new Set([
   "packed",
   "out_for_delivery",
 ]);
+
+/** A pickup, or a delivery at a chosen time; a courier parcel goes when the courier comes. */
+export const takesSlot = (order: { fulfilment: OrderFulfilment; speed: DeliverySpeed }) =>
+  order.fulfilment === "pickup" || (order.fulfilment === "delivery" && order.speed === "scheduled");
 
 /** ONL-21: when it goes out — the slot, express, next day, or as soon as ready. */
 export function whenText(
