@@ -29,6 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
+import { useFeature } from "@/features/platform/api";
 import { useAllCategories } from "@/features/catalog/api";
 import { cn } from "@/lib/cn";
 import { Money } from "@/components/money";
@@ -55,6 +56,7 @@ import {
   trendQuery,
   type ExecutiveLevel,
   type ExecutiveState,
+  companyOf,
 } from "./executive-model";
 import { PeriodFields } from "./period-fields";
 import { MeasureValue } from "./results";
@@ -118,7 +120,12 @@ export function ExecutiveDashboard() {
   const router = useRouter();
   const { can, me } = useSession();
   const canSeeCost = can("report.profit");
-  const { state, setState } = useExecutiveState();
+  const drill = useFeature("web.executiveDrilldown");
+  const workspace = useFeature("web.analyticsWorkspace");
+  const executive = useExecutiveState();
+  // OPS-05: with the drill-down off the dashboard stays at the company level.
+  const state = drill ? executive.state : companyOf(executive.state);
+  const setState = (next: ExecutiveState) => executive.setState(drill ? next : companyOf(next));
   const categories = useAllCategories("all");
   const branchName = me.branches.find((branch) => branch.id === state.branchId)?.name ?? "Branch";
   const categoryName =
@@ -138,13 +145,17 @@ export function ExecutiveDashboard() {
       <PageHeader
         title="Executive dashboard"
         description="The business at a glance against the period before. Choose a branch, a category, then a product to reach the bills behind a figure."
-        actions={[
-          {
-            label: "Open in the workspace",
-            icon: Compass,
-            onSelect: () => router.push(workspaceHref(state)),
-          },
-        ]}
+        actions={
+          workspace
+            ? [
+                {
+                  label: "Open in the workspace",
+                  icon: Compass,
+                  onSelect: () => router.push(workspaceHref(state)),
+                },
+              ]
+            : []
+        }
       />
       <div className="flex flex-col gap-4">
         <PeriodFields
@@ -153,36 +164,40 @@ export function ExecutiveDashboard() {
           stock={false}
           onChange={(range) => setState({ ...state, ...range })}
         />
-        <nav aria-label="Drill path">
-          <ol className="flex flex-wrap items-center gap-1 text-sm">
-            {path.map((step, index) => {
-              const last = index === path.length - 1;
-              return (
-                <li key={step.level} className="flex items-center gap-1">
-                  {last || step.level === "product" ? (
-                    <span aria-current="page" className="px-2 py-1 font-semibold">
-                      {step.label}
-                    </span>
-                  ) : (
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className="px-2"
-                      onClick={() =>
-                        step.level === "product" ? undefined : setState(drillUp(state, step.level))
-                      }
-                    >
-                      {step.label}
-                    </Button>
-                  )}
-                  {last ? null : (
-                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+        {drill ? (
+          <nav aria-label="Drill path">
+            <ol className="flex flex-wrap items-center gap-1 text-sm">
+              {path.map((step, index) => {
+                const last = index === path.length - 1;
+                return (
+                  <li key={step.level} className="flex items-center gap-1">
+                    {last || step.level === "product" ? (
+                      <span aria-current="page" className="px-2 py-1 font-semibold">
+                        {step.label}
+                      </span>
+                    ) : (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="px-2"
+                        onClick={() =>
+                          step.level === "product"
+                            ? undefined
+                            : setState(drillUp(state, step.level))
+                        }
+                      >
+                        {step.label}
+                      </Button>
+                    )}
+                    {last ? null : (
+                      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        ) : null}
         <Headline state={state} canSeeCost={canSeeCost} />
         <Trend state={state} />
         {showsBills(state) ? (
@@ -191,7 +206,7 @@ export function ExecutiveDashboard() {
           <LevelRows
             state={state}
             canSeeCost={canSeeCost}
-            onDrill={(id) => setState(drillInto(state, id))}
+            onDrill={drill ? (id) => setState(drillInto(state, id)) : null}
           />
         )}
       </div>
@@ -416,11 +431,12 @@ function RowName({
 }: {
   row: Row;
   level: ExecutiveLevel;
-  onDrill: (id: string) => void;
+  onDrill: ((id: string) => void) | null;
 }) {
   const key = row.keys[LEVEL_DIMENSION[level]];
   if (!key) return <>—</>;
   if (key.id === null) return <span className="text-muted-foreground">{key.label}</span>;
+  if (!onDrill) return <span className="font-medium">{key.label}</span>;
   const id = key.id;
   const below: Readonly<Record<ExecutiveLevel, string>> = {
     company: "categories",
@@ -462,7 +478,7 @@ function LevelRows({
 }: {
   state: ExecutiveState;
   canSeeCost: boolean;
-  onDrill: (id: string) => void;
+  onDrill: ((id: string) => void) | null;
 }) {
   const level = executiveLevel(state);
   const rows = useAnalyticsQuery(levelQuery(state, canSeeCost), true);
@@ -498,7 +514,7 @@ function LevelBody({
   level: ExecutiveLevel;
   canSeeCost: boolean;
   bills: Map<string, AnalyticsResultDto["totals"]> | null;
-  onDrill: (id: string) => void;
+  onDrill: ((id: string) => void) | null;
 }) {
   if (rows.isPending) return <PageSkeleton rows={6} />;
   if (rows.isError) return <ErrorState error={rows.error} onRetry={() => void rows.refetch()} />;

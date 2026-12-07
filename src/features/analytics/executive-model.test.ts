@@ -5,6 +5,7 @@ import {
   billsQuery,
   basketsQuery,
   changeBp,
+  companyOf,
   drillInto,
   drillUp,
   executiveLevel,
@@ -186,5 +187,24 @@ describe("reading answers", () => {
     );
     expect(columns.map((column) => column.day)).toEqual(["2026-12-01", "2026-12-02", "2026-12-03"]);
     expect(columns.map((column) => column.percent)).toEqual([FULL, 0, HALF]);
+  });
+});
+
+describe("drill-down switched off", () => {
+  it("keeps the period and leaves the company level", () => {
+    const deep = {
+      from: "2026-11-01",
+      to: "2026-11-30",
+      branchId: "b",
+      categoryId: "c",
+      variantId: "v",
+    };
+    expect(companyOf(deep)).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-30",
+      branchId: "",
+      categoryId: "",
+      variantId: "",
+    });
   });
 });

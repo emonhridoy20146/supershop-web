@@ -14,6 +14,7 @@ import {
 } from "@supershop/shared";
 import {
   Ban,
+  Eye,
   KeyRound,
   LaptopMinimal,
   LogOut,
@@ -30,6 +31,7 @@ import { DocumentPage } from "@/components/document-page";
 import { applyServerErrors, describedBy, Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { PageHeader } from "@/components/page-header";
+import { ViewAsDialog } from "@/features/platform/view-as";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert } from "@/components/ui/alert";
@@ -789,7 +791,7 @@ function ResetPasswordDialog({
 }
 
 // Page --------------------------------------------------------------------------------------
-type Dialogs = "status" | "password" | "pin" | "sessions" | null;
+type Dialogs = "status" | "password" | "pin" | "sessions" | "view" | null;
 
 /** AUTH-07, AUTH-08: one staff account — details, access, sessions and history. */
 export function UserPage({ id }: { id: string }) {
@@ -857,6 +859,15 @@ export function UserPage({ id }: { id: string }) {
                         label: data.hasPin ? "Change PIN" : "Set PIN",
                         icon: ShieldCheck,
                         onSelect: () => setDialog("pin"),
+                      },
+                    ]
+                  : []),
+                ...(can("platform.impersonate") && !isSelf && data.isActive
+                  ? [
+                      {
+                        label: "View as this user",
+                        icon: Eye,
+                        onSelect: () => setDialog("view"),
                       },
                     ]
                   : []),
@@ -945,6 +956,11 @@ export function UserPage({ id }: { id: string }) {
             onError: (error) => toast.error(errorMessage(error)),
           })
         }
+      />
+      <ViewAsDialog
+        user={data}
+        open={dialog === "view"}
+        onOpenChange={(open) => !open && setDialog(null)}
       />
       <ResetPasswordDialog
         user={data}

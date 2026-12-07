@@ -187,6 +187,9 @@ export function drillUp(state: ExecutiveState, level: ExecutiveLevel): Executive
   return { ...state, variantId: "" };
 }
 
+/** The company level of the same period (the drill-down switched off, OPS-05). */
+export const companyOf = (state: ExecutiveState): ExecutiveState => drillUp(state, "company");
+
 export function executiveParams(state: ExecutiveState): Record<string, string> {
   return {
     from: state.from,

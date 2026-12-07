@@ -1,10 +1,10 @@
-import { AnalyticsNav } from "@/features/analytics/nav";
+import { AnalyticsGate, AnalyticsNav } from "@/features/analytics/nav";
 
 export default function AnalyticsLayout({ children }: LayoutProps<"/analytics">) {
   return (
     <>
       <AnalyticsNav />
-      {children}
+      <AnalyticsGate>{children}</AnalyticsGate>
     </>
   );
 }

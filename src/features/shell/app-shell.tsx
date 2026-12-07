@@ -14,6 +14,7 @@ import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 import { UserMenu } from "./user-menu";
 import { NotificationBell } from "@/features/notifications/notifications";
+import { ViewAsBanner } from "@/features/platform/view-as";
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -60,34 +61,34 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <Sidebar collapsed={collapsed} onToggle={toggle} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header
-          className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-2 backdrop-blur md:px-4"
-          data-print="hide"
-        >
-          <div className="min-w-0 flex-1">
-            <BranchSwitcher />
-          </div>
-          <Button
-            variant="outline"
-            className="hidden w-64 justify-start text-muted-foreground lg:flex"
-            onClick={openPalette}
-          >
-            <Search aria-hidden />
-            <span className="flex-1 text-left">Search…</span>
-            <Kbd>Ctrl K</Kbd>
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            onClick={openPalette}
-            aria-label="Search and commands"
-          >
-            <Search aria-hidden />
-          </Button>
-          {can("notification.view") ? <NotificationBell /> : null}
-          <UserMenu onShowShortcuts={() => setShortcutsOpen(true)} />
-        </header>
+        <div className="sticky top-0 z-30" data-print="hide">
+          <ViewAsBanner />
+          <header className="flex h-14 items-center gap-2 border-b bg-background/95 px-2 backdrop-blur md:px-4">
+            <div className="min-w-0 flex-1">
+              <BranchSwitcher />
+            </div>
+            <Button
+              variant="outline"
+              className="hidden w-64 justify-start text-muted-foreground lg:flex"
+              onClick={openPalette}
+            >
+              <Search aria-hidden />
+              <span className="flex-1 text-left">Search…</span>
+              <Kbd>Ctrl K</Kbd>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              onClick={openPalette}
+              aria-label="Search and commands"
+            >
+              <Search aria-hidden />
+            </Button>
+            {can("notification.view") ? <NotificationBell /> : null}
+            <UserMenu onShowShortcuts={() => setShortcutsOpen(true)} />
+          </header>
+        </div>
         <main
           id="main"
           tabIndex={-1}

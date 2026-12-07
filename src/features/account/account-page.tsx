@@ -241,7 +241,7 @@ export function AccountPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="lg:col-span-2">
+        <Card id="security" className="scroll-mt-20 lg:col-span-2">
           <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-1">
               <CardTitle>Where you are signed in</CardTitle>

@@ -13,12 +13,26 @@ import {
   ShoppingBasket,
   Target,
 } from "lucide-react";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
+import { useFeature } from "@/features/platform/api";
+import { FeatureGate } from "@/features/platform/feature-gate";
 
 export const ANALYTICS_ROOT = "/analytics";
 
-const TABS: readonly { readonly tab: SectionTab; readonly anyOf: readonly Permission[] }[] = [
+const SCHEDULES = `${ANALYTICS_ROOT}/schedules`;
+
+/** The self-service workspace (OPS-05 flag `web.analyticsWorkspace`): the explorer and its emails. */
+const inWorkspace = (pathname: string) =>
+  pathname === ANALYTICS_ROOT || pathname.startsWith(SCHEDULES);
+
+const TABS: readonly {
+  readonly tab: SectionTab;
+  readonly anyOf: readonly Permission[];
+  readonly workspace?: true;
+}[] = [
   {
     tab: { href: `${ANALYTICS_ROOT}/executive`, label: "Executive", icon: Gauge },
     anyOf: ["analytics.view"],
@@ -31,10 +45,12 @@ const TABS: readonly { readonly tab: SectionTab; readonly anyOf: readonly Permis
       match: (pathname) => pathname === ANALYTICS_ROOT,
     },
     anyOf: ["analytics.view"],
+    workspace: true,
   },
   {
-    tab: { href: `${ANALYTICS_ROOT}/schedules`, label: "Scheduled emails", icon: CalendarClock },
+    tab: { href: SCHEDULES, label: "Scheduled emails", icon: CalendarClock },
     anyOf: ["analytics.manage"],
+    workspace: true,
   },
   {
     tab: { href: `${ANALYTICS_ROOT}/insights`, label: "Insights", icon: Lightbulb },
@@ -69,12 +85,28 @@ const TABS: readonly { readonly tab: SectionTab; readonly anyOf: readonly Permis
 /** BIZ-01…12: the analytics section's tabs, as far as the person may open them. */
 export function AnalyticsNav() {
   const { can } = useSession();
+  const workspace = useFeature("web.analyticsWorkspace");
   return (
     <SectionTabs
       label="Analytics"
-      tabs={TABS.filter((entry) => entry.anyOf.some((permission) => can(permission))).map(
-        (entry) => entry.tab,
-      )}
+      tabs={TABS.filter(
+        (entry) =>
+          entry.anyOf.some((permission) => can(permission)) && (workspace || !entry.workspace),
+      ).map((entry) => entry.tab)}
     />
+  );
+}
+
+/** The workspace's screens say so when the business switched it off for the branch. */
+export function AnalyticsGate({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  if (!inWorkspace(pathname)) return <>{children}</>;
+  return (
+    <FeatureGate
+      feature="web.analyticsWorkspace"
+      fallback={{ href: `${ANALYTICS_ROOT}/executive`, label: "Open the executive dashboard" }}
+    >
+      {children}
+    </FeatureGate>
   );
 }
