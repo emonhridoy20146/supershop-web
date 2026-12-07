@@ -312,7 +312,7 @@ export function CustomerEdit({ id }: { id: string }) {
           { label: "Edit" },
         ]}
       />
-      <CustomerForm key={customer.data.updatedAt} customer={customer.data} />
+      <CustomerForm key={customer.data.id} customer={customer.data} />
     </>
   );
 }

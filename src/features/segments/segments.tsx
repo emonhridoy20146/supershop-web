@@ -479,7 +479,7 @@ function LoadedEditor({ id }: { id: string }) {
   if (segment.isPending) return <PageSkeleton />;
   if (segment.isError)
     return <ErrorState error={segment.error} onRetry={() => void segment.refetch()} />;
-  return <SegmentFormScreen key={segment.data.updatedAt} segment={segment.data} />;
+  return <SegmentFormScreen key={segment.data.id} segment={segment.data} />;
 }
 
 function Members({ segment }: { segment: SegmentDto }) {
