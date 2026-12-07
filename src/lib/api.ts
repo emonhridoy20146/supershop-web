@@ -235,8 +235,10 @@ export const api = {
     path: string,
     fallbackName: string,
     options: RequestOptions = {},
+    /** POST for an export whose question travels in the body (`options.body`). */
+    method: "GET" | "POST" = "GET",
   ): Promise<{ blob: Blob; fileName: string }> => {
-    const response = await send("GET", path, options, "*/*");
+    const response = await send(method, path, options, "*/*");
     if (!response.ok) throw await failure(response);
     return { blob: await response.blob(), fileName: fileNameOf(response, fallbackName) };
   },
