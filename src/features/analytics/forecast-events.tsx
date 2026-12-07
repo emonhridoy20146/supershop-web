@@ -31,7 +31,12 @@ import { useAllBranches } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate } from "@/lib/format";
-import { FORECASTING, forecastKeys, useForecastEvent, useForecastEventMutation } from "./forecast-api";
+import {
+  FORECASTING,
+  forecastKeys,
+  useForecastEvent,
+  useForecastEventMutation,
+} from "./forecast-api";
 import {
   emptyEvent,
   eventBody,
@@ -80,13 +85,21 @@ const columns: ColumnDef<ForecastEventDto>[] = [
     id: "startsOn",
     header: "Days",
     cell: ({ row }) => dates(row.original),
-    meta: { label: "Days", sortField: "startsOn", csv: (event) => `${event.startsOn} ${event.endsOn}` },
+    meta: {
+      label: "Days",
+      sortField: "startsOn",
+      csv: (event) => `${event.startsOn} ${event.endsOn}`,
+    },
   },
   {
     id: "kind",
     header: "Kind",
     cell: ({ row }) => FORECAST_EVENT_KIND_LABELS[row.original.kind],
-    meta: { label: "Kind", lowPriority: true, csv: (event) => FORECAST_EVENT_KIND_LABELS[event.kind] },
+    meta: {
+      label: "Kind",
+      lowPriority: true,
+      csv: (event) => FORECAST_EVENT_KIND_LABELS[event.kind],
+    },
   },
   {
     id: "uplift",
@@ -144,7 +157,11 @@ export function EventsList() {
         exportName="forecast-events"
         toolbar={
           <FilterBar
-            search={{ value: state.q, onChange: (q) => update({ q }), placeholder: "Search events" }}
+            search={{
+              value: state.q,
+              onChange: (q) => update({ q }),
+              placeholder: "Search events",
+            }}
             filters={[
               {
                 key: "kind",

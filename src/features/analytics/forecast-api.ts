@@ -1,10 +1,6 @@
 "use client";
 
-import type {
-  ForecastDetailDto,
-  ForecastEventDto,
-  ForecastRunResultDto,
-} from "@supershop/shared";
+import type { ForecastDetailDto, ForecastEventDto, ForecastRunResultDto } from "@supershop/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 

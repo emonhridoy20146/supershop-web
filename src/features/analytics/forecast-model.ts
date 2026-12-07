@@ -69,10 +69,7 @@ export const FORECAST_DAY_CHOICES = ["7", "14", "30", "60", "90"] as const;
 
 /** Chart geometry for the detail: each past day's actual and forecast as 0–100 of the largest. */
 export function historyBars(history: ForecastDetailDto["history"]) {
-  const top = Math.max(
-    0,
-    ...history.flatMap((day) => [day.actualMilli, day.forecastMilli ?? 0]),
-  );
+  const top = Math.max(0, ...history.flatMap((day) => [day.actualMilli, day.forecastMilli ?? 0]));
   const PERCENT = 100;
   const scale = (value: number) => (top <= 0 ? 0 : Math.round((value / top) * PERCENT));
   return history.map((day) => ({
@@ -215,7 +212,9 @@ export function eventChanges(event: ForecastEventDto, form: EventForm): Record<s
 
 /** Where an event applies, in words. */
 export function eventScope(event: Pick<ForecastEventDto, "branches" | "categories">): string {
-  const where = event.branches ? event.branches.map((branch) => branch.name).join(", ") : "Every branch";
+  const where = event.branches
+    ? event.branches.map((branch) => branch.name).join(", ")
+    : "Every branch";
   const what = event.categories
     ? event.categories.map((category) => category.name).join(", ")
     : "every product";
@@ -232,7 +231,10 @@ export const HISTORY_DAY_CHOICES = ["14", "28", "56", "90", "120"] as const;
 
 /** BIZ-04: the review's suggestion, short, with its badge tone. */
 export const ACTION_BADGES: Readonly<
-  Record<AssortmentAction, { label: string; tone: "success" | "neutral" | "warning" | "destructive" }>
+  Record<
+    AssortmentAction,
+    { label: string; tone: "success" | "neutral" | "warning" | "destructive" }
+  >
 > = {
   expand: { label: "Expand", tone: "success" },
   keep: { label: "Keep", tone: "neutral" },

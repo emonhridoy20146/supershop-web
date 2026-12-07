@@ -7,6 +7,7 @@ import {
   Compass,
   Gauge,
   Layers,
+  Lightbulb,
   LineChart,
   ShoppingBasket,
 } from "lucide-react";
@@ -15,10 +16,10 @@ import { useSession } from "@/features/auth/session";
 
 export const ANALYTICS_ROOT = "/analytics";
 
-const TABS: readonly { readonly tab: SectionTab; readonly permission: Permission }[] = [
+const TABS: readonly { readonly tab: SectionTab; readonly anyOf: readonly Permission[] }[] = [
   {
     tab: { href: `${ANALYTICS_ROOT}/executive`, label: "Executive", icon: Gauge },
-    permission: "analytics.view",
+    anyOf: ["analytics.view"],
   },
   {
     tab: {
@@ -27,27 +28,31 @@ const TABS: readonly { readonly tab: SectionTab; readonly permission: Permission
       icon: Compass,
       match: (pathname) => pathname === ANALYTICS_ROOT,
     },
-    permission: "analytics.view",
+    anyOf: ["analytics.view"],
   },
   {
     tab: { href: `${ANALYTICS_ROOT}/schedules`, label: "Scheduled emails", icon: CalendarClock },
-    permission: "analytics.manage",
+    anyOf: ["analytics.manage"],
+  },
+  {
+    tab: { href: `${ANALYTICS_ROOT}/insights`, label: "Insights", icon: Lightbulb },
+    anyOf: ["analytics.view", "loss_prevention.view"],
   },
   {
     tab: { href: `${ANALYTICS_ROOT}/forecasts`, label: "Forecast", icon: LineChart },
-    permission: "forecast.view",
+    anyOf: ["forecast.view"],
   },
   {
     tab: { href: `${ANALYTICS_ROOT}/events`, label: "Events", icon: CalendarRange },
-    permission: "forecast.view",
+    anyOf: ["forecast.view"],
   },
   {
     tab: { href: `${ANALYTICS_ROOT}/assortment`, label: "Assortment", icon: Layers },
-    permission: "forecast.view",
+    anyOf: ["forecast.view"],
   },
   {
     tab: { href: `${ANALYTICS_ROOT}/affinity`, label: "Bought together", icon: ShoppingBasket },
-    permission: "forecast.view",
+    anyOf: ["forecast.view"],
   },
 ];
 
@@ -57,7 +62,9 @@ export function AnalyticsNav() {
   return (
     <SectionTabs
       label="Analytics"
-      tabs={TABS.filter((entry) => can(entry.permission)).map((entry) => entry.tab)}
+      tabs={TABS.filter((entry) => entry.anyOf.some((permission) => can(permission))).map(
+        (entry) => entry.tab,
+      )}
     />
   );
 }

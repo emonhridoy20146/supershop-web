@@ -65,7 +65,9 @@ function forecastColumns(days: number): ColumnDef<ForecastRowDto>[] {
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-col">
           <span className="font-medium">{row.original.variant.name}</span>
-          <span className="font-mono text-xs text-muted-foreground">{row.original.variant.sku}</span>
+          <span className="font-mono text-xs text-muted-foreground">
+            {row.original.variant.sku}
+          </span>
         </span>
       ),
       meta: { label: "Product", sortField: "name", csv: (row) => row.variant.name },
@@ -310,7 +312,11 @@ export function ForecastPage({ variantId }: { variantId: string }) {
   const detail = useForecastDetail(variantId, branchId, historyDays);
   const branchName = me.branches.find((branch) => branch.id === branchId)?.name ?? "This branch";
   const go = (patch: Record<string, string>) => {
-    const params = new URLSearchParams({ branch: branchId, history: String(historyDays), ...patch });
+    const params = new URLSearchParams({
+      branch: branchId,
+      history: String(historyDays),
+      ...patch,
+    });
     router.replace(`${FORECASTS}/${variantId}?${params.toString()}`);
   };
   if (branchId === "") return <NoBranches />;
@@ -360,10 +366,7 @@ export function ForecastPage({ variantId }: { variantId: string }) {
             onChange={(history) => go({ history })}
           />
         </div>
-        <section
-          aria-label="Forecast figures"
-          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-        >
+        <section aria-label="Forecast figures" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Figure label="Usual day" value={qty(data.baseDailyMilli)} />
           <Figure
             label={data.days.length > 0 ? `Next ${data.days.length} days` : "Days ahead"}

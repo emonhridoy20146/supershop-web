@@ -148,7 +148,10 @@ const classColumns: ColumnDef<VariantClassDto>[] = [
         <span className="text-xs text-muted-foreground">{row.original.reason}</span>
       </span>
     ),
-    meta: { label: "Suggestion", csv: (row) => `${ACTION_BADGES[row.action].label}: ${row.reason}` },
+    meta: {
+      label: "Suggestion",
+      csv: (row) => `${ACTION_BADGES[row.action].label}: ${row.reason}`,
+    },
   },
 ];
 
