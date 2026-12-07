@@ -69,7 +69,9 @@ import {
   DistrictSelect,
   GatewaysEditor,
   QrMerchantEditor,
+  ConfigFieldsEditor,
 } from "./structured-settings";
+import { CONFIG_ERRORS, CONFIG_SETTINGS, configSummary, type ConfigKind } from "./config-fields";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
@@ -171,7 +173,8 @@ type Kind =
   | "gateways"
   | "qrMerchant"
   | "couriers"
-  | "district";
+  | "district"
+  | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
 const LONG_TEXT: ReadonlySet<string> = new Set([
@@ -231,6 +234,8 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "inventory.coldMonitoring") return "coldMonitoring";
   if (key === "online.coldDispatchCheck") return "coldDispatch";
   if (key === "inventory.productionPlanning") return "productionPlanning";
+  const config = CONFIG_SETTINGS[key];
+  if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
   if (LONG_TEXT.has(key)) return "longtext";
   if (NUMERIC_CHOICES.has(key) || key === "pos.scaleBarcodeValue") return "choice";
@@ -239,6 +244,12 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key.endsWith("Milli")) return "qty";
   if (typeof value === "number") return "number";
   return "text";
+}
+
+const CONFIG_KINDS: ReadonlySet<Kind> = new Set(Object.values(CONFIG_SETTINGS));
+
+function isConfigKind(kind: Kind): kind is ConfigKind {
+  return CONFIG_KINDS.has(kind);
 }
 
 /** Settings picked from a fixed list (CHOICES). */
@@ -270,6 +281,9 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "qrMerchant",
   "couriers",
   "district",
+  "forecasting",
+  "assortmentRules",
+  "scoreWeights",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -411,6 +425,7 @@ export function parseSettingInput(
       };
     if (kind === "productionPlanning")
       return { error: "1 to 12 weeks, and a margin of 0 to 100 %" };
+    if (isConfigKind(kind)) return { error: CONFIG_ERRORS[kind] };
     if (kind === "coldDispatch")
       return {
         error:
@@ -471,6 +486,8 @@ function show(setting: SettingDto, value: unknown) {
     const config = value as ProductionPlanningConfig;
     return `Last ${config.lookbackWeeks} week${config.lookbackWeeks === 1 ? "" : "s"} · +${formatPercentBp(config.safetyBp)}% safety`;
   }
+  if (isConfigKind(kind))
+    return configSummary(kind, value as Readonly<Record<string, number | boolean>>);
   if (kind === "coldDispatch") {
     const config = value as DispatchCheckConfig;
     return `${config.required ? "Required" : "Recommended"} · within ${config.maxAgeMinutes} min · chilled ${formatTemperature(config.chilledMinDeci)} to ${formatTemperature(config.chilledMaxDeci)} · frozen ${formatTemperature(config.frozenMaxDeci)} or colder`;
@@ -728,6 +745,17 @@ function SettingRow({
               <ProductionPlanningEditor
                 id={id}
                 value={structured as ProductionPlanningConfig}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : isConfigKind(kind) ? (
+              <ConfigFieldsEditor
+                id={id}
+                kind={kind}
+                value={structured as Readonly<Record<string, number | boolean>>}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

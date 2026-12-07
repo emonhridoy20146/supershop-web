@@ -391,3 +391,21 @@ describe("settings with a fixed list of values", () => {
     });
   });
 });
+
+describe("analytics settings (BIZ-03, BIZ-04, SRM-06)", () => {
+  it("edits each as fields and refuses a B share below A", () => {
+    const rules = SETTING_DEFINITIONS["inventory.assortmentRules"].defaultValue;
+    expect(kindOf("inventory.forecasting", {})).toBe("forecasting");
+    expect(kindOf("inventory.assortmentRules", rules)).toBe("assortmentRules");
+    expect(kindOf("purchasing.supplierScoreWeights", {})).toBe("scoreWeights");
+    expect(
+      parseSettingInput("inventory.assortmentRules", "assortmentRules", "", null, {
+        ...rules,
+        bShareBp: rules.aShareBp,
+      }).error,
+    ).toBe("4–52 weeks; A from 10 to 99 % with B above it; X from 5 to 200 % with Y above it");
+    expect(
+      parseSettingInput("inventory.assortmentRules", "assortmentRules", "", null, rules).value,
+    ).toEqual(rules);
+  });
+});

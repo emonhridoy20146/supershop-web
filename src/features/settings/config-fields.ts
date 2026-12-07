@@ -1,0 +1,121 @@
+import { formatPercentBp } from "@supershop/shared";
+
+/**
+ * Settings stored as a small object of numbers and switches (BIZ-03 forecast, BIZ-04 classes,
+ * SRM-06 supplier score weights). Each field is typed as text — a whole number or a percentage —
+ * or turned on and off; the editor keeps what was typed and the schema judges the whole object.
+ */
+export type ConfigFieldKind = "int" | "percent" | "switch";
+
+export interface ConfigField {
+  readonly key: string;
+  readonly label: string;
+  readonly kind: ConfigFieldKind;
+}
+
+export type ConfigKind = "forecasting" | "assortmentRules" | "scoreWeights";
+
+export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
+  "inventory.forecasting": "forecasting",
+  "inventory.assortmentRules": "assortmentRules",
+  "purchasing.supplierScoreWeights": "scoreWeights",
+};
+
+export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>> = {
+  forecasting: [
+    { key: "lookbackWeeks", label: "Weeks of sales history", kind: "int" },
+    { key: "horizonDays", label: "Days ahead", kind: "int" },
+    { key: "promotionUpliftBp", label: "Lift on promotion days (%)", kind: "percent" },
+    { key: "feedReorder", label: "Reorder suggestions use the forecast", kind: "switch" },
+  ],
+  assortmentRules: [
+    { key: "windowWeeks", label: "Weeks of sales", kind: "int" },
+    { key: "aShareBp", label: "A: first share of sales (%)", kind: "percent" },
+    { key: "bShareBp", label: "B: up to share of sales (%)", kind: "percent" },
+    { key: "xCvBp", label: "X: weekly demand varies under (%)", kind: "percent" },
+    { key: "yCvBp", label: "Y: varies up to (%)", kind: "percent" },
+  ],
+  scoreWeights: [
+    { key: "onTimeBp", label: "On-time delivery (%)", kind: "percent" },
+    { key: "fillRateBp", label: "Fill rate (%)", kind: "percent" },
+    { key: "qualityBp", label: "Quality: returns (%)", kind: "percent" },
+    { key: "priceBp", label: "Price stability (%)", kind: "percent" },
+    { key: "claimsBp", label: "Claims (%)", kind: "percent" },
+  ],
+};
+
+export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
+  forecasting: "2–52 weeks of history, 7–90 days ahead, and a promotion lift of 0–500 %",
+  assortmentRules:
+    "4–52 weeks; A from 10 to 99 % with B above it; X from 5 to 200 % with Y above it",
+  scoreWeights: "Each weight from 0 to 100 %, together 100 %",
+};
+
+type ConfigValue = Readonly<Record<string, number | boolean>>;
+
+/** The text each typed field starts from. */
+export function configTexts(kind: ConfigKind, value: ConfigValue): Record<string, string> {
+  return Object.fromEntries(
+    CONFIG_FIELDS[kind]
+      .filter((field) => field.kind !== "switch")
+      .map((field) => {
+        const raw = Number(value[field.key] ?? 0);
+        return [field.key, field.kind === "percent" ? formatPercentBp(raw) : String(raw)];
+      }),
+  );
+}
+
+/** A typed whole number: "12" is 12, "12.5" or "x" is not a number. */
+// https://regex101.com/?regex=%5E%5Cd%2B%24&testString=12
+const WHOLE = /^\d+$/;
+
+/**
+ * A percentage up to two decimals, as typed: "30", "7.5" or "150%"; not "-5", "7.555" or "x".
+ * https://regex101.com/?regex=%5E(%5Cd%7B1%2C3%7D)(%3F%3A%5C.(%5Cd%7B1%2C2%7D))%3F%25%3F%24&testString=7.5%25
+ */
+const PERCENT = /^(\d{1,3})(?:\.(\d{1,2}))?%?$/;
+const BP_PER_PERCENT = 100;
+const FRACTION_DIGITS = 2;
+
+/**
+ * Basis points from a typed percentage of up to 999.99 % (shared `parsePercentBp` stops at 100 %,
+ * these settings go higher: a festival lifts demand by 200 %). NaN when it is not a percentage.
+ */
+export function readPercentBp(text: string): number {
+  const match = PERCENT.exec(text.trim());
+  if (!match) return Number.NaN;
+  const [, whole = "0", fraction = ""] = match;
+  return Number(whole) * BP_PER_PERCENT + Number(fraction.padEnd(FRACTION_DIGITS, "0"));
+}
+
+function readField(field: ConfigField, text: string): number {
+  if (field.kind === "int") return WHOLE.test(text.trim()) ? Number(text) : Number.NaN;
+  return readPercentBp(text);
+}
+
+/** The value to store: the typed fields read, switches as they stand (NaN fails the schema). */
+export function configValue(
+  kind: ConfigKind,
+  texts: Readonly<Record<string, string>>,
+  switches: Readonly<Record<string, boolean>>,
+): Record<string, number | boolean> {
+  return Object.fromEntries(
+    CONFIG_FIELDS[kind].map((field) => [
+      field.key,
+      field.kind === "switch"
+        ? (switches[field.key] ?? false)
+        : readField(field, texts[field.key] ?? ""),
+    ]),
+  );
+}
+
+/** One line for the rules list, e.g. "8 weeks · 28 days ahead · +30% on promotion · feeds reorder". */
+export function configSummary(kind: ConfigKind, value: ConfigValue): string {
+  const number = (key: string) => Number(value[key] ?? 0);
+  const percent = (key: string) => `${formatPercentBp(number(key))}%`;
+  if (kind === "forecasting")
+    return `${number("lookbackWeeks")} weeks of history · ${number("horizonDays")} days ahead · +${percent("promotionUpliftBp")} on promotion · ${value.feedReorder ? "feeds reorder" : "reorder uses the sales average"}`;
+  if (kind === "assortmentRules")
+    return `${number("windowWeeks")} weeks · A to ${percent("aShareBp")}, B to ${percent("bShareBp")} of sales · X under ${percent("xCvBp")}, Y to ${percent("yCvBp")} variation`;
+  return `On time ${percent("onTimeBp")} · fill ${percent("fillRateBp")} · quality ${percent("qualityBp")} · price ${percent("priceBp")} · claims ${percent("claimsBp")}`;
+}

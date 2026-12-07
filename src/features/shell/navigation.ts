@@ -56,6 +56,7 @@ import {
   Warehouse,
   Pill,
   ListChecks,
+  LineChart,
 } from "lucide-react";
 
 /**
@@ -574,6 +575,14 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ["analytics.view"],
         keywords: ["pivot", "explore", "workspace", "trends", "scheduled email", "excel", "bi"],
         description: "Ask the reporting store a question and email the answer on a schedule.",
+      },
+      {
+        href: "/analytics/forecasts",
+        label: "Demand forecast",
+        icon: LineChart,
+        anyOf: ["forecast.view"],
+        keywords: ["forecast", "events", "eid", "abc", "xyz", "assortment", "bought together"],
+        description: "Expected sales per product, planned events, ABC/XYZ classes and pairs.",
       },
     ],
   },

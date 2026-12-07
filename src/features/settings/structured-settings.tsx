@@ -42,6 +42,12 @@ import { Switch } from "@/components/ui/switch";
 import { parseTemperature, temperatureText } from "@/features/cold-chain/model";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import {
+  CONFIG_FIELDS,
+  configTexts,
+  configValue,
+  type ConfigKind,
+} from "./config-fields";
 import { SelectControl } from "./form-controls";
 
 /** ORG-07: which payment methods the counters take; cash always. */
@@ -1150,6 +1156,67 @@ export function QrMerchantEditor({
           </label>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** BIZ-03, BIZ-04, SRM-06: a setting made of a few numbers and switches (config-fields.ts). */
+export function ConfigFieldsEditor({
+  id,
+  kind,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  kind: ConfigKind;
+  value: Readonly<Record<string, number | boolean>>;
+  onChange: (value: Record<string, number | boolean>) => void;
+  disabled?: boolean;
+}) {
+  const [texts, setTexts] = useState(() => configTexts(kind, value));
+  const [switches, setSwitches] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(
+      CONFIG_FIELDS[kind]
+        .filter((field) => field.kind === "switch")
+        .map((field) => [field.key, value[field.key] === true]),
+    ),
+  );
+  return (
+    <div id={id} className="grid w-full gap-2 sm:grid-cols-2">
+      {CONFIG_FIELDS[kind].map((field) =>
+        field.kind === "switch" ? (
+          <label
+            key={field.key}
+            className="flex items-center justify-between gap-2 text-sm sm:col-span-2"
+          >
+            {field.label}
+            <Switch
+              checked={switches[field.key] ?? false}
+              disabled={disabled}
+              onCheckedChange={(checked) => {
+                const next = { ...switches, [field.key]: checked };
+                setSwitches(next);
+                onChange(configValue(kind, texts, next));
+              }}
+            />
+          </label>
+        ) : (
+          <label key={field.key} className="flex flex-col gap-1 text-sm">
+            {field.label}
+            <Input
+              inputMode={field.kind === "int" ? "numeric" : "decimal"}
+              value={texts[field.key] ?? ""}
+              disabled={disabled}
+              onChange={(event) => {
+                const next = { ...texts, [field.key]: event.target.value };
+                setTexts(next);
+                onChange(configValue(kind, next, switches));
+              }}
+            />
+          </label>
+        ),
+      )}
     </div>
   );
 }

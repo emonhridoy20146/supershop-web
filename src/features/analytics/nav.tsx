@@ -1,7 +1,15 @@
 "use client";
 
 import type { Permission } from "@supershop/shared";
-import { CalendarClock, Compass, Gauge } from "lucide-react";
+import {
+  CalendarClock,
+  CalendarRange,
+  Compass,
+  Gauge,
+  Layers,
+  LineChart,
+  ShoppingBasket,
+} from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
@@ -24,6 +32,22 @@ const TABS: readonly { readonly tab: SectionTab; readonly permission: Permission
   {
     tab: { href: `${ANALYTICS_ROOT}/schedules`, label: "Scheduled emails", icon: CalendarClock },
     permission: "analytics.manage",
+  },
+  {
+    tab: { href: `${ANALYTICS_ROOT}/forecasts`, label: "Forecast", icon: LineChart },
+    permission: "forecast.view",
+  },
+  {
+    tab: { href: `${ANALYTICS_ROOT}/events`, label: "Events", icon: CalendarRange },
+    permission: "forecast.view",
+  },
+  {
+    tab: { href: `${ANALYTICS_ROOT}/assortment`, label: "Assortment", icon: Layers },
+    permission: "forecast.view",
+  },
+  {
+    tab: { href: `${ANALYTICS_ROOT}/affinity`, label: "Bought together", icon: ShoppingBasket },
+    permission: "forecast.view",
   },
 ];
 

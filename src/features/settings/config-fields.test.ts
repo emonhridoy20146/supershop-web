@@ -1,0 +1,49 @@
+import { SETTING_DEFINITIONS } from "@supershop/shared";
+import { describe, expect, it } from "vitest";
+import { configSummary, configTexts, configValue, readPercentBp } from "./config-fields";
+
+const FORECAST = SETTING_DEFINITIONS["inventory.forecasting"].defaultValue;
+const CLASSES = SETTING_DEFINITIONS["inventory.assortmentRules"].defaultValue;
+const WEIGHTS = SETTING_DEFINITIONS["purchasing.supplierScoreWeights"].defaultValue;
+const QUARTER_BP = 2_500;
+
+describe("config fields", () => {
+  it("round-trips the forecast setting through the typed fields", () => {
+    const texts = configTexts("forecasting", FORECAST);
+    expect(texts).toEqual({ lookbackWeeks: "8", horizonDays: "28", promotionUpliftBp: "30" });
+    expect(configValue("forecasting", texts, { feedReorder: true })).toEqual(FORECAST);
+  });
+
+  it("reads percentages to basis points and refuses what is not a number", () => {
+    const texts = { ...configTexts("assortmentRules", CLASSES), aShareBp: "25", windowWeeks: "x" };
+    const value = configValue("assortmentRules", texts, {});
+    expect(value.aShareBp).toBe(QUARTER_BP);
+    expect(value.windowWeeks).toBeNaN();
+    expect(
+      SETTING_DEFINITIONS["inventory.assortmentRules"].schema.safeParse(value).success,
+    ).toBe(false);
+  });
+
+  it("summarises each setting on one line", () => {
+    expect(configSummary("forecasting", FORECAST)).toBe(
+      "8 weeks of history · 28 days ahead · +30% on promotion · feeds reorder",
+    );
+    expect(configSummary("assortmentRules", CLASSES)).toBe(
+      "13 weeks · A to 80%, B to 95% of sales · X under 50%, Y to 100% variation",
+    );
+    expect(configSummary("scoreWeights", WEIGHTS)).toBe(
+      "On time 30% · fill 30% · quality 20% · price 10% · claims 10%",
+    );
+  });
+});
+
+describe("readPercentBp", () => {
+  it("reads percentages above 100 and refuses the rest", () => {
+    const TWO_HUNDRED_BP = 20_000;
+    const SEVEN_AND_HALF_BP = 750;
+    expect(readPercentBp("200")).toBe(TWO_HUNDRED_BP);
+    expect(readPercentBp(" 7.5% ")).toBe(SEVEN_AND_HALF_BP);
+    expect(readPercentBp("-5")).toBeNaN();
+    expect(readPercentBp("7.555")).toBeNaN();
+  });
+});
