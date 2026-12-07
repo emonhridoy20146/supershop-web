@@ -1,7 +1,7 @@
 "use client";
 
 import type { Permission } from "@supershop/shared";
-import { Building2 } from "lucide-react";
+import { Building2, Tags } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
@@ -10,6 +10,10 @@ export const B2B_ROOT = "/business-sales";
 const TABS: readonly { readonly tab: SectionTab; readonly permission: Permission }[] = [
   {
     tab: { href: `${B2B_ROOT}/customers`, label: "Companies", icon: Building2 },
+    permission: "business_customer.view",
+  },
+  {
+    tab: { href: `${B2B_ROOT}/price-lists`, label: "Price lists", icon: Tags },
     permission: "business_customer.view",
   },
 ];

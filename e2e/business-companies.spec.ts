@@ -95,7 +95,7 @@ test("a company is added, given a buyer, held and edited", async ({ page }) => {
   await expect(page.getByLabel("Payment terms (days)")).toHaveValue(String(TERMS_DAYS));
   await page.getByLabel("Payment terms (days)").fill(String(NEW_TERMS_DAYS));
   await page.getByRole("button", { name: "Save company" }).click();
-  await expect(page.getByRole("heading", { name: legalName })).toBeVisible();
+  await expect(page.getByRole("heading", { name: legalName, exact: true })).toBeVisible();
   const saved = await api.get<BusinessCustomerDto>(`/b2b/customers/${companyId}`);
   expect(saved).toMatchObject({
     paymentTermsDays: NEW_TERMS_DAYS,
