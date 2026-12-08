@@ -1,4 +1,5 @@
 import type {
+  Guardian,
   CashMovementBody,
   CashMovementDto,
   CloseShiftBody,
@@ -81,6 +82,11 @@ export interface PosDataSource {
   /** Points, credit and prices of a customer, for pricing the bill. */
   pricingCustomer(customerId: string): Promise<PricingCustomer & { storeCreditPaisa: number }>;
   createCustomer(body: CreateCustomerBody): Promise<CustomerDto>;
+  /** CUS-07, CUS-13 (D-200): enrols an existing customer in loyalty; a minor needs the guardian. */
+  enrolLoyalty(
+    customerId: string,
+    body: { readonly id: string; readonly guardian: Guardian | null },
+  ): Promise<CustomerDto>;
 
   /**
    * 7.X1: open prescriptions at the branch the bill's prescription-only medicines can be sold

@@ -1,10 +1,19 @@
-import { uuidv7, type CustomerDto } from "@supershop/shared";
-import { UserPlus, UserRound, UserX } from "lucide-react";
+import { GUARDIAN_RELATIONSHIPS, uuidv7, type CustomerDto } from "@supershop/shared";
+import { BadgePlus, UserPlus, UserRound, UserX } from "lucide-react";
 import { useState } from "react";
 import { errorText, type PosController } from "../use-pos";
 import { PosButton } from "../ui/button";
 import { PosDialog } from "../ui/dialog";
 import { PosAlert, PosField, PosInput } from "../ui/field";
+import { PosSelect } from "../ui/select";
+import {
+  emptyGuardian,
+  GUARDIAN_RELATIONSHIP_OPTIONS,
+  guardianOf,
+  guardianProblems,
+  isGuardianRequired,
+  type GuardianForm,
+} from "../guardian-model";
 
 /** `01XXXXXXXXX` from what the cashier typed (spaces, dashes, +88). */
 export function normalisePhone(text: string): string | null {
@@ -33,8 +42,42 @@ function CustomerDialogBody({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const canCreate = pos.source.session.can("customer.create");
+  const canEnrol = pos.source.session.can("customer.loyalty_enrol");
+  /** CUS-07: an attached customer not yet in the loyalty programme, offered to join. */
+  const [enrolling, setEnrolling] = useState<CustomerDto | null>(null);
+  const [enrolId] = useState(uuidv7);
+  const [askGuardian, setAskGuardian] = useState(false);
+  const [guardian, setGuardian] = useState<GuardianForm>(emptyGuardian);
+  const [guardianErrors, setGuardianErrors] = useState<Partial<Record<keyof GuardianForm, string>>>(
+    {},
+  );
 
-  const attach = async (customer: CustomerDto) => {
+  const enrol = async (customer: CustomerDto) => {
+    const missing = askGuardian ? guardianProblems(guardian) : {};
+    setGuardianErrors(missing);
+    if (Object.keys(missing).length > 0) return;
+    setPending(true);
+    setError(null);
+    try {
+      await pos.source.enrolLoyalty(customer.id, {
+        id: enrolId,
+        guardian: askGuardian ? guardianOf(guardian) : null,
+      });
+      pos.notify("success", `${customer.name} joined the loyalty programme`);
+      onOpenChange(false);
+    } catch (failure) {
+      if (isGuardianRequired(failure)) setAskGuardian(true);
+      setError(
+        isGuardianRequired(failure)
+          ? "Under the guardian age: a parent or guardian must agree. Enter their details."
+          : errorText(failure),
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const attach = async (customer: CustomerDto, close = true) => {
     setPending(true);
     try {
       await pos.setCustomer({
@@ -45,7 +88,7 @@ function CustomerDialogBody({
         groupName: customer.group?.name ?? null,
       });
       pos.notify("success", `${customer.name} is on the bill`);
-      onOpenChange(false);
+      if (close) onOpenChange(false);
     } catch (failure) {
       setError(errorText(failure));
     } finally {
@@ -63,7 +106,11 @@ function CustomerDialogBody({
     try {
       const customer = await pos.source.lookupCustomer(phone ? { phone } : { code: code ?? "" });
       setFound(customer);
-      if (customer && customer.isActive) await attach(customer);
+      if (customer && customer.isActive) {
+        const offer = canEnrol && customer.loyaltyConsent === false;
+        await attach(customer, !offer);
+        if (offer) setEnrolling(customer);
+      }
     } catch (failure) {
       setError(errorText(failure));
     } finally {
@@ -143,6 +190,82 @@ function CustomerDialogBody({
         </PosButton>
       </form>
       {error ? <PosAlert tone="destructive">{error}</PosAlert> : null}
+      {enrolling ? (
+        <div className="flex flex-col gap-3 rounded-md border p-3">
+          <p className="text-sm">
+            <span className="font-medium">{enrolling.name}</span> is on the bill and is not in the
+            loyalty programme. Ask if they want to join and earn points.
+          </p>
+          {askGuardian ? (
+            <fieldset className="flex flex-col gap-3">
+              <legend className="mb-2 text-sm font-medium">
+                Parent or guardian giving consent
+              </legend>
+              <PosField id="pos-guardian-name" label="Guardian's name" error={guardianErrors.name}>
+                <PosInput
+                  id="pos-guardian-name"
+                  autoFocus
+                  autoComplete="off"
+                  maxLength={120}
+                  value={guardian.name}
+                  onChange={(event) => setGuardian({ ...guardian, name: event.target.value })}
+                />
+              </PosField>
+              <PosField
+                id="pos-guardian-phone"
+                label="Guardian's mobile"
+                error={guardianErrors.phone}
+              >
+                <PosInput
+                  id="pos-guardian-phone"
+                  inputMode="tel"
+                  autoComplete="off"
+                  maxLength={20}
+                  placeholder="01XXXXXXXXX"
+                  value={guardian.phone}
+                  onChange={(event) => setGuardian({ ...guardian, phone: event.target.value })}
+                />
+              </PosField>
+              <PosField
+                id="pos-guardian-relationship"
+                label="Relationship"
+                error={guardianErrors.relationship}
+              >
+                <PosSelect
+                  id="pos-guardian-relationship"
+                  value={guardian.relationship}
+                  onChange={(event) =>
+                    setGuardian({
+                      ...guardian,
+                      relationship:
+                        GUARDIAN_RELATIONSHIPS.find((entry) => entry === event.target.value) ?? "",
+                    })
+                  }
+                >
+                  <option value="">Choose</option>
+                  {GUARDIAN_RELATIONSHIP_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </PosSelect>
+              </PosField>
+            </fieldset>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <PosButton
+              variant="primary"
+              disabled={pending}
+              aria-busy={pending}
+              onClick={() => void enrol(enrolling)}
+            >
+              <BadgePlus aria-hidden />
+              {askGuardian ? "Join with guardian consent" : "Join the loyalty programme"}
+            </PosButton>
+            <PosButton onClick={() => onOpenChange(false)}>Not now</PosButton>
+          </div>
+        </div>
+      ) : null}
       {found && !found.isActive ? (
         <PosAlert tone="warning">{found.name} is deactivated and cannot be put on a bill.</PosAlert>
       ) : null}

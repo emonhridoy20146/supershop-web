@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { apiLogMark, apiOf, requirePassword, signIn, smsCodeAfter, uuidv7 } from "./helpers";
+import {
+  apiLogMark,
+  apiOf,
+  openCounter,
+  requirePassword,
+  signIn,
+  smsCodeAfter,
+  uuidv7,
+} from "./helpers";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
@@ -98,6 +106,56 @@ test("the customer form's loyalty tick", async ({ page }) => {
   await expect(page.getByText("Parent or guardian giving consent")).toBeVisible();
   await page.getByRole("button", { name: "Add customer" }).click();
   await expect(page.getByText("Enter the guardian's name")).toBeVisible();
+  await page.getByLabel("Guardian's name").fill(`Parent ${stamp}`);
+  await page.getByLabel("Guardian's mobile").fill(phoneOf(stamp, "019"));
+  await page.getByRole("combobox", { name: "Relationship" }).click();
+  await page.getByRole("option", { name: "Father" }).click();
+  await page.getByRole("button", { name: "Add customer" }).click();
+  await page.waitForURL((url) => url.pathname.startsWith("/customers/0"), {
+    timeout: ROUND_TRIP_MS,
+  });
+  await expect(page.getByText("In the loyalty programme", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Consent" }).click();
+  await expect(
+    page.getByRole("region", { name: "History" }).getByText(`Given by Parent ${stamp} (Father,`),
+  ).toBeVisible();
+});
+
+test("the counter enrols a customer, with a guardian for a minor", async ({ page }) => {
+  test.setTimeout(LONG_TEST_MS);
+  await signIn(page);
+  const stamp = Date.now();
+  const api = apiOf(page, () => null);
+  const adultPhone = phoneOf(stamp, "014");
+  const childPhone = phoneOf(stamp + 1, "014");
+  await api.post("/customers", { id: uuidv7(), name: `E2E counter ${stamp}`, phone: adultPhone });
+  await api.post("/customers", {
+    id: uuidv7(),
+    name: `E2E counter child ${stamp}`,
+    phone: childPhone,
+    birthDate: childBirthDate(),
+  });
+  await openCounter(page);
+
+  await page.keyboard.press("F3");
+  await page.getByLabel("Mobile number or customer code").fill(adultPhone);
+  await page.getByRole("button", { name: "Find" }).click();
+  await expect(page.getByText("is not in the loyalty programme")).toBeVisible();
+  await page.getByRole("button", { name: "Join the loyalty programme" }).click();
+  await expect(page.getByText(`E2E counter ${stamp} joined the loyalty programme`)).toBeVisible();
+
+  await page.keyboard.press("F3");
+  await page.getByLabel("Mobile number or customer code").fill(childPhone);
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.getByRole("button", { name: "Join the loyalty programme" }).click();
+  await expect(page.getByText("Under the guardian age")).toBeVisible();
+  await page.getByLabel("Guardian's name").fill(`Guardian ${stamp}`);
+  await page.getByLabel("Guardian's mobile").fill(phoneOf(stamp, "019"));
+  await page.getByLabel("Relationship").selectOption("legal_guardian");
+  await page.getByRole("button", { name: "Join with guardian consent" }).click();
+  await expect(
+    page.getByText(`E2E counter child ${stamp} joined the loyalty programme`),
+  ).toBeVisible();
 });
 
 /** Signs a new shopper in with the code from the development SMS log. */

@@ -118,6 +118,8 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
     pricingCustomer: (id) =>
       call(api.get<PricingCustomer & { storeCreditPaisa: number }>(`/pos/customers/${id}`)),
     createCustomer: (body) => call(api.post<CustomerDto>("/customers", body)),
+    enrolLoyalty: (customerId, body) =>
+      call(api.post<CustomerDto>(`/customers/${customerId}/loyalty-enrolment`, body)),
 
     async giftCardBalance(code) {
       const card = await call(api.post<GiftCardDto>("/gift-cards/lookup", { code }));
