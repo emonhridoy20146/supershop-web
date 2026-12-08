@@ -111,7 +111,13 @@ export function phoneOrderProblems(form: PhoneOrderForm): Partial<Record<string,
 }
 
 /** The POST /orders body (ONL-12); the server prices it and checks stock. */
-export function phoneOrderBody(id: string, branchId: string, form: PhoneOrderForm) {
+export function phoneOrderBody(
+  id: string,
+  branchId: string,
+  form: PhoneOrderForm,
+  /** ONL-26 (D-208): the WhatsApp conversation the order is taken from. */
+  conversationId?: string,
+) {
   const [slotId, slotDate] = form.slot ? form.slot.split("|") : [];
   const coupons = form.coupons
     .split(/[\s,]+/)
@@ -143,7 +149,37 @@ export function phoneOrderBody(id: string, branchId: string, form: PhoneOrderFor
     couponCodes: [...new Set(coupons)],
     pointsToRedeem: form.points.trim() ? Number(form.points) : 0,
     ...(form.note.trim() ? { note: form.note.trim() } : {}),
+    ...(conversationId ? { conversationId } : {}),
   };
+}
+
+/** A new order's form before anything is typed. */
+export function emptyPhoneOrder(): PhoneOrderForm {
+  return {
+    source: "phone",
+    customer: null,
+    newPhone: "",
+    newName: "",
+    lines: [],
+    fulfilment: "delivery",
+    address: EMPTY_ADDRESS,
+    speed: "scheduled",
+    slot: "",
+    paymentMethod: "cod",
+    substitutionPreference: "call_me",
+    coupons: "",
+    points: "",
+    note: "",
+  };
+}
+
+/** ONL-26: an order keyed from a WhatsApp conversation, at the conversation's branch. */
+export interface PhoneOrderStart {
+  readonly conversationId: string;
+  readonly branch: { readonly id: string; readonly name: string };
+  readonly form: PhoneOrderForm;
+  /** Lines chosen in the conversation that could not be found any more. */
+  readonly missing: number;
 }
 
 /** Shelf price × quantity, before offers; the order shows the real total. */
@@ -159,45 +195,41 @@ const searchCustomers = async (q: string) =>
     .data;
 
 /** ONL-12: an order taken by phone, WhatsApp or Facebook, keyed by staff for the customer. */
-export function PhoneOrderNew() {
+export function PhoneOrderNew({ start }: { start?: PhoneOrderStart }) {
   const router = useRouter();
   const { activeBranch } = useSession();
+  const branch = start?.branch ?? activeBranch;
   const [id, setId] = useState(() => uuidv7());
   const [tried, setTried] = useState(false);
-  const [form, setForm] = useState<PhoneOrderForm>({
-    source: "phone",
-    customer: null,
-    newPhone: "",
-    newName: "",
-    lines: [],
-    fulfilment: "delivery",
-    address: EMPTY_ADDRESS,
-    speed: "scheduled",
-    slot: "",
-    paymentMethod: "cod",
-    substitutionPreference: "call_me",
-    coupons: "",
-    points: "",
-    note: "",
-  });
+  const [form, setForm] = useState<PhoneOrderForm>(() => start?.form ?? emptyPhoneOrder());
   const set = (patch: Partial<PhoneOrderForm>) => setForm((current) => ({ ...current, ...patch }));
   const slots = useQuery({
-    queryKey: ["store", "slots", activeBranch?.id ?? ""],
+    queryKey: ["store", "slots", branch?.id ?? ""],
     queryFn: () =>
       api.get<StoreSlotDto[]>("/store/slots", {
         branchId: null,
-        query: { branchId: activeBranch?.id },
+        query: { branchId: branch?.id },
       }),
-    enabled: activeBranch !== null,
+    enabled: branch !== null,
   });
   const place = useMutation({
     mutationFn: () => {
-      if (!activeBranch) throw new Error("Choose a branch first");
-      return api.post<OrderDto>("/orders", phoneOrderBody(id, activeBranch.id, form));
+      if (!branch) throw new Error("Choose a branch first");
+      return api.post<OrderDto>(
+        "/orders",
+        phoneOrderBody(id, branch.id, form, start?.conversationId),
+        start ? { branchId: branch.id } : {},
+      );
     },
     onSuccess: (order) => {
-      toast.success(`Order ${order.number} placed`);
-      router.push(`/online-orders/${order.id}`);
+      toast.success(
+        start
+          ? `Order ${order.number} placed. Tell the customer in the chat.`
+          : `Order ${order.number} placed`,
+      );
+      router.push(
+        start ? `/online-orders/whatsapp/${start.conversationId}` : `/online-orders/${order.id}`,
+      );
     },
     onError: () => setId(uuidv7()),
   });
@@ -210,10 +242,24 @@ export function PhoneOrderNew() {
   return (
     <>
       <PageHeader
-        title="Phone order"
-        breadcrumbs={[{ label: "Online orders", href: "/online-orders" }, { label: "Phone order" }]}
-        description={`An order taken for a customer at ${activeBranch?.name ?? "this branch"}. Prices, offers and stock are checked when it is placed.`}
+        title={start ? "Order from WhatsApp" : "Phone order"}
+        breadcrumbs={
+          start
+            ? [
+                { label: "WhatsApp", href: "/online-orders/whatsapp" },
+                { label: "Conversation", href: `/online-orders/whatsapp/${start.conversationId}` },
+                { label: "Order" },
+              ]
+            : [{ label: "Online orders", href: "/online-orders" }, { label: "Phone order" }]
+        }
+        description={`An order taken for a customer at ${branch?.name ?? "this branch"}. Prices, offers and stock are checked when it is placed.`}
       />
+      {start && start.missing > 0 ? (
+        <Alert tone="warning" title="Some lines are not here">
+          {start.missing} product{start.missing === 1 ? "" : "s"} chosen in the conversation could
+          not be found for sale at {start.branch.name}. Search for them below.
+        </Alert>
+      ) : null}
       <form
         noValidate
         className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start"
@@ -229,18 +275,24 @@ export function PhoneOrderNew() {
               <CardTitle className="text-base">Customer</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <Field id="order-source" label="Taken by">
-                <SelectControl
-                  id="order-source"
-                  value={form.source}
-                  onChange={(value) => set({ source: value as PhoneOrderForm["source"] })}
-                  placeholder="Source"
-                  options={STAFF_ORDER_SOURCES.map((source) => ({
-                    value: source,
-                    label: ORDER_SOURCE_LABELS[source],
-                  }))}
-                />
-              </Field>
+              {start ? (
+                <p className="text-sm">
+                  Taken by: <span className="font-medium">{ORDER_SOURCE_LABELS.whatsapp}</span>
+                </p>
+              ) : (
+                <Field id="order-source" label="Taken by">
+                  <SelectControl
+                    id="order-source"
+                    value={form.source}
+                    onChange={(value) => set({ source: value as PhoneOrderForm["source"] })}
+                    placeholder="Source"
+                    options={STAFF_ORDER_SOURCES.map((source) => ({
+                      value: source,
+                      label: ORDER_SOURCE_LABELS[source],
+                    }))}
+                  />
+                </Field>
+              )}
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="order-customer" className="text-sm font-medium">
                   Known customer

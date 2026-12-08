@@ -201,6 +201,7 @@ type Kind =
   | "accountTypes"
   | "bankAccount"
   | "settlementAccount"
+  | "intakeBranch"
   | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
@@ -210,6 +211,7 @@ const LONG_TEXT: ReadonlySet<string> = new Set([
   "online.refundPolicy",
   "online.returnPolicy",
   "online.deliveryTerms",
+  "online.whatsappAutoReply",
 ]);
 
 /** WMS-04: the warehouse (DC) a branch is refilled from; none leaves replenishment by hand. */
@@ -235,6 +237,34 @@ function WarehouseSelect({
       disabled={disabled}
       options={(branches.data ?? [])
         .filter((branch) => branch.type === "warehouse")
+        .map((branch) => ({ value: branch.id, label: `${branch.code} · ${branch.name}` }))}
+    />
+  );
+}
+
+/** ONL-26 (D-208): the branch a new customer's WhatsApp conversation goes to. */
+function IntakeBranchSelect({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  const branches = useAllBranches("active");
+  return (
+    <SelectControl
+      id={id}
+      value={value}
+      onChange={onChange}
+      placeholder={branches.isPending ? "Loading…" : "The first branch that takes online orders"}
+      noneLabel="The first branch that takes online orders"
+      disabled={disabled}
+      options={(branches.data ?? [])
+        .filter((branch) => branch.type !== "warehouse")
         .map((branch) => ({ value: branch.id, label: `${branch.code} · ${branch.name}` }))}
     />
   );
@@ -297,6 +327,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "credit.monthInvoiceAccountTypes") return "accountTypes";
   if (key === "credit.repaymentBankAccount") return "bankAccount";
   if (key === "payments.banglaQrSettlementAccountId") return "settlementAccount";
+  if (key === "online.whatsappIntakeBranchId") return "intakeBranch";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -352,6 +383,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "accountTypes",
   "bankAccount",
   "settlementAccount",
+  "intakeBranch",
   "forecasting",
   "assortmentRules",
   "scoreWeights",
@@ -487,6 +519,7 @@ export function parseSettingInput(
       };
     }
     if (kind === "settlementAccount") return { error: "Choose an active bank account" };
+    if (kind === "intakeBranch") return { error: "Choose a branch" };
     if (kind === "qrMerchant") {
       const field = String(issue?.path[0] ?? "");
       return {
@@ -632,6 +665,8 @@ function show(setting: SettingDto, value: unknown) {
   }
   if (kind === "settlementAccount")
     return value ? "A bank account" : "None: each settlement names its account";
+  if (kind === "intakeBranch")
+    return value ? "A chosen branch" : "The first branch that takes online orders";
   if (kind === "qrMerchant") {
     const merchant = value as BanglaQrMerchant | null;
     return merchant
@@ -1006,6 +1041,18 @@ function SettingRow({
             ) : kind === "settlementAccount" ? (
               <div className="min-w-0 flex-1 md:w-64 md:flex-none">
                 <BankCashAccountSelect
+                  id={id}
+                  value={typeof structured === "string" ? structured : ""}
+                  onChange={(value) => {
+                    setError(null);
+                    setStructured(value === "" ? null : value);
+                  }}
+                  disabled={!editable}
+                />
+              </div>
+            ) : kind === "intakeBranch" ? (
+              <div className="min-w-0 flex-1 md:w-64 md:flex-none">
+                <IntakeBranchSelect
                   id={id}
                   value={typeof structured === "string" ? structured : ""}
                   onChange={(value) => {

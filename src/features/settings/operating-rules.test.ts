@@ -19,6 +19,8 @@ describe("kindOf", () => {
     expect(kindOf("credit.limitReviewMonths", 6)).toBe("number");
     expect(kindOf("credit.repaymentBankAccount", null)).toBe("bankAccount");
     expect(kindOf("payments.banglaQrSettlementAccountId", null)).toBe("settlementAccount");
+    expect(kindOf("online.whatsappIntakeBranchId", null)).toBe("intakeBranch");
+    expect(kindOf("online.whatsappAutoReply", "Thanks")).toBe("longtext");
     expect(kindOf("payments.payLinkChannels", ["whatsapp", "sms"])).toBe("payLinkChannels");
     expect(kindOf("credit.repaymentMinPaisa", 10_000)).toBe("money");
     expect(kindOf("credit.remoteRepayment", true)).toBe("boolean");
@@ -78,6 +80,10 @@ describe("parseSettingInput", () => {
     expect(parseSettingInput(key, "settlementAccount", "", null, "x").error).toBe(
       "Choose an active bank account",
     );
+    const intake = "online.whatsappIntakeBranchId";
+    expect(parseSettingInput(intake, "intakeBranch", "", null, bankId)).toEqual({ value: bankId });
+    expect(parseSettingInput(intake, "intakeBranch", "", null, null)).toEqual({ value: null });
+    expect(parseSettingInput(intake, "intakeBranch", "", null, "x").error).toBe("Choose a branch");
     expect(parseSettingInput("online.lowStockMilli", "qty", "0.5", null)).toEqual({ value: 500 });
     expect(parseSettingInput("online.stockBufferMilli", "qty", "a lot", null).error).toBe(
       "Write a quantity, e.g. 1 or 0.5",

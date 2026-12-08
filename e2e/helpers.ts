@@ -68,7 +68,14 @@ export async function signIn(page: Page) {
  */
 export async function productWithStock(
   page: Page,
-  options: { online?: boolean; locationId?: string; qtyMilli?: number; supplierId?: string } = {},
+  options: {
+    online?: boolean;
+    locationId?: string;
+    qtyMilli?: number;
+    supplierId?: string;
+    /** A name of its own (e.g. one a customer types); default "E2E soap <time>". */
+    name?: string;
+  } = {},
 ) {
   let branch: string | null = null;
   const api = apiOf(page, () => branch);
@@ -90,7 +97,7 @@ export async function productWithStock(
       }),
     ];
   }
-  const name = `E2E soap ${Date.now()}`;
+  const name = options.name ?? `E2E soap ${Date.now()}`;
   const variantId = uuidv7();
   const product = await api.post<{ variants: { id: string; barcodes: { code: string }[] }[] }>(
     "/products",

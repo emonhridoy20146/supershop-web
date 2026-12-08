@@ -26,12 +26,15 @@ export function useList<T>(
   path: string,
   query: Query,
   enabled = true,
+  /** Refresh while the screen is open (a live queue), in milliseconds. */
+  refetchInterval?: number,
 ) {
   return useQuery({
     queryKey: key(query),
     queryFn: () => api.list<T>(path, { query }),
     enabled,
     placeholderData: (previous) => previous,
+    ...(refetchInterval ? { refetchInterval } : {}),
   });
 }
 

@@ -14,6 +14,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   Bike,
   ClipboardList,
+  MessageCircle,
   MessageSquareWarning,
   PackageOpen,
   Phone,
@@ -192,6 +193,15 @@ export function OrderBoard() {
               router.push(
                 can("delivery_zone.manage") ? "/online-orders/zones" : "/online-orders/banners",
               ),
+          },
+        ]
+      : []),
+    ...(can("order.create")
+      ? [
+          {
+            label: "WhatsApp orders",
+            icon: MessageCircle,
+            onSelect: () => router.push("/online-orders/whatsapp"),
           },
         ]
       : []),

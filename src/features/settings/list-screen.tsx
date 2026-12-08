@@ -18,10 +18,18 @@ export function useListScreen<T>(options: {
   queryKey: (query: Query) => QueryKey;
   sort: string;
   filters?: Record<string, string>;
+  /** Refresh while open, for live queues (milliseconds). */
+  refetchInterval?: number;
 }) {
   const list = useListState({ sort: options.sort, filters: options.filters });
   const [hiddenColumns, setHiddenColumns] = useState<VisibilityState>({});
-  const result = useList<T>(options.queryKey, options.path, list.query);
+  const result = useList<T>(
+    options.queryKey,
+    options.path,
+    list.query,
+    true,
+    options.refetchInterval,
+  );
   const { state, update, defaults } = list;
 
   const activeCount = Object.entries(state.filters).filter(
