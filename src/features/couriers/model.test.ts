@@ -18,6 +18,9 @@ import {
   weightText,
   type RemittanceForm,
   unsafeItemsOf,
+  riskCheckOf,
+  riskRecordText,
+  unmappedOf,
 } from "./model";
 
 const TODAY = "2026-12-07";
@@ -91,13 +94,19 @@ describe("booking a parcel", () => {
     expect(bookingProblems({ ...emptyBookingForm("steadfast"), weightKg: "50" })).toEqual({});
   });
   it("sends grams and trimmed instructions", () => {
-    const form = { courier: "redx" as const, weightKg: "1.5", instructions: "  Fragile  " };
+    const form = {
+      courier: "redx" as const,
+      acceptRisk: false,
+      weightKg: "1.5",
+      instructions: "  Fragile  ",
+    };
     expect(bookingBody(form, "b1", "o1")).toEqual({
       id: "b1",
       orderId: "o1",
       courier: "redx",
       weightGrams: ONE_AND_A_HALF_KG,
       instructions: "Fragile",
+      acceptRisk: false,
     });
     expect(bookingBody({ ...form, instructions: " " }, "b1", "o1").instructions).toBeNull();
   });
@@ -258,5 +267,41 @@ describe("courier-unsafe items (CAT-23)", () => {
     expect(unsafeItemsOf(null)).toEqual([]);
     expect(unsafeItemsOf({ rule: "OTHER" })).toEqual([]);
     expect(unsafeItemsOf({ items: "x" })).toEqual([]);
+  });
+});
+
+describe("the customer's phone record and unmapped places (INT-13, INT-14)", () => {
+  const PARCELS = 10;
+  const DELIVERED = 2;
+  const SUCCESS_BP = 2000;
+  const CHECK = {
+    id: "r1",
+    provider: "ecourier",
+    phone: "017••••5678",
+    level: "high",
+    parcels: PARCELS,
+    delivered: DELIVERED,
+    returned: PARCELS - DELIVERED,
+    successBp: SUCCESS_BP,
+    note: null,
+    checkedAt: "2026-12-08T10:00:00.000Z",
+    cached: false,
+  };
+  it("says the record in words", () => {
+    expect(riskRecordText(CHECK)).toBe("2 of 10 parcels delivered (20%)");
+    expect(riskRecordText({ parcels: 0, delivered: 0, successBp: null })).toBe(
+      "No parcels on record",
+    );
+  });
+  it("reads the check a refused booking carries", () => {
+    expect(riskCheckOf({ rule: "COURIER_RISK_HIGH", riskCheck: CHECK })).toEqual(CHECK);
+    expect(riskCheckOf({ riskCheck: { ...CHECK, level: "awful" } })).toBeNull();
+    expect(riskCheckOf(null)).toBeNull();
+  });
+  it("reads the place a booking could not map", () => {
+    expect(
+      unmappedOf({ missing: ["zone", "area", "x"], district: "Dhaka", upazila: "", area: null }),
+    ).toEqual({ missing: ["zone", "area"], district: "Dhaka", upazila: null, area: null });
+    expect(unmappedOf({ items: [] })).toBeNull();
   });
 });

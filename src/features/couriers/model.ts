@@ -8,12 +8,17 @@ import {
   COURIER_BLOCK_REASONS,
   type CourierBlockReason,
   COURIER_FINAL_STATUSES,
+  COURIER_LOCATION_LEVELS,
   COURIER_PROVIDERS,
+  COURIER_RISK_LEVELS,
   paisa,
   subtractPaisa,
   type CourierBookingDto,
   type CourierBookingStatus,
+  type CourierLocationLevel,
   type CourierProvider,
+  type CourierRiskCheckDto,
+  type CourierRiskLevel,
   type CourierRemittanceStatus,
   type Paisa,
   type RemittanceLineMatch,
@@ -41,6 +46,73 @@ export function unsafeItemsOf(details: unknown): UnsafeItem[] {
   });
 }
 
+// Phone risk check and location mapping (INT-13, INT-14, D-215) ----------------------------------
+
+const BP_PER_PERCENT = 100;
+
+/** Badge colours by risk: red for many refused parcels, amber for some. */
+export const RISK_TONES: Readonly<
+  Record<CourierRiskLevel, "success" | "warning" | "destructive" | "neutral">
+> = { low: "success", medium: "warning", high: "destructive", unknown: "neutral" };
+
+/** "8 of 10 parcels delivered (80%)", or "No parcels on record". */
+export function riskRecordText(
+  check: Pick<CourierRiskCheckDto, "parcels" | "delivered" | "successBp">,
+): string {
+  if (check.parcels === 0) return "No parcels on record";
+  const share =
+    check.successBp === null ? "" : ` (${Math.floor(check.successBp / BP_PER_PERCENT)}%)`;
+  return `${check.delivered} of ${check.parcels} parcel${check.parcels === 1 ? "" : "s"} delivered${share}`;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+const textOrNull = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
+
+const numberOr = (value: unknown, fallback: number) =>
+  typeof value === "number" ? value : fallback;
+
+/** The phone check a refused booking carries (422 COURIER_RISK_HIGH, `details.riskCheck`). */
+export function riskCheckOf(details: unknown): CourierRiskCheckDto | null {
+  if (!isRecord(details) || !isRecord(details.riskCheck)) return null;
+  const check = details.riskCheck;
+  const level = COURIER_RISK_LEVELS.find((entry) => entry === check.level);
+  const provider = COURIER_PROVIDERS.find((entry) => entry === check.provider);
+  if (!level || !provider || typeof check.id !== "string") return null;
+  return {
+    id: check.id,
+    provider,
+    phone: textOrNull(check.phone) ?? "",
+    level,
+    parcels: numberOr(check.parcels, 0),
+    delivered: numberOr(check.delivered, 0),
+    returned: numberOr(check.returned, 0),
+    successBp: typeof check.successBp === "number" ? check.successBp : null,
+    note: textOrNull(check.note),
+    checkedAt: textOrNull(check.checkedAt) ?? "",
+    cached: check.cached === true,
+  };
+}
+
+export interface UnmappedPlace {
+  readonly missing: readonly CourierLocationLevel[];
+  readonly district: string | null;
+  readonly upazila: string | null;
+  readonly area: string | null;
+}
+
+/** The place a refused booking names (422 COURIER_LOCATION_UNMAPPED). */
+export function unmappedOf(details: unknown): UnmappedPlace | null {
+  if (!isRecord(details) || !Array.isArray(details.missing)) return null;
+  const raw = details.missing;
+  return {
+    missing: COURIER_LOCATION_LEVELS.filter((level) => raw.includes(level)),
+    district: textOrNull(details.district),
+    upazila: textOrNull(details.upazila),
+    area: textOrNull(details.area),
+  };
+}
+
 // Booking (INT-03, ONL-18) -----------------------------------------------------------------------
 
 /** The heaviest parcel a courier takes (the API's limit), in kilograms as typed. */
@@ -50,6 +122,8 @@ const INSTRUCTIONS_MAX = 500;
 
 export interface BookingForm {
   readonly courier: CourierProvider | "";
+  /** INT-13: book although the customer's phone record is high risk (needs the right to). */
+  readonly acceptRisk: boolean;
   /** Kilograms as typed ("1.25"); sent as whole grams. */
   readonly weightKg: string;
   readonly instructions: string;
@@ -58,6 +132,7 @@ export interface BookingForm {
 /** The branch's first courier is preferred; a parcel is usually under a kilogram. */
 export const emptyBookingForm = (courier: CourierProvider | "" = ""): BookingForm => ({
   courier,
+  acceptRisk: false,
   weightKg: "1",
   instructions: "",
 });
@@ -97,6 +172,7 @@ export const bookingBody = (form: BookingForm, id: string, orderId: string) => (
   courier: form.courier,
   weightGrams: gramsOf(form.weightKg) ?? 0,
   instructions: form.instructions.trim() || null,
+  acceptRisk: form.acceptRisk,
 });
 
 /**

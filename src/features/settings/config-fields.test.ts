@@ -94,3 +94,20 @@ describe("dark-store SLA", () => {
     );
   });
 });
+
+describe("courier phone risk check (INT-13)", () => {
+  const RISK = SETTING_DEFINITIONS["online.courierRiskCheck"].defaultValue;
+  const SEVENTY_PERCENT_BP = 7000;
+  it("reads the threshold as a percentage and says the rule in one line", () => {
+    const texts = configTexts("courierRisk", RISK);
+    expect(texts.highBelowBp).toBe("60");
+    expect(configValue("courierRisk", { ...texts, highBelowBp: "70" }, { enabled: true })).toEqual({
+      ...RISK,
+      highBelowBp: SEVENTY_PERCENT_BP,
+    });
+    expect(configSummary("courierRisk", RISK)).toBe(
+      "Checked before COD parcels · high risk under 60% delivered · from 3 parcels · reused for 24 h",
+    );
+    expect(configSummary("courierRisk", { ...RISK, enabled: false })).toBe("Not checked");
+  });
+});

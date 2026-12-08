@@ -393,6 +393,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "assortmentRules",
   "scoreWeights",
   "darkStoreSla",
+  "courierRisk",
   "sendWindow",
 ]);
 

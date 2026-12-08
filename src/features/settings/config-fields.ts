@@ -13,13 +13,15 @@ export interface ConfigField {
   readonly kind: ConfigFieldKind;
 }
 
-export type ConfigKind = "forecasting" | "assortmentRules" | "scoreWeights" | "darkStoreSla";
+export type ConfigKind =
+  "forecasting" | "assortmentRules" | "scoreWeights" | "darkStoreSla" | "courierRisk";
 
 export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
   "inventory.forecasting": "forecasting",
   "inventory.assortmentRules": "assortmentRules",
   "purchasing.supplierScoreWeights": "scoreWeights",
   "online.darkStoreSla": "darkStoreSla",
+  "online.courierRiskCheck": "courierRisk",
 };
 
 export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>> = {
@@ -63,6 +65,16 @@ export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>>
       kind: "int",
     },
   ],
+  courierRisk: [
+    { key: "enabled", label: "Check the customer's phone before a COD parcel", kind: "switch" },
+    {
+      key: "highBelowBp",
+      label: "High risk below this share of parcels delivered (%)",
+      kind: "percent",
+    },
+    { key: "minParcels", label: "Parcels needed before a record counts", kind: "int" },
+    { key: "reuseHours", label: "Reuse a check for (hours, 0 = always ask)", kind: "int" },
+  ],
 };
 
 export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
@@ -72,6 +84,7 @@ export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
     "4–52 weeks; A from 10 to 99 % with B above it; X from 5 to 200 % with Y above it",
   scoreWeights: "Each weight from 0 to 100 %, together 100 %",
   darkStoreSla: "1–240 minutes for each stage, and 0–720 minutes of lead for slot orders",
+  courierRisk: "High risk from 10 to 95 %, 1–50 parcels, and 0–168 hours",
 };
 
 type ConfigValue = Readonly<Record<string, number | boolean>>;
@@ -157,6 +170,10 @@ export function configSummary(kind: ConfigKind, value: ConfigValue): string {
     return `${number("lookbackWeeks")} weeks of history · ${number("horizonDays")} days ahead · +${percent("promotionUpliftBp")} on promotion · ${value.feedReorder ? "feeds reorder" : "reorder uses the sales average"} · ${hijriShiftText(number("hijriAdjustDays"))} · spikes above ${number("spikeFactor")}×`;
   if (kind === "assortmentRules")
     return `${number("windowWeeks")} weeks · A to ${percent("aShareBp")}, B to ${percent("bShareBp")} of sales · X under ${percent("xCvBp")}, Y to ${percent("yCvBp")} variation`;
+  if (kind === "courierRisk")
+    return value.enabled
+      ? `Checked before COD parcels · high risk under ${percent("highBelowBp")} delivered · from ${number("minParcels")} parcels · reused for ${number("reuseHours")} h`
+      : "Not checked";
   if (kind === "darkStoreSla")
     return `Pick within ${number("acceptMinutes")} min · pick in ${number("pickMinutes")} min · out in ${number("handoverMinutes")} min · slots start ${number("scheduledLeadMinutes")} min ahead`;
   return `On time ${percent("onTimeBp")} · fill ${percent("fillRateBp")} · quality ${percent("qualityBp")} · price ${percent("priceBp")} · claims ${percent("claimsBp")}`;

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   apiLogMark,
+  mapCourierDistrict,
   productWithStock,
   requirePassword,
   signIn,
@@ -39,6 +40,7 @@ test("a liquid is refused by the courier until the branch allows liquids", async
   if (!branchId) throw new Error("The owner has no branch");
   await api.put("/settings/online.enabled", { value: true, branchId });
   await api.put("/settings/online.couriers", { value: ["pathao"], branchId });
+  await mapCourierDistrict(api, "pathao", "Bogura");
   await api.put("/settings/online.courierAllowedHazards", { value: [] });
   const [found] = await api.get<ProductRow[]>(`/products?q=${encodeURIComponent(name)}&pageSize=1`);
   if (!found) throw new Error("The product was not made");

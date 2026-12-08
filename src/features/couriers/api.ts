@@ -1,7 +1,18 @@
 "use client";
 
-import type { CourierBookingDto, CourierRemittanceDto } from "@supershop/shared";
+import type {
+  CourierBookingDto,
+  CourierLocationDto,
+  CourierLocationGapDto,
+  CourierLocationLevel,
+  CourierLocationMapDto,
+  CourierLocationSyncResultDto,
+  CourierProvider,
+  CourierRemittanceDto,
+  CourierRiskCheckDto,
+} from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchAllPages } from "@/features/settings/api";
 import { api } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 
@@ -11,6 +22,8 @@ export const courierKeys = {
   booking: (id: string) => ["couriers", "bookings", "item", id] as const,
   remittances: ["couriers", "remittances"] as const,
   remittance: (id: string) => ["couriers", "remittances", "item", id] as const,
+  locations: ["couriers", "locations"] as const,
+  maps: ["couriers", "location-maps"] as const,
 };
 
 /** Bookings move orders and remittances move money: refresh couriers, orders, books, audit. */
@@ -48,4 +61,66 @@ export async function downloadLabel(booking: Pick<CourierBookingDto, "id" | "ord
     `parcel-${booking.order.number}.pdf`,
   );
   saveBlob(fileName, blob);
+}
+
+/** INT-14: a courier's cities, zones of a city, or areas of a zone, every one (for pickers). */
+export function useCourierLocationOptions(
+  courier: CourierProvider,
+  level: CourierLocationLevel,
+  parentId: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: [...courierKeys.locations, "options", courier, level, parentId] as const,
+    queryFn: () =>
+      fetchAllPages<CourierLocationDto>("/couriers/locations", {
+        courier,
+        level,
+        ...(parentId ? { parentId } : {}),
+      }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** INT-14: places our recent orders went to that the courier cannot be booked for yet. */
+export function useLocationGaps(courier: CourierProvider, days: string) {
+  return useQuery({
+    queryKey: [...courierKeys.maps, "gaps", courier, days] as const,
+    queryFn: () =>
+      api.get<CourierLocationGapDto[]>("/couriers/location-maps/gaps", {
+        query: { courier, days },
+      }),
+  });
+}
+
+/** INT-13, INT-14: mapping, syncing, importing and checking a phone; courier screens refresh. */
+export function useLocationMutation() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: courierKeys.all });
+  return {
+    save: useMutation({
+      mutationFn: (body: object) => api.put<CourierLocationMapDto>("/couriers/location-maps", body),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) =>
+        api.delete<unknown>(`/couriers/location-maps/${encodeURIComponent(id)}`),
+      onSuccess: refresh,
+    }),
+    sync: useMutation({
+      mutationFn: (courier: CourierProvider) =>
+        api.post<CourierLocationSyncResultDto>("/couriers/locations/sync", { courier }),
+      onSuccess: refresh,
+    }),
+    importFile: useMutation({
+      mutationFn: (body: object) =>
+        api.post<CourierLocationSyncResultDto>("/couriers/locations/import", body),
+      onSuccess: refresh,
+    }),
+    checkPhone: useMutation({
+      mutationFn: (body: { branchId: string; phone: string; fresh: boolean }) =>
+        api.post<CourierRiskCheckDto>("/couriers/risk-checks", body),
+    }),
+  };
 }

@@ -5,9 +5,11 @@ import {
   COURIER_PROVIDER_LABELS,
   COURIER_BLOCK_REASON_LABELS,
   COURIER_PROVIDERS,
+  COURIER_RISK_LEVEL_LABELS,
   paisa,
   uuidv7,
   type CourierBookingDto,
+  type CourierRiskCheckDto,
   type OrderDto,
 } from "@supershop/shared";
 import { ExternalLink, Printer, RefreshCw, RotateCcw, Truck, XCircle } from "lucide-react";
@@ -19,8 +21,10 @@ import { describedBy, Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { EmptyState } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -38,7 +42,8 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
-import { downloadLabel, useCourierMutation } from "./api";
+import { downloadLabel, useCourierMutation, useLocationMutation } from "./api";
+import { levelsText, locationsHref, placeText } from "./locations-model";
 import {
   bookingActions,
   bookingBody,
@@ -46,6 +51,11 @@ import {
   collectedShort,
   courierOf,
   emptyBookingForm,
+  riskCheckOf,
+  riskRecordText,
+  RISK_TONES,
+  unmappedOf,
+  type UnmappedPlace,
   weightText,
   type BookingAction,
   type BookingForm,
@@ -58,6 +68,8 @@ const INSTRUCTIONS_MAX = 500;
 const REASON_MAX = 200;
 
 type ParcelOrder = Pick<OrderDto, "id" | "number" | "status" | "courier">;
+type BookingOrder = ParcelOrder &
+  Pick<OrderDto, "branch" | "contactPhone" | "paymentMethod" | "phoneMasked">;
 
 /** The parcel moves the user may make now on a courier order. */
 export function useParcelActions(order: ParcelOrder): BookingAction[] {
@@ -71,11 +83,14 @@ export function BookCourierDialog({
   previous,
   onClose,
 }: {
-  order: ParcelOrder;
+  order: BookingOrder;
   previous: CourierBookingDto | null;
   onClose: () => void;
 }) {
+  const { can } = useSession();
   const mutation = useCourierMutation<CourierBookingDto>();
+  const [risky, setRisky] = useState<CourierRiskCheckDto | null>(null);
+  const [unmapped, setUnmapped] = useState<UnmappedPlace | null>(null);
   const [id] = useState(uuidv7);
   const [form, setForm] = useState<BookingForm>(() => ({
     ...emptyBookingForm(previous?.courier ?? ""),
@@ -98,6 +113,7 @@ export function BookCourierDialog({
             setProblems(found);
             setFailure(null);
             setUnsafe([]);
+            setUnmapped(null);
             if (Object.keys(found).length > 0) return;
             mutation.mutate(
               { path: "/couriers/bookings", body: bookingBody(form, id, order.id) },
@@ -114,13 +130,16 @@ export function BookCourierDialog({
                   onClose();
                 },
                 onError: (error) => {
-                  const items =
-                    error instanceof ApiError && error.rule === "COURIER_UNSAFE_ITEMS"
-                      ? unsafeItemsOf(error.details)
-                      : [];
+                  const rule = error instanceof ApiError ? error.rule : undefined;
+                  const details = error instanceof ApiError ? error.details : null;
+                  const items = rule === "COURIER_UNSAFE_ITEMS" ? unsafeItemsOf(details) : [];
+                  const place = rule === "COURIER_LOCATION_UNMAPPED" ? unmappedOf(details) : null;
+                  const check = rule === "COURIER_RISK_HIGH" ? riskCheckOf(details) : null;
                   setUnsafe(items);
+                  setUnmapped(place);
+                  if (check) setRisky(check);
                   setProblems(fieldErrorsOf(error));
-                  setFailure(items.length > 0 ? null : errorMessage(error));
+                  setFailure(items.length > 0 || place || check ? null : errorMessage(error));
                 },
               },
             );
@@ -199,12 +218,41 @@ export function BookCourierDialog({
               </p>
             </Alert>
           ) : null}
+          {form.courier !== "" && unmapped ? (
+            <Alert tone="warning" title="The address is not mapped for this courier">
+              {placeText(unmapped)} has no {COURIER_PROVIDER_LABELS[form.courier]}{" "}
+              {levelsText(unmapped.missing)} yet.{" "}
+              {can("integration.manage") ? (
+                <Link
+                  href={locationsHref(form.courier, unmapped)}
+                  className="font-medium underline underline-offset-2"
+                >
+                  Map it
+                </Link>
+              ) : (
+                "Ask someone who manages integrations to map it, or choose another courier."
+              )}
+            </Alert>
+          ) : null}
+          {order.paymentMethod === "cod" ? (
+            <PhoneRecord
+              order={order}
+              check={risky}
+              onChecked={setRisky}
+              acceptRisk={form.acceptRisk}
+              onAcceptRisk={(acceptRisk) => set({ acceptRisk })}
+            />
+          ) : null}
           <FormError message={failure} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending}>
+            <Button
+              type="submit"
+              disabled={mutation.isPending || (risky?.level === "high" && !form.acceptRisk)}
+              aria-busy={mutation.isPending}
+            >
               <Truck aria-hidden />
               Book courier
             </Button>
@@ -212,6 +260,120 @@ export function BookCourierDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** INT-13: the customer's delivery record with couriers: green, amber or red. */
+export function RiskBadge({ check }: { check: CourierRiskCheckDto }) {
+  return <Badge tone={RISK_TONES[check.level]}>{COURIER_RISK_LEVEL_LABELS[check.level]}</Badge>;
+}
+
+function checkLabel(pending: boolean, checked: boolean): string {
+  if (pending) return "Checking…";
+  return checked ? "Check again" : "Check the phone";
+}
+
+/** A high-risk record: accepted by someone who may, otherwise payment is taken first. */
+function RiskDecision({
+  acceptRisk,
+  onAcceptRisk,
+}: {
+  acceptRisk: boolean;
+  onAcceptRisk: (accept: boolean) => void;
+}) {
+  const { can } = useSession();
+  if (!can("courier.risk.override"))
+    return (
+      <Alert tone="destructive" title="Take payment first">
+        Many of this customer&apos;s parcels were refused. Ask for payment online before booking, or
+        ask a manager who may accept the risk.
+      </Alert>
+    );
+  return (
+    <label className="flex items-start gap-2">
+      <Checkbox
+        checked={acceptRisk}
+        onCheckedChange={(checked) => onAcceptRisk(checked === true)}
+      />
+      <span>
+        Accept the risk and book the cash-on-delivery parcel anyway (recorded against your name)
+      </span>
+    </label>
+  );
+}
+
+/**
+ * INT-13 (D-215): before a cash-on-delivery parcel, the customer's phone record with couriers.
+ * A high-risk record is booked only by someone with `courier.risk.override` who accepts it.
+ */
+function PhoneRecord({
+  order,
+  check,
+  onChecked,
+  acceptRisk,
+  onAcceptRisk,
+}: {
+  order: BookingOrder;
+  check: CourierRiskCheckDto | null;
+  onChecked: (check: CourierRiskCheckDto) => void;
+  acceptRisk: boolean;
+  onAcceptRisk: (accept: boolean) => void;
+}) {
+  const { can } = useSession();
+  const { checkPhone } = useLocationMutation();
+  const [failure, setFailure] = useState<string | null>(null);
+  const run = (fresh: boolean) => {
+    setFailure(null);
+    checkPhone.mutate(
+      { branchId: order.branch.id, phone: order.contactPhone, fresh },
+      { onSuccess: onChecked, onError: (error) => setFailure(errorMessage(error)) },
+    );
+  };
+  const canCheck = !order.phoneMasked && can("courier.book");
+  return (
+    <section
+      aria-labelledby="phone-record"
+      className="flex flex-col gap-2 rounded-md border p-3 text-sm"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="phone-record" className="font-medium">
+          Customer&apos;s courier record
+        </h3>
+        {canCheck ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={checkPhone.isPending}
+            onClick={() => run(check !== null)}
+          >
+            {checkLabel(checkPhone.isPending, check !== null)}
+          </Button>
+        ) : null}
+      </div>
+      {check ? (
+        <div className="flex flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <RiskBadge check={check} />
+            <span>{riskRecordText(check)}</span>
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {check.phone} · checked {formatDateTime(check.checkedAt)}
+            {check.cached ? " (a recent check, reused)" : ""}
+            {check.note ? ` · ${check.note}` : ""}
+          </span>
+        </div>
+      ) : (
+        <p className="text-muted-foreground">
+          The cash is collected at the door. The phone is checked with the courier when the parcel
+          is booked{canCheck ? "; check it now to see the record first" : ""}.
+        </p>
+      )}
+      {failure ? <p className="text-destructive-strong">{failure}</p> : null}
+      {check?.level === "high" ? (
+        <RiskDecision acceptRisk={acceptRisk} onAcceptRisk={onAcceptRisk} />
+      ) : null}
+    </section>
   );
 }
 
@@ -329,6 +491,22 @@ export function BookingDetails({
         },
         { label: "Weight", value: weightText(booking.weightGrams) },
         ...(booking.instructions ? [{ label: "Instructions", value: booking.instructions }] : []),
+        ...(booking.riskCheck
+          ? [
+              {
+                label: "Phone check",
+                value: (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <RiskBadge check={booking.riskCheck} />
+                    {riskRecordText(booking.riskCheck)}
+                  </span>
+                ),
+              },
+            ]
+          : []),
+        ...(booking.riskAcceptedBy
+          ? [{ label: "Risk accepted by", value: booking.riskAcceptedBy.name }]
+          : []),
         {
           label: "Recipient",
           value: (

@@ -435,3 +435,19 @@ export async function declineLoyaltyOffer(page: Page): Promise<void> {
   if (await notNow.isVisible()) await notNow.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
+
+/** The development couriers' list (API `fake.ts`): city 1 Dhaka, zone 11 Gulshan, area 111. */
+export const FAKE_COURIER_PLACE = { cityId: "1", zoneId: "11", areaId: "111" } as const;
+
+/**
+ * INT-14 (D-215): couriers that address parcels by their own ids refuse a booking to a place not
+ * mapped. Pulls the development courier's list and maps the whole district to it.
+ */
+export async function mapCourierDistrict(
+  api: ReturnType<typeof apiOf>,
+  courier: string,
+  district: string,
+): Promise<void> {
+  await api.post("/couriers/locations/sync", { courier });
+  await api.put("/couriers/location-maps", { courier, district, ...FAKE_COURIER_PLACE });
+}

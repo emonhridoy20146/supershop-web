@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { CourierBookingDto } from "@supershop/shared";
 import {
   apiLogMark,
+  mapCourierDistrict,
   productWithStock,
   requirePassword,
   signIn,
@@ -78,6 +79,7 @@ test("a courier order is booked, printed, rebooked and its cash remitted", async
   const stamp = String(Date.now()).slice(-STAMP_DIGITS);
   await api.put("/settings/online.enabled", { value: true, branchId });
   await api.put("/settings/online.couriers", { value: ["pathao"], branchId });
+  await mapCourierDistrict(api, "pathao", "Bogura");
   try {
     // The phone order: courier, the address found on the map.
     await page.goto("/online-orders/new");
