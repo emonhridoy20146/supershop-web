@@ -3,6 +3,7 @@ import {
   uuidv7,
   type DisplayPlaylistDto,
   type DisplayPlaylistScheduleDto,
+  type DisplaySurface,
 } from "@supershop/shared";
 import { formatDate } from "@/lib/format";
 
@@ -40,12 +41,20 @@ export interface ScheduleForm {
 export interface PlaylistForm {
   readonly name: string;
   readonly isActive: boolean;
+  /** Where it plays (D-223): the counters' customer displays, the in-store screens, or both. */
+  readonly surfaces: readonly DisplaySurface[];
   readonly items: readonly ItemForm[];
   readonly schedules: readonly ScheduleForm[];
 }
 
 export function emptyPlaylist(): PlaylistForm {
-  return { name: "", isActive: true, items: [], schedules: [newSchedule()] };
+  return {
+    name: "",
+    isActive: true,
+    surfaces: ["customer_display"],
+    items: [],
+    schedules: [newSchedule()],
+  };
 }
 
 export function newSchedule(): ScheduleForm {
@@ -74,6 +83,7 @@ export function formOf(playlist: DisplayPlaylistDto): PlaylistForm {
   return {
     name: playlist.name,
     isActive: playlist.isActive,
+    surfaces: [...playlist.surfaces],
     items: playlist.items.map((item) => ({
       id: item.id,
       fileId: item.file.id,
@@ -114,6 +124,7 @@ function fields(form: PlaylistForm) {
   return {
     name: form.name.trim(),
     isActive: form.isActive,
+    surfaces: [...form.surfaces],
     items: form.items.map((item) => ({
       id: item.id,
       fileId: item.fileId,
@@ -137,6 +148,7 @@ export type Problems = Readonly<Record<string, string>>;
 /** Words the shared schema uses that a person reads better another way. */
 function problemText(path: string, message: string): string {
   if (path === "items") return "Add at least one picture";
+  if (path === "surfaces") return "Choose where the playlist plays";
   if (path.endsWith("durationSeconds")) return "Show each picture for 3 to 300 seconds";
   if (path.endsWith("daysOfWeek")) return "Choose at least one day";
   if (path.endsWith("priority")) return "Use a priority from 0 to 100";

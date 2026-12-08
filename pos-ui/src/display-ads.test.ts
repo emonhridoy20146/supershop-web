@@ -39,6 +39,7 @@ function playlist(name: string, branchId: string | null, priority: number): Disp
     id: uuidv7(),
     name,
     isActive: true,
+    surfaces: ["customer_display"],
     items: [
       {
         id: uuidv7(),

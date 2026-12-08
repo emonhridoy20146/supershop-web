@@ -1,9 +1,16 @@
 "use client";
 
-import { businessDateOf, uuidv7, type DisplayPlaylistDto } from "@supershop/shared";
+import {
+  businessDateOf,
+  DISPLAY_SURFACE_LABELS,
+  DISPLAY_SURFACES,
+  uuidv7,
+  type DisplayPlaylistDto,
+} from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, BarChart3, Pause, Play, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -34,6 +41,7 @@ import {
   type ScheduleForm,
 } from "./display-ads-model";
 import { ActiveBadge, DISPLAY_ADS, DISPLAY_PLAYS, displayAdKeys } from "./playlists";
+import { SCREENS, surfacesText, toggleSurface } from "./screens-model";
 
 /** CFD-09 (D-196): a playlist's pictures, and where and when it plays. */
 
@@ -342,10 +350,11 @@ export function PlaylistEditor({ playlist }: { playlist?: DisplayPlaylistDto }) 
   const save = useMutation({
     mutationFn: async (body: ReturnType<typeof playlistBody> & { ok: true }) => {
       if (!playlist) return api.post<DisplayPlaylistDto>("/display-playlists", body.body);
-      const { name, isActive, items, schedules } = body.body;
+      const { name, isActive, surfaces, items, schedules } = body.body;
       return api.patch<DisplayPlaylistDto>(`/display-playlists/${playlist.id}`, {
         name,
         isActive,
+        surfaces,
         items,
         schedules,
         ifUnmodifiedSince: playlist.updatedAt,
@@ -397,6 +406,43 @@ export function PlaylistEditor({ playlist }: { playlist?: DisplayPlaylistDto }) 
           checked={form.isActive}
           onCheckedChange={(isActive) => set({ isActive })}
         />
+        <div className="flex flex-col gap-2 md:col-span-2">
+          <span id="dp-surfaces" className="text-sm font-medium">
+            Plays on
+          </span>
+          <div className="flex flex-wrap gap-4" role="group" aria-labelledby="dp-surfaces">
+            {DISPLAY_SURFACES.map((surface) => (
+              <div key={surface} className="flex items-center gap-2">
+                <Checkbox
+                  id={`dp-surface-${surface}`}
+                  checked={form.surfaces.includes(surface)}
+                  onCheckedChange={(checked) =>
+                    set({
+                      surfaces: toggleSurface(
+                        form.surfaces,
+                        surface,
+                        checked === true,
+                        DISPLAY_SURFACES,
+                      ),
+                    })
+                  }
+                />
+                <Label htmlFor={`dp-surface-${surface}`} className="font-normal">
+                  {DISPLAY_SURFACE_LABELS[surface]}
+                </Label>
+              </div>
+            ))}
+          </div>
+          <ProblemText text={problems.surfaces} />
+          <p className="text-xs text-muted-foreground">
+            Customer displays face the customer at each counter. In-store screens hang on the shop
+            floor; register them under{" "}
+            <Link href={SCREENS} className="underline underline-offset-4">
+              Screens
+            </Link>
+            .
+          </p>
+        </div>
       </FormSection>
       <FormSection
         title="Pictures"
@@ -405,7 +451,7 @@ export function PlaylistEditor({ playlist }: { playlist?: DisplayPlaylistDto }) 
         <div className="flex flex-col gap-3 md:col-span-2">
           {form.items.length === 0 ? (
             <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-              No pictures yet. Landscape pictures fill the customer display best.
+              No pictures yet. Landscape pictures fill the customer display and wide screens best.
             </p>
           ) : (
             <ul className="flex flex-col gap-3" aria-label="Pictures">
@@ -442,7 +488,7 @@ export function PlaylistEditor({ playlist }: { playlist?: DisplayPlaylistDto }) 
       </FormSection>
       <FormSection
         title="Where and when"
-        description="The counter plays the live playlist between bills, even offline. With no schedule the playlist plays nowhere."
+        description="Counters play the live playlist between bills and screens play it all day, both even offline. With no schedule the playlist plays nowhere."
       >
         <div className="flex flex-col gap-3 md:col-span-2">
           <ul className="flex flex-col gap-3" aria-label="Schedules">
@@ -524,7 +570,8 @@ export function PlaylistPage({ id }: { id: string }) {
           <span className="flex flex-wrap items-center gap-2">
             <ActiveBadge active={playlist.isActive} />
             {playlist.items.length} {playlist.items.length === 1 ? "picture" : "pictures"} ·{" "}
-            {durationText(playlist.loopSeconds)} a round
+            {durationText(playlist.loopSeconds)} a round ·{" "}
+            {surfacesText(playlist.surfaces, DISPLAY_SURFACE_LABELS)}
           </span>
         }
         breadcrumbs={[{ label: "Screen ads", href: DISPLAY_ADS }, { label: playlist.name }]}

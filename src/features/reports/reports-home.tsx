@@ -66,7 +66,7 @@ const GROUP_EXTRAS: Readonly<Partial<Record<ReportGroup, readonly ReportLink[]>>
       href: "/marketing/display-plays",
       title: "Proof of play",
       description:
-        "How often each screen ad was shown on the customer displays, by picture, branch or day.",
+        "How often each screen ad was shown on the customer displays and in-store screens, by picture, branch, day or screen.",
       icon: MonitorPlay,
       allOf: ["report.sales"],
     },

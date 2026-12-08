@@ -6,6 +6,7 @@ import {
   Megaphone,
   MessageSquareHeart,
   MonitorPlay,
+  Tv,
   Workflow,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -36,6 +37,12 @@ export const MARKETING_TABS: readonly (SectionTab & { anyOf: readonly string[] }
     anyOf: ["display.manage"],
   },
   {
+    href: "/marketing/screens",
+    label: "Screens",
+    icon: Tv,
+    anyOf: ["display.manage"],
+  },
+  {
     href: "/marketing/display-plays",
     label: "Proof of play",
     icon: BarChart3,
@@ -48,7 +55,7 @@ export function marketingTabsFor(has: (permission: string) => boolean) {
   return MARKETING_TABS.filter((tab) => tab.anyOf.some((permission) => has(permission)));
 }
 
-/** Marketing's sections (MKT-03…10, CFD-09 screen ads). */
+/** Marketing's sections (MKT-03…10, CFD-09 screen ads, ADS-01 in-store screens). */
 export function MarketingNav() {
   const { permissions } = useSession();
   return (

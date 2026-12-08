@@ -130,8 +130,9 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
         "Methods the counters take, the merchant numbers and QR codes shown to customers, how long gift cards stay valid and the most a customer's wallet may hold.",
     },
     display: {
-      title: "Customer display",
-      description: "What the screen facing the customer shows between bills.",
+      title: "Customer display and screens",
+      description:
+        "What the screen facing the customer shows between bills, and when a silent in-store screen is flagged.",
     },
     online: {
       title: "Online shop",

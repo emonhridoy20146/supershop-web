@@ -2,13 +2,17 @@
 
 import {
   DISPLAY_PLAY_GROUPS,
+  DISPLAY_SURFACE_LABELS,
+  DISPLAY_SURFACES,
   type DisplayPlaylistDto,
   type DisplayPlayGroup,
   type DisplayPlayReportDto,
   type DisplayPlayReportRowDto,
+  type SignageScreenDto,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ListVideo } from "lucide-react";
+import { ListVideo, Tv } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReportLayout, type ReportColumn } from "@/components/report/report-layout";
 import { useSession } from "@/features/auth/session";
@@ -22,15 +26,21 @@ import {
 import { periodQuery, pick } from "@/features/analytics/insights-model";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { api } from "@/lib/api";
+import { fetchAllPages } from "@/features/settings/api";
 import { durationText } from "./display-ads-model";
 import { DISPLAY_ADS, displayAdKeys } from "./playlists";
+import { COUNTER_PLAYS_KEY, SCREENS, screenHref } from "./screens-model";
 
-/** CFD-09 (D-196): how often each picture was shown, for the brands that pay for screen ads. */
+/**
+ * CFD-09 (D-196), ADS-01 (D-223): how often each picture was shown on the customer displays and
+ * the in-store screens, for the brands that pay for screen ads.
+ */
 
 const GROUP_LABELS: Readonly<Record<DisplayPlayGroup, string>> = {
   item: "Picture",
   branch: "Branch",
   day: "Day",
+  screen: "Screen",
 };
 const PLAYLIST_PAGE = 100;
 const PERCENT = 100;
@@ -55,18 +65,49 @@ function usePlaylistChoices(enabled: boolean) {
   });
 }
 
+function useScreenChoices(enabled: boolean) {
+  return useQuery({
+    queryKey: displayAdKeys.screens({ every: true }),
+    queryFn: () => fetchAllPages<SignageScreenDto>("/signage-screens", { sort: "name" }),
+    enabled,
+    staleTime: CHOICES_FRESH_MS,
+  });
+}
+
+/** The row's name; a screen's links to its page (the counters' row has no page). */
+function KeyLabel({ row, groupBy }: { row: DisplayPlayReportRowDto; groupBy: DisplayPlayGroup }) {
+  if (groupBy === "day") return <>{formatDate(row.label)}</>;
+  if (groupBy === "screen" && row.key !== COUNTER_PLAYS_KEY)
+    return (
+      <Link href={screenHref(row.key)} className="underline-offset-4 hover:underline">
+        {row.label}
+      </Link>
+    );
+  return <>{row.label}</>;
+}
+
 export function DisplayPlaysReport() {
   const { can } = useSession();
   const router = useRouter();
   const manages = can("display.manage");
-  const { period, values, set } = usePeriodState({ groupBy: "item", playlistId: "" });
+  const { period, values, set } = usePeriodState({
+    groupBy: "item",
+    playlistId: "",
+    surface: "",
+    screenId: "",
+  });
   const groupBy = pick(DISPLAY_PLAY_GROUPS, values.groupBy ?? null, "item");
   const playlistId = values.playlistId ?? "";
+  const surface = pick(["", ...DISPLAY_SURFACES], values.surface ?? null, "");
+  const screenId = values.screenId ?? "";
   const playlists = usePlaylistChoices(manages);
+  const screens = useScreenChoices(manages);
   const query = {
     ...periodQuery(period),
     groupBy,
     ...(playlistId ? { playlistId } : {}),
+    ...(surface ? { surface } : {}),
+    ...(screenId ? { screenId } : {}),
   };
   const report = useQuery(
     insightQuery<DisplayPlayReportDto>("display-plays", "/display-plays", query),
@@ -81,7 +122,7 @@ export function DisplayPlaysReport() {
       cell: (row) => (
         <span className="flex min-w-40 flex-col">
           <span className="font-medium">
-            {groupBy === "day" ? formatDate(row.label) : row.label}
+            <KeyLabel row={row} groupBy={groupBy} />
           </span>
           {row.playlist && groupBy === "item" ? (
             <span className="text-xs text-muted-foreground">{row.playlist.name}</span>
@@ -148,10 +189,14 @@ export function DisplayPlaysReport() {
     value: playlist.id,
     label: playlist.name,
   }));
+  const screenOptions = (screens.data ?? []).map((entry) => ({
+    value: entry.id,
+    label: `${entry.name} · ${entry.branch.name}`,
+  }));
   return (
     <ReportLayout<DisplayPlayReportRowDto>
       title="Proof of play"
-      description="How often each screen ad was shown on the customer displays, and for how long. A showing cut short by a new bill counts as shown, not as shown to the end."
+      description="How often each screen ad was shown on the customer displays and in-store screens, and for how long. A showing cut short (by a new bill at a counter) counts as shown, not as shown to the end."
       breadcrumbs={[{ label: "Screen ads", href: DISPLAY_ADS }, { label: "Proof of play" }]}
       filters={
         <PeriodFilters
@@ -168,6 +213,19 @@ export function DisplayPlaysReport() {
               })),
               onChange: (next) => set({ groupBy: next || null }),
             },
+            {
+              key: "surface",
+              label: "Shown on",
+              value: surface,
+              options: [
+                ...DISPLAY_SURFACES.map((entry) => ({
+                  value: entry,
+                  label: DISPLAY_SURFACE_LABELS[entry],
+                })),
+                { value: "", label: "Displays and screens" },
+              ],
+              onChange: (next: string) => set({ surface: next || null }),
+            },
             ...(manages
               ? [
                   {
@@ -176,6 +234,13 @@ export function DisplayPlaysReport() {
                     value: playlistId,
                     options: [...playlistOptions, { value: "", label: "Every playlist" }],
                     onChange: (next: string) => set({ playlistId: next || null }),
+                  },
+                  {
+                    key: "screenId",
+                    label: "Screen",
+                    value: screenId,
+                    options: [...screenOptions, { value: "", label: "Every screen" }],
+                    onChange: (next: string) => set({ screenId: next || null }),
                   },
                 ]
               : []),
@@ -204,14 +269,17 @@ export function DisplayPlaysReport() {
       empty={{
         title: "Nothing shown in these days",
         description:
-          "Counters send their plays as the display shows each picture. Try other dates, or check that a playlist is scheduled.",
+          "Counters and screen players send their plays as each picture is shown. Try other dates or filters, or check that a playlist is scheduled.",
       }}
       exportName={`proof-of-play-${period.from}-${period.to}`}
       period={periodText(period.from, period.to)}
       scope={scope}
       actions={
         manages
-          ? [{ label: "Playlists", icon: ListVideo, onSelect: () => router.push(DISPLAY_ADS) }]
+          ? [
+              { label: "Playlists", icon: ListVideo, onSelect: () => router.push(DISPLAY_ADS) },
+              { label: "Screens", icon: Tv, onSelect: () => router.push(SCREENS) },
+            ]
           : []
       }
     />

@@ -1,8 +1,12 @@
 "use client";
 
-import type { DisplayPlaylistDto } from "@supershop/shared";
+import {
+  DISPLAY_SURFACE_LABELS,
+  DISPLAY_SURFACES,
+  type DisplayPlaylistDto,
+} from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { BarChart3, MonitorPlay, Plus } from "lucide-react";
+import { BarChart3, MonitorPlay, Plus, Tv } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DataTable } from "@/components/data-table/data-table";
@@ -15,8 +19,9 @@ import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDateTime } from "@/lib/format";
 import { durationText, scheduleText } from "./display-ads-model";
+import { SCREENS, surfacesText } from "./screens-model";
 
-/** CFD-09 (D-196): the customer display's idle ad playlists. */
+/** CFD-09 (D-196), ADS-01 (D-223): ad playlists for the customer displays and in-store screens. */
 
 export const DISPLAY_ADS = "/marketing/display-ads";
 export const DISPLAY_PLAYS = "/marketing/display-plays";
@@ -26,6 +31,8 @@ export const displayAdKeys = {
   list: (query: unknown) => ["display-ads", "list", query] as const,
   one: (id: string) => ["display-ads", "one", id] as const,
   plays: (query: unknown) => ["display-ads", "plays", query] as const,
+  screens: (query: unknown) => ["display-ads", "screens", query] as const,
+  screen: (id: string) => ["display-ads", "screen", id] as const,
 };
 
 export function ActiveBadge({ active }: { active: boolean }) {
@@ -58,6 +65,17 @@ const columns: ColumnDef<DisplayPlaylistDto>[] = [
     header: "Status",
     cell: ({ row }) => <ActiveBadge active={row.original.isActive} />,
     meta: { label: "Status", csv: (playlist) => (playlist.isActive ? "Active" : "Paused") },
+  },
+  {
+    id: "surfaces",
+    header: "Plays on",
+    cell: ({ row }) => (
+      <span className="text-sm">{surfacesText(row.original.surfaces, DISPLAY_SURFACE_LABELS)}</span>
+    ),
+    meta: {
+      label: "Plays on",
+      csv: (playlist) => surfacesText(playlist.surfaces, DISPLAY_SURFACE_LABELS),
+    },
   },
   {
     id: "items",
@@ -104,14 +122,14 @@ export function DisplayPlaylists() {
     path: "/display-playlists",
     queryKey: (query) => displayAdKeys.list(query),
     sort: "name",
-    filters: { isActive: "", branchId: "" },
+    filters: { isActive: "", branchId: "", surface: "" },
   });
   const { state, update } = screen;
   return (
     <>
       <PageHeader
         title="Screen ads"
-        description="Pictures the customer display shows between bills, by branch, day and hour. Every showing is logged as proof of play for the brands that pay for them."
+        description="Pictures the customer displays show between bills and the in-store screens show all day, by branch, day and hour. Every showing is logged as proof of play for the brands that pay for them."
         primaryAction={
           <Button asChild>
             <Link href={`${DISPLAY_ADS}/new`}>
@@ -121,6 +139,7 @@ export function DisplayPlaylists() {
           </Button>
         }
         actions={[
+          { label: "Screens", icon: Tv, onSelect: () => router.push(SCREENS) },
           { label: "Proof of play", icon: BarChart3, onSelect: () => router.push(DISPLAY_PLAYS) },
         ]}
       />
@@ -144,6 +163,19 @@ export function DisplayPlaylists() {
                   { value: "", label: "Active and paused" },
                 ],
                 onChange: (isActive) => update({ isActive }),
+              },
+              {
+                key: "surface",
+                label: "Plays on",
+                value: state.filters.surface ?? "",
+                options: [
+                  ...DISPLAY_SURFACES.map((surface) => ({
+                    value: surface,
+                    label: DISPLAY_SURFACE_LABELS[surface],
+                  })),
+                  { value: "", label: "Displays and screens" },
+                ],
+                onChange: (surface) => update({ surface }),
               },
               {
                 key: "branchId",
@@ -171,6 +203,9 @@ export function DisplayPlaylists() {
               {playlist.items.length} {playlist.items.length === 1 ? "picture" : "pictures"} ·{" "}
               {durationText(playlist.loopSeconds)} a round
             </span>
+            <span className="text-sm text-muted-foreground">
+              {surfacesText(playlist.surfaces, DISPLAY_SURFACE_LABELS)}
+            </span>
             <span className="text-sm text-muted-foreground">{schedulesSummary(playlist)}</span>
           </div>
         )}
@@ -180,7 +215,7 @@ export function DisplayPlaylists() {
             title={screen.filtered ? "No playlists match" : "No screen ads yet"}
             description={
               screen.filtered
-                ? "Try another status or branch."
+                ? "Try another status, surface or branch."
                 : "Make a playlist of pictures and choose where and when it plays. Without one, the display shows the idle pictures from the rules page."
             }
             action={
