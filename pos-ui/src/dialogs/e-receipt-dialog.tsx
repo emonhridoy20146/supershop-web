@@ -204,7 +204,9 @@ function EReceiptDialogBody({
           />
         </PosField>
         <div className="flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm">
-          <p>Or let the customer type it on the customer display: they scan the QR with their phone.</p>
+          <p>
+            Or let the customer type it on the customer display: they scan the QR with their phone.
+          </p>
           {capture ? (
             <p role="status" className="font-medium">
               {captureText(capture)}

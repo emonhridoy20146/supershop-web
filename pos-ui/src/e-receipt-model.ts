@@ -33,7 +33,8 @@ export function eReceiptProblem(form: EReceiptForm, hasCustomer: boolean): strin
     if (normalised === null || !isBdMobile(normalised))
       return "Enter a Bangladeshi mobile number, such as 01712-345678";
   }
-  if (email !== "" && !looksLikeEmail(email)) return "Enter an e-mail address, such as name@mail.com";
+  if (email !== "" && !looksLikeEmail(email))
+    return "Enter an e-mail address, such as name@mail.com";
   if (form.channel === "email" && email === "" && !hasCustomer) return "Enter the e-mail address";
   if (form.channel !== "email" && form.channel !== "auto" && phone === "" && !hasCustomer)
     return "Enter the mobile number";
@@ -78,7 +79,9 @@ export function eReceiptOutcome(result: Pick<EReceiptDto, "channel" | "attempts"
 }
 
 /** The line under the display QR while the counter waits for the customer. */
-export function captureText(capture: Pick<ReceiptCaptureDto, "status" | "channel" | "address">): string {
+export function captureText(
+  capture: Pick<ReceiptCaptureDto, "status" | "channel" | "address">,
+): string {
   switch (capture.status) {
     case "open":
       return "Waiting for the customer to scan the QR on the display…";
