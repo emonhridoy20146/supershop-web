@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, Landmark, ListChecks, Scale } from "lucide-react";
+import { ArrowDownLeft, Landmark, ListChecks, QrCode, Scale, ShieldAlert } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
@@ -26,6 +26,14 @@ const SETTLEMENTS_TAB: SectionTab = {
   icon: Landmark,
 };
 
+/** PAY-11: chargebacks, and each outlet's Bangla QR account. */
+const DISPUTES_TAB: SectionTab = {
+  href: `${ROOT}/disputes`,
+  label: "Disputes",
+  icon: ShieldAlert,
+};
+const BANGLA_QR_TAB: SectionTab = { href: `${ROOT}/bangla-qr`, label: "Bangla QR", icon: QrCode };
+
 export function OnlinePaymentsNav() {
   const { can } = useSession();
   const tabs = [
@@ -33,6 +41,8 @@ export function OnlinePaymentsNav() {
     REFUNDS_TAB,
     ...(can("payment_gateway.reconcile") ? [SETTLEMENTS_TAB] : []),
     RECONCILIATION_TAB,
+    DISPUTES_TAB,
+    BANGLA_QR_TAB,
   ];
   return <SectionTabs label="Online payments" tabs={tabs} />;
 }

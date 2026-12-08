@@ -15,7 +15,7 @@ import {
   type PaymentRefundDto,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowDownLeft, CheckCheck, CreditCard, Undo2 } from "lucide-react";
+import { ArrowDownLeft, CheckCheck, CreditCard, ShieldAlert, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -54,6 +54,8 @@ import {
   refundProblems,
   type RefundForm,
 } from "./model";
+import { disputable } from "./dispute-model";
+import { OpenDisputeDialog } from "./disputes";
 import { DetailList, IntentStatus, RefundStatus } from "./shared-ui";
 
 const ANY = "any";
@@ -554,6 +556,7 @@ export function OnlinePaymentPage({ id }: { id: string }) {
   const [refunding, setRefunding] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [disputing, setDisputing] = useState(false);
   const cancelMutation = useOnlinePaymentMutation<PaymentIntentDto>();
   const crumbs = [{ label: "Online payments", href: ROOT }];
   if (!query.data)
@@ -589,11 +592,14 @@ export function OnlinePaymentPage({ id }: { id: string }) {
           canRefund ? () => setRefunding(true) : null,
           canConfirm ? () => setConfirming(true) : null,
         )}
-        actions={
-          canCancel
+        actions={[
+          ...(canCancel
             ? [{ label: "Cancel the QR", onSelect: () => setCancelling(true), destructive: true }]
-            : []
-        }
+            : []),
+          ...(can("payment_gateway.dispute") && disputable(intent)
+            ? [{ label: "Record a dispute", icon: ShieldAlert, onSelect: () => setDisputing(true) }]
+            : []),
+        ]}
         tabs={[
           {
             value: "details",
@@ -619,6 +625,7 @@ export function OnlinePaymentPage({ id }: { id: string }) {
       />
       {refunding ? <RefundDialog intent={intent} onClose={() => setRefunding(false)} /> : null}
       {confirming ? <ConfirmQrDialog intent={intent} onClose={() => setConfirming(false)} /> : null}
+      {disputing ? <OpenDisputeDialog intent={intent} onClose={() => setDisputing(false)} /> : null}
       <ConfirmDialog
         open={cancelling}
         onOpenChange={setCancelling}

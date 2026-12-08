@@ -14,8 +14,18 @@ import {
   type PaymentIntentProvider,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ClipboardPaste, Download, Landmark, Plus, Send, Trash2, XCircle } from "lucide-react";
+import {
+  ClipboardPaste,
+  Download,
+  FileUp,
+  Landmark,
+  Plus,
+  Send,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -56,7 +66,21 @@ import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { onlinePaymentKeys, useOnlinePaymentMutation, useSettlement } from "./api";
+import { api } from "@/lib/api";
+import {
+  onlinePaymentKeys,
+  useBanglaQrSetup,
+  useOnlinePaymentMutation,
+  useSettlement,
+} from "./api";
+import {
+  emptyImport,
+  importFields,
+  importProblems,
+  SETTLEMENT_FILE_ACCEPT,
+  type ImportForm,
+  type ImportProblems,
+} from "./dispute-model";
 import {
   dhakaToday,
   emptySettlementForm,
@@ -82,6 +106,7 @@ const REFERENCE_MAX = 60;
 export function SettlementsList() {
   const router = useRouter();
   const { can } = useSession();
+  const [importing, setImporting] = useState(false);
   const screen = useListScreen<GatewaySettlementDto>({
     screen: "online-payments.settlements",
     path: "/online-payments/settlements",
@@ -187,7 +212,19 @@ export function SettlementsList() {
             </Button>
           ) : undefined
         }
+        actions={
+          can("payment_gateway.reconcile")
+            ? [
+                {
+                  label: "Import a settlement file",
+                  icon: FileUp,
+                  onSelect: () => setImporting(true),
+                },
+              ]
+            : []
+        }
       />
+      {importing ? <ImportDialog onClose={() => setImporting(false)} /> : null}
       <DataTable
         {...screen.tableProps}
         columns={columns}
@@ -273,6 +310,167 @@ export function SettlementsList() {
         }
       />
     </>
+  );
+}
+
+// The acquirer's settlement file ------------------------------------------------------------------
+
+/**
+ * PAY-11 (D-203): the acquirer's daily file (CSV or XLSX) becomes a draft settlement, matched line
+ * by line. A Bangla QR file without an account lands in the central settlement account.
+ */
+function ImportDialog({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const banks = useCashAccounts({ type: "bank", status: "active" });
+  const setup = useBanglaQrSetup();
+  const central = setup.data?.settlementAccount ?? null;
+  const today = dhakaToday();
+  const [id] = useState(uuidv7);
+  const [form, setForm] = useState<ImportForm>(() => emptyImport(today));
+  const [file, setFile] = useState<File | null>(null);
+  const [problems, setProblems] = useState<ImportProblems>({});
+  const set = (patch: Partial<ImportForm>) => setForm((current) => ({ ...current, ...patch }));
+  const upload = useMutation({
+    mutationFn: (chosen: File) => {
+      const data = new FormData();
+      importFields(form, id).forEach(([name, value]) => data.set(name, value));
+      data.set("file", chosen);
+      return api.upload<GatewaySettlementDto>("/online-payments/settlements/import", data);
+    },
+    onSuccess: async (settlement) => {
+      await queryClient.invalidateQueries({ queryKey: onlinePaymentKeys.all });
+      toast.success(
+        `${settlement.lines.length} lines imported, ${settlement.exceptionLines} to check`,
+      );
+      onClose();
+      router.push(`${SETTLEMENTS}/${settlement.id}`);
+    },
+  });
+  const failure = upload.error
+    ? (Object.values(fieldErrorsOf(upload.error))[0] ?? errorMessage(upload.error))
+    : null;
+  const centralApplies = central !== null && form.provider === "bangla_qr";
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent className="sm:max-w-lg">
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const found = importProblems(form, file?.name ?? null, {
+              today,
+              centralAccount: central !== null,
+            });
+            setProblems(found);
+            if (Object.keys(found).length > 0 || !file) return;
+            upload.mutate(file);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Import a settlement file</DialogTitle>
+            <DialogDescription>
+              The acquirer&apos;s daily file, CSV or Excel. Columns are found by their header:
+              transaction id, amount, fee, outlet and type. Refund and chargeback rows are debits.
+            </DialogDescription>
+          </DialogHeader>
+          <Field id="si-file" label="Settlement file" required error={problems.file}>
+            <Input
+              {...describedBy("si-file", problems.file)}
+              type="file"
+              accept={SETTLEMENT_FILE_ACCEPT}
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="si-provider" label="Gateway" required>
+              <SelectControl
+                id="si-provider"
+                value={form.provider}
+                onChange={(provider) => set({ provider: provider as PaymentIntentProvider })}
+                placeholder="Choose the gateway"
+                options={PAYMENT_INTENT_PROVIDERS.map((provider) => ({
+                  value: provider,
+                  label: PAYMENT_INTENT_PROVIDER_LABELS[provider],
+                }))}
+              />
+            </Field>
+            <Field id="si-day" label="Paid into the bank on" required error={problems.settledOn}>
+              <Input
+                {...describedBy("si-day", problems.settledOn)}
+                type="date"
+                max={today}
+                value={form.settledOn}
+                onChange={(event) => set({ settledOn: event.target.value })}
+              />
+            </Field>
+          </div>
+          <Field id="si-reference" label="Settlement reference" required error={problems.reference}>
+            <Input
+              {...describedBy("si-reference", problems.reference)}
+              value={form.reference}
+              maxLength={REFERENCE_MAX}
+              autoComplete="off"
+              onChange={(event) => set({ reference: event.target.value })}
+            />
+          </Field>
+          <Field
+            id="si-bank"
+            label="Bank account"
+            required={!centralApplies}
+            error={problems.cashAccountId}
+            hint={
+              centralApplies
+                ? `Leave empty for the central settlement account, ${central.name}.`
+                : undefined
+            }
+          >
+            <SelectControl
+              id="si-bank"
+              value={form.cashAccountId}
+              onChange={(cashAccountId) => set({ cashAccountId })}
+              placeholder={banks.isPending ? "Loading…" : "Choose the bank account"}
+              noneLabel={centralApplies ? "The central settlement account" : undefined}
+              invalid={Boolean(problems.cashAccountId)}
+              options={(banks.data ?? []).map((bank) => ({
+                value: bank.id,
+                label: cashAccountLabel(bank),
+              }))}
+            />
+          </Field>
+          <Field
+            id="si-net"
+            label="The bank credited"
+            hint="Optional. When given, the file must come to exactly this."
+          >
+            <MoneyInput
+              id="si-net"
+              value={form.netPaisa}
+              onChange={(netPaisa) => set({ netPaisa })}
+            />
+          </Field>
+          <Field id="si-note" label="Note">
+            <Textarea
+              id="si-note"
+              value={form.note}
+              maxLength={NOTE_MAX}
+              rows={2}
+              onChange={(event) => set({ note: event.target.value })}
+            />
+          </Field>
+          <FormError message={failure} />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={upload.isPending}>
+              {upload.isPending ? "Importing…" : "Import"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -682,6 +880,7 @@ const LINE_CSV: readonly CsvColumn<GatewaySettlementLineDto>[] = [
       line.expectedPaisa === null ? "" : formatTakaPlain(paisa(line.expectedPaisa)),
   },
   { header: "Branch", value: (line) => line.branch?.code ?? "" },
+  { header: "Outlet", value: (line) => line.subMerchantId ?? "" },
 ];
 
 function TransactionCell({ line }: { line: GatewaySettlementLineDto }) {
@@ -690,6 +889,26 @@ function TransactionCell({ line }: { line: GatewaySettlementLineDto }) {
     <Link href={`${ROOT}/intents/${line.intentId}`} className="font-mono hover:underline">
       {line.transactionId}
     </Link>
+  );
+}
+
+/** PAY-11: the outlet the acquirer named, and the dispute a debit line took back. */
+function OutletCell({ line }: { line: GatewaySettlementLineDto }) {
+  return (
+    <span className="flex flex-col gap-0.5">
+      <span>{line.branch?.code ?? "—"}</span>
+      {line.subMerchantId ? (
+        <span className="font-mono text-xs text-muted-foreground">Outlet {line.subMerchantId}</span>
+      ) : null}
+      {line.disputeId ? (
+        <Link
+          href={`${ROOT}/disputes/${line.disputeId}`}
+          className="text-xs text-primary hover:underline"
+        >
+          Open the dispute
+        </Link>
+      ) : null}
+    </span>
   );
 }
 
@@ -753,6 +972,7 @@ function LinesTable({ settlement }: { settlement: GatewaySettlementDto }) {
                   <span className="text-muted-foreground">
                     Line {line.lineNo} · fee <Money value={paisa(line.feePaisa)} />
                   </span>
+                  <OutletCell line={line} />
                   <span className="text-right">
                     <Money value={paisa(line.amountPaisa)} />
                     <OursCell line={line} />
@@ -771,7 +991,7 @@ function LinesTable({ settlement }: { settlement: GatewaySettlementDto }) {
                   <TableHead>Match</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead className="text-right">Fee</TableHead>
-                  <TableHead>Branch</TableHead>
+                  <TableHead>Branch / outlet</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -791,7 +1011,9 @@ function LinesTable({ settlement }: { settlement: GatewaySettlementDto }) {
                     <TableCell className="text-right">
                       <Money value={paisa(line.feePaisa)} />
                     </TableCell>
-                    <TableCell>{line.branch?.code ?? "—"}</TableCell>
+                    <TableCell>
+                      <OutletCell line={line} />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

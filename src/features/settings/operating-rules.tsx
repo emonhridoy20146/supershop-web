@@ -87,6 +87,7 @@ import {
 import { CONFIG_ERRORS, CONFIG_SETTINGS, configSummary, type ConfigKind } from "./config-fields";
 import { TicketSlaEditor } from "./ticket-sla";
 import { TICKET_SLA_ERROR, ticketSlaSummary } from "./ticket-sla-model";
+import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
@@ -194,6 +195,7 @@ type Kind =
   | "channels"
   | "accountTypes"
   | "bankAccount"
+  | "settlementAccount"
   | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
@@ -233,6 +235,35 @@ function WarehouseSelect({
   );
 }
 
+/** PAY-11 (D-203): the bank account the acquirer pays every outlet's Bangla QR takings into. */
+function BankCashAccountSelect({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  const banks = useCashAccounts({ type: "bank", status: "active" });
+  return (
+    <SelectControl
+      id={id}
+      value={value}
+      onChange={onChange}
+      placeholder={banks.isPending ? "Loading…" : "None"}
+      noneLabel="None"
+      disabled={disabled}
+      options={(banks.data ?? []).map((bank) => ({
+        value: bank.id,
+        label: cashAccountLabel(bank),
+      }))}
+    />
+  );
+}
+
 /** How a setting is edited, from its key and default value. */
 export function kindOf(key: string, value: unknown): Kind {
   if (typeof value === "boolean") return "boolean";
@@ -259,6 +290,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "receipt.eReceiptChannels") return "channels";
   if (key === "credit.monthInvoiceAccountTypes") return "accountTypes";
   if (key === "credit.repaymentBankAccount") return "bankAccount";
+  if (key === "payments.banglaQrSettlementAccountId") return "settlementAccount";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -312,6 +344,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "channels",
   "accountTypes",
   "bankAccount",
+  "settlementAccount",
   "forecasting",
   "assortmentRules",
   "scoreWeights",
@@ -446,6 +479,7 @@ export function parseSettingInput(
         error: `${BANK_ACCOUNT_FIELD_LABELS[field] ?? "Bank account"}: fill it in`,
       };
     }
+    if (kind === "settlementAccount") return { error: "Choose an active bank account" };
     if (kind === "qrMerchant") {
       const field = String(issue?.path[0] ?? "");
       return {
@@ -585,6 +619,8 @@ function show(setting: SettingDto, value: unknown) {
       ? `${account.bankName} · ${account.accountNumber}`
       : "Off: bank transfers are not offered";
   }
+  if (kind === "settlementAccount")
+    return value ? "A bank account" : "None: each settlement names its account";
   if (kind === "qrMerchant") {
     const merchant = value as BanglaQrMerchant | null;
     return merchant
@@ -940,6 +976,18 @@ function SettingRow({
                 }}
                 disabled={!editable}
               />
+            ) : kind === "settlementAccount" ? (
+              <div className="min-w-0 flex-1 md:w-64 md:flex-none">
+                <BankCashAccountSelect
+                  id={id}
+                  value={typeof structured === "string" ? structured : ""}
+                  onChange={(value) => {
+                    setError(null);
+                    setStructured(value === "" ? null : value);
+                  }}
+                  disabled={!editable}
+                />
+              </div>
             ) : kind === "qrMerchant" ? (
               <QrMerchantEditor
                 id={id}

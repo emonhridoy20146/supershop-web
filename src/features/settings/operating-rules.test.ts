@@ -18,6 +18,7 @@ describe("kindOf", () => {
     expect(kindOf("credit.monthInvoiceAccountTypes", ["institutional"])).toBe("accountTypes");
     expect(kindOf("credit.limitReviewMonths", 6)).toBe("number");
     expect(kindOf("credit.repaymentBankAccount", null)).toBe("bankAccount");
+    expect(kindOf("payments.banglaQrSettlementAccountId", null)).toBe("settlementAccount");
     expect(kindOf("credit.repaymentMinPaisa", 10_000)).toBe("money");
     expect(kindOf("credit.remoteRepayment", true)).toBe("boolean");
     expect(kindOf("credit.autoDebit", true)).toBe("boolean");
@@ -66,6 +67,15 @@ describe("parseSettingInput", () => {
     ).toBe("Account number: fill it in");
     expect(parseSettingInput("credit.repaymentBankAccount", "bankAccount", "", null, null)).toEqual(
       { value: null },
+    );
+    const key = "payments.banglaQrSettlementAccountId";
+    const bankId = "0193a8b0-0000-7000-8000-000000000001";
+    expect(parseSettingInput(key, "settlementAccount", "", null, bankId)).toEqual({
+      value: bankId,
+    });
+    expect(parseSettingInput(key, "settlementAccount", "", null, null)).toEqual({ value: null });
+    expect(parseSettingInput(key, "settlementAccount", "", null, "x").error).toBe(
+      "Choose an active bank account",
     );
     expect(parseSettingInput("online.lowStockMilli", "qty", "0.5", null)).toEqual({ value: 500 });
     expect(parseSettingInput("online.stockBufferMilli", "qty", "a lot", null).error).toBe(
