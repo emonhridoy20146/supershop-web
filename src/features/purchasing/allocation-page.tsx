@@ -79,9 +79,9 @@ function TransferLink({ transfer }: { transfer: AllocationPlanLineDto["transfer"
 
 function BranchesTab({ plan }: { plan: AllocationPlanDto }) {
   return (
-    <ul className="grid gap-4 md:grid-cols-2" aria-label="Branches">
+    <ul className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Branches">
       {byBranch(plan.lines).map((group) => (
-        <li key={group.branch.id} className="flex flex-col gap-2 rounded-md border p-3">
+        <li key={group.branch.id} className="flex min-w-0 flex-col gap-2 rounded-md border p-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-medium">{group.branch.name}</span>
             <TransferLink transfer={group.transfer} />
@@ -95,7 +95,7 @@ function BranchesTab({ plan }: { plan: AllocationPlanDto }) {
                     {line.variant.sku}
                   </span>
                 </span>
-                <span className="tabular-nums">{qtyText(line.qtyMilli)}</span>
+                <span className="shrink-0 tabular-nums">{qtyText(line.qtyMilli)}</span>
               </li>
             ))}
           </ul>

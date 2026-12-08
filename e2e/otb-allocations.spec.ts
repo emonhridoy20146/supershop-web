@@ -215,6 +215,17 @@ test("an allocation plan is refused beyond stock, then released into transfers",
   });
   const transfer = page.getByRole("link", { name: "Transfer", exact: false });
   await expect(transfer).toBeVisible();
+
+  // The released plan fits a 360 px phone: long product names wrap, nothing scrolls sideways.
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(page.getByRole("list", { name: "Branches" })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  if (desktop) await page.setViewportSize(desktop);
+
   await transfer.click();
   await page.waitForURL((url) => url.pathname.startsWith("/inventory/transfers/"), {
     timeout: ROUND_TRIP_MS,
