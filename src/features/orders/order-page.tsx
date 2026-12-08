@@ -90,6 +90,7 @@ import {
 } from "./api";
 import { OrderStatusBadge, orderKind } from "./board";
 import { DeliveryProofCard, ProofFields } from "./delivery-proof";
+import { OrderProblemsCard } from "./problems";
 import {
   codeAttemptsLeft,
   emptyProof,
@@ -384,6 +385,7 @@ export function StaffOrderPage({ id }: { id: string }) {
             content: (
               <div className="flex flex-col gap-4">
                 <ReturnRequestNotice order={data} />
+                {data.status === "delivered" ? <OrderProblemsCard orderId={data.id} /> : null}
                 {["packed", "out_for_delivery", "delivered"].includes(data.status) &&
                 data.fulfilment !== "pickup" ? (
                   <ColdCheckPanel

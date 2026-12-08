@@ -14,6 +14,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   Bike,
   ClipboardList,
+  MessageSquareWarning,
   PackageOpen,
   Phone,
   Plus,
@@ -194,6 +195,11 @@ export function OrderBoard() {
           },
         ]
       : []),
+    {
+      label: "Problem reports",
+      icon: MessageSquareWarning,
+      onSelect: () => router.push("/online-orders/problems"),
+    },
     ...(can("pos.access")
       ? [
           {
