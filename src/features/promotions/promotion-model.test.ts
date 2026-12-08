@@ -4,6 +4,7 @@ import {
   blankTier,
   bodyOf,
   describeOffer,
+  fundingText,
   emptyForm,
   formOf,
   fromLocalInput,
@@ -186,5 +187,38 @@ describe("promotion editor messages", () => {
     expect(friendlyIssue("targets", "Choose the items the promotion applies to")).toBe(
       "Choose the items the promotion applies to",
     );
+  });
+});
+
+describe("funding in words (PRC-15, PRC-19)", () => {
+  const base = {
+    source: "bank" as const,
+    funderId: "f",
+    shareBp: 5_000,
+    campaignCapPaisa: paisa(5_000_000),
+    perCustomerCapPaisa: paisa(50_000),
+  };
+  it("names the funder, share and caps", () => {
+    expect(fundingText(base, "Eastern Bank")).toBe(
+      "Eastern Bank (bank), 50% of each discount; up to ৳50,000.00 in all, up to ৳500.00 per customer",
+    );
+    expect(
+      fundingText(
+        { ...base, source: "mfs", campaignCapPaisa: null, perCustomerCapPaisa: null },
+        "bKash",
+      ),
+    ).toBe("bKash (wallet), 50% of each discount");
+    expect(
+      fundingText(
+        {
+          source: "shop",
+          funderId: null,
+          shareBp: 0,
+          campaignCapPaisa: null,
+          perCustomerCapPaisa: null,
+        },
+        "",
+      ),
+    ).toBe("The shop");
   });
 });

@@ -1,6 +1,8 @@
 import type { PaymentIntentDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
+  cardBinProblem,
+  takesCardBin,
   cashDue,
   giftCardAmount,
   giftCardProblem,
@@ -215,5 +217,21 @@ describe("dynamic Bangla QR (POS-25)", () => {
       cardBin: null,
       intentId: intent.id,
     });
+  });
+});
+
+describe("first card digits (PRC-14, PRC-16)", () => {
+  it("asks for them on a card and on bank reward points only", () => {
+    expect(takesCardBin("card")).toBe(true);
+    expect(takesCardBin("bank_points")).toBe(true);
+    expect(takesCardBin("cash")).toBe(false);
+  });
+
+  it("needs them for bank reward points, optional for a card", () => {
+    expect(cardBinProblem("bank_points", "")).toMatch(/find the bank/);
+    expect(cardBinProblem("card", "")).toBeNull();
+    expect(cardBinProblem("bank_points", "432156")).toBeNull();
+    expect(cardBinProblem("card", "123")).toBe("Only the first 4 to 8 card digits");
+    expect(cardBinProblem("cash", "x")).toBeNull();
   });
 });

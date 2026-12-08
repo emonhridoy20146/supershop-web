@@ -2,12 +2,12 @@
 
 import {
   couponCodeSchema,
-  formatPercentBp,
   paisa,
   PROMOTION_TYPE_LABELS,
   PROMOTION_TYPES,
   uuidv7,
   type BrandDto,
+  type PromotionFunderDto,
   type CouponDto,
   type Paisa,
   type PromotionDto,
@@ -58,7 +58,13 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { PromotionEditor } from "./promotion-form";
-import { describeOffer, fromLocalInput, tenderText, toLocalInput } from "./promotion-model";
+import {
+  describeOffer,
+  fromLocalInput,
+  fundingText,
+  tenderText,
+  toLocalInput,
+} from "./promotion-model";
 import { TARGET_LABELS } from "./target-picker";
 
 const keys = {
@@ -278,7 +284,7 @@ function usePromotion(id: string) {
   });
 }
 
-/** The funder's name (supplier or brand) of a funded promotion. */
+/** The funder's name (supplier, brand, bank or wallet) of a funded promotion. */
 function useFunderName(funding: PromotionFunding | undefined) {
   return useQuery({
     queryKey: ["promotion-funder", funding?.source, funding?.funderId],
@@ -288,6 +294,8 @@ function useFunderName(funding: PromotionFunding | undefined) {
         return (await api.get<SupplierDto>(`/suppliers/${funding.funderId}`)).name;
       if (funding.source === "brand")
         return (await api.get<BrandDto>(`/brands/${funding.funderId}`)).name;
+      if (funding.source === "bank" || funding.source === "mfs")
+        return (await api.get<PromotionFunderDto>(`/promotion-funders/${funding.funderId}`)).name;
       return funding.funderId;
     },
     enabled: Boolean(funding?.funderId),
@@ -847,11 +855,7 @@ export function PromotionPage({ id }: { id: string }) {
                         </span>
                       ))}
                 </Detail>
-                <Detail label="Paid by">
-                  {data.funding.source === "shop"
-                    ? "The shop"
-                    : `${funder.data || "…"} (${data.funding.source}), ${formatPercentBp(data.funding.shareBp)}% of each discount`}
-                </Detail>
+                <Detail label="Paid by">{fundingText(data.funding, funder.data ?? "")}</Detail>
                 <Detail label="Priority">{data.priority}</Detail>
                 <Detail label="Created">
                   {formatDateTime(data.createdAt)}

@@ -548,7 +548,17 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: TicketPercent,
         anyOf: ["promotion.view"],
         primary: true,
-        keywords: ["offers", "discounts", "coupons", "deals", "buy one get one", "bundle"],
+        keywords: [
+          "offers",
+          "discounts",
+          "coupons",
+          "deals",
+          "buy one get one",
+          "bundle",
+          "funders",
+          "bank offer",
+          "wallet offer",
+        ],
       },
       {
         href: "/marketing",

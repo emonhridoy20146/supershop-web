@@ -8,6 +8,8 @@ import {
   PROMOTION_TYPES,
   uuidv7,
   type BrandDto,
+  PROMOTION_FUNDING_SOURCES,
+  type PromotionFunderDto,
   type PaymentMethod,
   type PromotionDto,
   type PromotionFundingSource,
@@ -17,6 +19,7 @@ import {
 } from "@supershop/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -44,7 +47,9 @@ import {
   type BillRewardKind,
   type MixRewardKind,
   type PromotionForm,
+  FUNDING_SOURCE_LABELS,
 } from "./promotion-model";
+import { PROMOTION_FUNDERS } from "@/features/promotion-funders/funder-model";
 import { TargetList, TargetPicker, withTarget } from "./target-picker";
 
 const TYPE_HELP: Readonly<Record<PromotionType, string>> = {
@@ -101,6 +106,28 @@ const searchBrands = async (q: string) =>
       name: brand.name,
     }),
   );
+
+const searchFunders = (kind: "bank" | "mfs") => async (q: string) =>
+  (
+    await api.list<PromotionFunderDto>("/promotion-funders", {
+      query: { q, kind, active: "true", pageSize: 20 },
+    })
+  ).data.map((funder) => ({ id: funder.id, name: funder.name }));
+
+/** Where the funder of a source is looked up. */
+function funderSearch(source: PromotionFundingSource) {
+  if (source === "supplier") return searchSuppliers;
+  if (source === "brand") return searchBrands;
+  return searchFunders(source === "bank" ? "bank" : "mfs");
+}
+
+const FUNDER_LABEL: Readonly<Record<PromotionFundingSource, string>> = {
+  shop: "Funder",
+  supplier: "Supplier",
+  brand: "Brand",
+  bank: "Bank",
+  mfs: "Mobile wallet",
+};
 
 /** Field paths of the request (`config.percentBp`) as the form's error keys. */
 function issueKey(path: readonly PropertyKey[]): string {
@@ -1206,18 +1233,28 @@ export function PromotionEditor({
               set({ fundingSource: value as PromotionFundingSource, funder: null })
             }
             placeholder="Funding"
-            options={[
-              { value: "shop", label: "The shop" },
-              { value: "supplier", label: "A supplier" },
-              { value: "brand", label: "A brand owner" },
-            ]}
+            options={PROMOTION_FUNDING_SOURCES.map((source) => ({
+              value: source,
+              label: FUNDING_SOURCE_LABELS[source],
+            }))}
           />
         </Field>
         {form.fundingSource !== "shop" ? (
           <>
             <Field
               id="pr-funder"
-              label={form.fundingSource === "supplier" ? "Supplier" : "Brand"}
+              label={FUNDER_LABEL[form.fundingSource]}
+              hint={
+                form.fundingSource === "bank" || form.fundingSource === "mfs" ? (
+                  <>
+                    From the{" "}
+                    <Link href={PROMOTION_FUNDERS} className="underline underline-offset-4">
+                      funders
+                    </Link>{" "}
+                    register.
+                  </>
+                ) : undefined
+              }
               required
               error={err("funding.funderId")}
             >
@@ -1225,7 +1262,7 @@ export function PromotionEditor({
                 id="pr-funder"
                 value={form.funder}
                 onChange={(funder) => set({ funder })}
-                search={form.fundingSource === "supplier" ? searchSuppliers : searchBrands}
+                search={funderSearch(form.fundingSource)}
                 getKey={(value) => value.id}
                 renderOption={(value) => value.name}
                 renderValue={(value) => value.name || "Chosen"}
@@ -1246,6 +1283,30 @@ export function PromotionEditor({
                 value={form.fundingShare}
                 onChange={(event) => set({ fundingShare: event.target.value })}
                 className="w-28 text-right tabular-nums"
+              />
+            </Field>
+            <Field
+              id="pr-funder-cap"
+              label="Most they pay in all"
+              hint="Their share stops here, and so does the offer"
+              error={err("funding.campaignCapPaisa")}
+            >
+              <MoneyInput
+                id="pr-funder-cap"
+                value={form.funderCampaignCap}
+                onChange={(funderCampaignCap) => set({ funderCampaignCap })}
+              />
+            </Field>
+            <Field
+              id="pr-funder-customer-cap"
+              label="Most they pay per customer"
+              hint="Members-only offers"
+              error={err("funding.perCustomerCapPaisa")}
+            >
+              <MoneyInput
+                id="pr-funder-customer-cap"
+                value={form.funderCustomerCap}
+                onChange={(funderCustomerCap) => set({ funderCustomerCap })}
               />
             </Field>
           </>

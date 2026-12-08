@@ -15,6 +15,7 @@ import { buyerThresholdOf } from "../buyer-model";
 import { qrIntentOf } from "../cart/cart";
 import type { PaidBill } from "../offline";
 import {
+  cardBinProblem,
   cashDue,
   giftCardAmount,
   giftCardProblem,
@@ -24,6 +25,7 @@ import {
   referenceLabel,
   referenceMissing,
   referenceText,
+  takesCardBin,
   usesDynamicQr,
 } from "../payment-model";
 import { PosDataError } from "../data-source";
@@ -171,8 +173,8 @@ function PaymentDialogBody({
       if (paid === null || paid <= 0) return setError("Enter the amount");
       if (option.needsReference && reference.trim() === "")
         return setError(referenceMissing(method));
-      if (method === "card" && cardBin !== "" && !/^\d{4,8}$/.test(cardBin))
-        return setError("Only the first 4 to 8 card digits");
+      const binProblem = cardBinProblem(method, cardBin);
+      if (binProblem) return setError(binProblem);
       setPayments((current) => [
         ...current,
         {
@@ -180,7 +182,7 @@ function PaymentDialogBody({
           method,
           amountPaisa: paid,
           reference: reference.trim() || null,
-          cardBin: method === "card" && cardBin ? cardBin : null,
+          cardBin: takesCardBin(method) && cardBin ? cardBin : null,
         },
       ]);
     }
@@ -408,8 +410,15 @@ function PaymentDialogBody({
                       className="font-mono"
                     />
                   </PosField>
-                  {method === "card" ? (
-                    <PosField id="pos-pay-bin" label="First card digits (offers)">
+                  {takesCardBin(method) ? (
+                    <PosField
+                      id="pos-pay-bin"
+                      label={
+                        method === "bank_points"
+                          ? "First card digits (finds the bank)"
+                          : "First card digits (offers)"
+                      }
+                    >
                       <PosInput
                         id="pos-pay-bin"
                         inputMode="numeric"

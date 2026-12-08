@@ -92,6 +92,24 @@ export function referenceMissing(method: PaymentMethod): string {
   return "Enter the transaction ID";
 }
 
+/** Methods that ask for the card's first digits: a card (for offers) and bank reward points. */
+export function takesCardBin(method: PaymentMethod): boolean {
+  return method === "card" || method === "bank_points";
+}
+
+/**
+ * PRC-14/16 (D-191): what is wrong with the typed first card digits, or null. Bank reward points
+ * need them (they find the bank that pays); a card offer may go without.
+ */
+export function cardBinProblem(method: PaymentMethod, cardBin: string): string | null {
+  if (!takesCardBin(method)) return null;
+  if (cardBin === "")
+    return method === "bank_points"
+      ? "Enter the first card digits: they find the bank that pays the points"
+      : null;
+  return /^\d{4,8}$/.test(cardBin) ? null : "Only the first 4 to 8 card digits";
+}
+
 /** A payment's reference as the counter shows it: a gift card only by its last four digits. */
 export function referenceText(method: PaymentMethod, reference: string | null): string | null {
   if (!reference) return null;

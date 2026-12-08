@@ -100,6 +100,9 @@ export interface PromotionForm {
   readonly fundingSource: PromotionFundingSource;
   readonly funder: { readonly id: string; readonly name: string } | null;
   readonly fundingShare: string;
+  /** PRC-15 (D-191): most the funder pays over the campaign, and per customer. */
+  readonly funderCampaignCap: Paisa | null;
+  readonly funderCustomerCap: Paisa | null;
 }
 
 let keyCounter = 0;
@@ -185,6 +188,8 @@ export function emptyForm(now: Date): PromotionForm {
     fundingSource: "shop",
     funder: null,
     fundingShare: "",
+    funderCampaignCap: null,
+    funderCustomerCap: null,
   };
 }
 
@@ -320,6 +325,8 @@ export function bodyOf(form: PromotionForm): Record<string, unknown> {
       source: form.fundingSource,
       funderId: form.fundingSource === "shop" ? null : (form.funder?.id ?? null),
       shareBp: form.fundingSource === "shop" ? 0 : bp(form.fundingShare || "0"),
+      campaignCapPaisa: form.fundingSource === "shop" ? null : form.funderCampaignCap,
+      perCustomerCapPaisa: form.fundingSource === "shop" ? null : form.funderCustomerCap,
     },
   };
 }
@@ -470,8 +477,43 @@ export function formOf(promotion: PromotionDto, now: Date): PromotionForm {
     funder: promotion.funding.funderId ? { id: promotion.funding.funderId, name: "" } : null,
     fundingShare:
       promotion.funding.shareBp > 0 ? pct(promotion.funding.shareBp).replace("%", "") : "",
+    funderCampaignCap:
+      promotion.funding.campaignCapPaisa == null ? null : paisa(promotion.funding.campaignCapPaisa),
+    funderCustomerCap:
+      promotion.funding.perCustomerCapPaisa == null
+        ? null
+        : paisa(promotion.funding.perCustomerCapPaisa),
   };
 }
+
+/** PRC-15/19 (D-191): who pays, in words: "The shop", or the funder, share and caps. */
+export function fundingText(funding: PromotionDto["funding"], funderName: string): string {
+  if (funding.source === "shop") return "The shop";
+  const caps = [
+    funding.campaignCapPaisa == null ? null : `up to ${money(funding.campaignCapPaisa)} in all`,
+    funding.perCustomerCapPaisa == null
+      ? null
+      : `up to ${money(funding.perCustomerCapPaisa)} per customer`,
+  ].filter((part): part is string => part !== null);
+  return `${funderName || "…"} (${FUNDER_WORD[funding.source]}), ${pct(funding.shareBp)} of each discount${caps.length > 0 ? `; ${caps.join(", ")}` : ""}`;
+}
+
+const FUNDER_WORD: Readonly<Record<PromotionFundingSource, string>> = {
+  shop: "shop",
+  supplier: "supplier",
+  brand: "brand",
+  bank: "bank",
+  mfs: "wallet",
+};
+
+/** Who may fund a promotion, as the editor offers it. */
+export const FUNDING_SOURCE_LABELS: Readonly<Record<PromotionFundingSource, string>> = {
+  shop: "The shop",
+  supplier: "A supplier",
+  brand: "A brand owner",
+  bank: "A bank",
+  mfs: "A mobile wallet",
+};
 
 const qty = (value: number) => formatQty(milliQty(value));
 const money = (value: number) => formatBDT(paisa(value));
