@@ -270,6 +270,7 @@ const CHOICE_KEYS: ReadonlySet<string> = new Set([
   "sales.belowDeclaredPrice",
   "hr.absenceDeductionMethod",
   "online.deliveryProof",
+  "purchasing.otbControl",
 ]);
 
 /** Kinds edited as a value (a list or a file) rather than typed text. */
@@ -348,6 +349,11 @@ const CHOICES: Readonly<Record<string, readonly { value: string; label: string }
     { value: "otp", label: "The customer's code" },
     { value: "photo", label: "A doorstep photo" },
     { value: "none", label: "No proof" },
+  ],
+  "purchasing.otbControl": [
+    { value: "block", label: "Block: only someone allowed to override, who confirms" },
+    { value: "warn", label: "Warn: confirm to approve" },
+    { value: "off", label: "Off" },
   ],
 };
 
@@ -457,8 +463,17 @@ export function parseSettingInput(
 export function settingDescription(text: string): string {
   const plain = text
     .replace(/^[A-Z]{2,4}-\d+:\s*/, "")
+    .replace(/,? in basis points \(\d+ = \d+ %\)/g, "")
     .replace(/\s*\((basis points|10,000 = the full benchmark|paisa)\)/g, "");
   return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
+/**
+ * A setting's name as the rules page shows it: the editor already shows percent and taka, so
+ * "(basis points)" and "(paisa)" are dropped; "(basis points of sales)" reads "(of sales)".
+ */
+export function settingLabel(text: string): string {
+  return text.replace(/\s*\((?:basis points|paisa)\)/g, "").replace(/\(basis points of /g, "(of ");
 }
 
 function show(setting: SettingDto, value: unknown) {
@@ -595,7 +610,7 @@ function SettingRow({
   });
   const commit = (value: unknown) =>
     save.mutate(value, {
-      onSuccess: () => toast.success(`${setting.label} saved`),
+      onSuccess: () => toast.success(`${settingLabel(setting.label)} saved`),
       onError: (failure) =>
         setError(
           isStale(failure)
@@ -623,7 +638,7 @@ function SettingRow({
     >
       <div className="flex min-w-0 flex-col gap-1">
         <label htmlFor={id} className="text-sm font-medium">
-          {setting.label}
+          {settingLabel(setting.label)}
         </label>
         <p className="text-sm text-muted-foreground">{settingDescription(setting.description)}</p>
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -1032,7 +1047,9 @@ export function OperatingRules() {
                           className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between md:gap-6"
                         >
                           <div className="flex min-w-0 flex-col gap-1">
-                            <span className="text-sm font-medium">{setting.label}</span>
+                            <span className="text-sm font-medium">
+                              {settingLabel(setting.label)}
+                            </span>
                             <p className="text-sm text-muted-foreground">
                               {settingDescription(setting.description)}
                             </p>

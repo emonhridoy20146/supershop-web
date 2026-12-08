@@ -20,6 +20,7 @@ import {
   PackageOpen,
   PackageSearch,
   Scale,
+  Sparkles,
   Sprout,
   Undo2,
 } from "lucide-react";
@@ -43,6 +44,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     anyOf: ["rfq.manage", "rfq.award"],
   },
   { href: "/purchasing/orders", label: "Purchase orders", icon: ClipboardList, anyOf: ["po.view"] },
+  {
+    href: "/purchasing/proposals",
+    label: "Buyer workbench",
+    icon: Sparkles,
+    anyOf: ["po.view"],
+  },
   {
     href: "/purchasing/reorder",
     label: "Reorder suggestions",

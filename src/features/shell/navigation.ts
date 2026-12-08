@@ -425,6 +425,8 @@ export const NAVIGATION: readonly NavSection[] = [
         keywords: [
           "purchase orders",
           "po",
+          "buyer workbench",
+          "order proposals",
           "requisitions",
           "rfq",
           "quotation",

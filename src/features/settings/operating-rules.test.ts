@@ -1,7 +1,13 @@
 import { paisa, SETTING_DEFINITIONS } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { choicesOf, kindOf, parseSettingInput, settingDescription } from "./operating-rules";
+import {
+  choicesOf,
+  kindOf,
+  parseSettingInput,
+  settingDescription,
+  settingLabel,
+} from "./operating-rules";
 import { geofenceOf } from "./structured-settings";
 
 describe("kindOf", () => {
@@ -156,6 +162,17 @@ describe("purchasing rules (PUR-12, PUR-13)", () => {
         "PUR-13: what each grade pays, as a share of the day's benchmark price (10,000 = the full benchmark).",
       ),
     ).toBe("What each grade pays, as a share of the day's benchmark price.");
+  });
+
+  it("drops units the editor already shows (PUR-14 settings)", () => {
+    expect(settingLabel("Large order line (paisa)")).toBe("Large order line");
+    expect(settingLabel("High waste (basis points of sales)")).toBe("High waste (of sales)");
+    expect(settingLabel("Forecast gap (basis points)")).toBe("Forecast gap");
+    expect(
+      settingDescription(
+        "An order is cut so that stock sells within this share of the product's shelf life, in basis points (7000 = 70 %).",
+      ),
+    ).toBe("An order is cut so that stock sells within this share of the product's shelf life.");
   });
 });
 
