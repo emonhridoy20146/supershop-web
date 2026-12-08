@@ -7,9 +7,22 @@ import {
   type Paisa,
   type ReceivingOutcomeDto,
   type SupplierInvoiceStatus,
+  type SupplierInvoiceSource,
 } from "@supershop/shared";
 
 type Tone = "neutral" | "info" | "success" | "warning" | "destructive";
+
+/** How a supplier invoice came in (SRM-12 adds EDI); the phrase reads inside a sentence. */
+export const INVOICE_SOURCE_LABELS: Readonly<Record<SupplierInvoiceSource, string>> = {
+  portal: "From the portal",
+  staff: "Keyed from paper",
+  edi: "Sent by EDI",
+};
+export const INVOICE_SOURCE_PHRASES: Readonly<Record<SupplierInvoiceSource, string>> = {
+  portal: "from the portal",
+  staff: "keyed from paper",
+  edi: "sent by EDI",
+};
 
 export const INVOICE_STATUS: Readonly<
   Record<SupplierInvoiceStatus, { label: string; tone: Tone }>

@@ -414,6 +414,7 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: [
           "po.view",
           "grn.view",
+          "supplier.edi.view",
           "purchase_return.view",
           "supplier_payment.view",
           "requisition.create",

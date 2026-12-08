@@ -58,7 +58,12 @@ import {
   MatchCell,
   ReceivingOutcomeCard,
 } from "./components";
-import { INVOICE_STATUS, MATCH_STATUS } from "./model";
+import {
+  INVOICE_SOURCE_LABELS,
+  INVOICE_SOURCE_PHRASES,
+  INVOICE_STATUS,
+  MATCH_STATUS,
+} from "./model";
 
 const keys = {
   all: ["supplier-bills"] as const,
@@ -355,7 +360,7 @@ const invoiceColumns: ColumnDef<SupplierInvoiceDto>[] = [
       <span className="flex flex-col items-start gap-1">
         <InvoiceStatusBadge status={row.original.status} />
         <span className="text-xs text-muted-foreground">
-          {row.original.source === "portal" ? "From the portal" : "Keyed from paper"}
+          {INVOICE_SOURCE_LABELS[row.original.source]}
         </span>
       </span>
     ),
@@ -501,7 +506,7 @@ export function SupplierInvoicePage({ id }: { id: string }) {
           { label: "Mushak-6.3", value: data.mushakNo ?? "—" },
           {
             label: "Came",
-            value: data.source === "portal" ? "From the portal" : "Keyed from paper",
+            value: INVOICE_SOURCE_LABELS[data.source],
           },
         ]}
         primaryAction={
@@ -726,8 +731,7 @@ export function ReceiptBillPanel({ receipt }: { receipt: GoodsReceiptDto }) {
                   <span className="flex flex-col">
                     <span className="font-mono font-medium">{invoice.invoiceNo}</span>
                     <span className="text-xs text-muted-foreground">
-                      {formatDate(invoice.invoiceDate)} ·{" "}
-                      {invoice.source === "portal" ? "from the portal" : "keyed from paper"}
+                      {formatDate(invoice.invoiceDate)} · {INVOICE_SOURCE_PHRASES[invoice.source]}
                     </span>
                   </span>
                   <span className="flex items-center gap-2">

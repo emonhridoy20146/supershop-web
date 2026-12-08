@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Cable,
   PackagePlus,
   ShieldCheck,
   CalendarClock,
@@ -147,6 +148,12 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     label: "Bills and matching",
     icon: Scale,
     anyOf: ["supplier_payment.view"],
+  },
+  {
+    href: "/purchasing/edi",
+    label: "Supplier EDI",
+    icon: Cable,
+    anyOf: ["supplier.edi.view"],
   },
   {
     href: "/purchasing/product-proposals",

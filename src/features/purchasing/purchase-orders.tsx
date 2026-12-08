@@ -69,6 +69,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { approvedText, DocumentApprovalPanel } from "@/features/workflow/approvals";
 import { stillAwaiting } from "@/features/workflow/model";
+import { PurchaseOrderEdiMessages } from "@/features/edi/messages";
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
 import { useFractionUnits } from "@/features/inventory/api";
@@ -1264,6 +1265,15 @@ export function PurchaseOrderPage({ id }: { id: string }) {
               </div>
             ),
           },
+          ...(can("supplier.edi.view")
+            ? [
+                {
+                  value: "edi",
+                  label: "EDI",
+                  content: <PurchaseOrderEdiMessages purchaseOrderId={data.id} />,
+                },
+              ]
+            : []),
           {
             value: "receipts",
             label: `Receipts (${data.receipts.length})`,

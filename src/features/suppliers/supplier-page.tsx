@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/page-header";
 import { ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { SupplierEdiTab } from "@/features/edi/connections";
 import { useSession } from "@/features/auth/session";
 import { SupplierDocumentsTab } from "@/features/procurement/collaboration";
 import { SupplierTermsTab } from "@/features/procurement/terms";
@@ -146,6 +147,9 @@ export function SupplierPage({ id }: { id: string }) {
           },
           ...(can("supplier.portal.manage")
             ? [{ value: "portal", label: "Portal", content: <SupplierPortalTab supplier={data} /> }]
+            : []),
+          ...(can("supplier.edi.view")
+            ? [{ value: "edi", label: "EDI", content: <SupplierEdiTab supplierId={data.id} /> }]
             : []),
         ]}
         timeline={{ entityType: "supplier", entityId: data.id }}
