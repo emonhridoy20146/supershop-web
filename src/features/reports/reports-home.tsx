@@ -51,6 +51,16 @@ const GROUP_ICONS: Readonly<Record<ReportGroup, LucideIcon>> = {
 
 /** Screen-built reports that sit with a server-run group. */
 const GROUP_EXTRAS: Readonly<Partial<Record<ReportGroup, readonly ReportLink[]>>> = {
+  accounting: [
+    {
+      href: "/accounting/loyalty-liability",
+      title: "Loyalty points liability",
+      description:
+        "Revenue deferred for points (IFRS 15), released on redemption and as breakage, measured each day.",
+      icon: Landmark,
+      allOf: ["report.accounting"],
+    },
+  ],
   sales: [
     {
       href: "/marketing/display-plays",
