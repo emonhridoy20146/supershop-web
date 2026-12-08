@@ -55,11 +55,7 @@ import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { saleKeys, useMoneyMutation, useSale } from "./api";
-import {
-  FiscalStampNotice,
-  FiscalStampValue,
-  fiscalReceiptsOf,
-} from "@/features/fiscal/fiscal-stamp";
+import { FiscalStampNotice, FiscalStampValue } from "@/features/fiscal/fiscal-stamp";
 import { ApprovalDialog } from "./approval";
 import {
   RECEIPT_WIDTHS,
@@ -793,14 +789,13 @@ export function SalePage({ id }: { id: string }) {
                       <FiscalStampValue stamp={data.fiscal} docNo={data.invoiceNo} docType="sale" />
                     </Row>
                   ) : null}
-                  {data.fiscal && data.status === "voided" && can("vat.view") ? (
+                  {data.voidFiscal ? (
                     <Row label="Void, fiscal">
-                      <Link
-                        href={fiscalReceiptsOf(data.invoiceNo, "void")}
-                        className="hover:underline"
-                      >
-                        Signed void document
-                      </Link>
+                      <FiscalStampValue
+                        stamp={data.voidFiscal}
+                        docNo={data.invoiceNo}
+                        docType="void"
+                      />
                     </Row>
                   ) : null}
                   <Row label="Pricing check">

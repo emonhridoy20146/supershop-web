@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BarcodeSvg } from "@/components/barcode-svg";
 import { PrintRoot } from "@/components/print-root";
-import { QrSvg } from "@supershop/pos-ui";
+import { fiscalLines, QrSvg } from "@supershop/pos-ui";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 
@@ -242,6 +242,11 @@ export function ReceiptPaper({
         </p>
       ) : null}
       <Rule />
+      {fiscalLines(receipt.fiscal).map((line) => (
+        <p key={line} className="text-center font-mono">
+          {line}
+        </p>
+      ))}
       {(layout?.showBarcode ?? true) ? (
         <BarcodeSvg code={receipt.barcode} className="mx-auto h-[14mm] w-[90%]" />
       ) : null}

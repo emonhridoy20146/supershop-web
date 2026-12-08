@@ -8,6 +8,7 @@ import {
   PAYMENT_METHOD_LABELS,
   type ReceiptDto,
 } from "@supershop/shared";
+import { fiscalLines } from "../fiscal";
 
 /**
  * ESC/POS for thermal receipt printers (POS-08, POS-17, POS-29): the receipt as the printer's
@@ -243,6 +244,8 @@ export function receiptToEscPos(
     w.line(
       `Points earned ${receipt.points.earned}${receipt.points.redeemed > 0 ? ` - used ${receipt.points.redeemed}` : ""}`,
     );
+  const fiscal = fiscalLines(receipt.fiscal);
+  if (fiscal.length > 0) w.lines(fiscal.flatMap((line) => wrap(line, columns)));
   if (layout?.showBarcode ?? true) barcode(w, receipt.barcode);
   if (options.linkUrl && layout?.showReceiptLinkQr) {
     qrCode(w, options.linkUrl);

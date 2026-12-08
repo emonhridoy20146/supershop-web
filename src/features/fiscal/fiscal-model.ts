@@ -85,17 +85,6 @@ export function stampView(stamp: FiscalStampDto | null | undefined): StampView |
   };
 }
 
-/** The line printed on the receipt paper. */
-export function stampLines(stamp: FiscalStampDto | null | undefined): string[] {
-  if (!stamp) return [];
-  if (stamp.status === "signed")
-    return [
-      `Fiscal code ${stamp.approvalCode ?? "—"}`,
-      ...(stamp.deviceRef ? [`Device ${stamp.deviceRef}`] : []),
-    ];
-  return ["Fiscal receipt pending"];
-}
-
 /** True when the receipt can be sent to its device again. */
 export function canRetry(receipt: Pick<FiscalReceiptDto, "status">): boolean {
   return receipt.status !== "signed";

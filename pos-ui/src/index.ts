@@ -13,5 +13,6 @@ export * from "./hardware/scale";
 export * from "./buyer-model";
 export * from "./offline";
 export * from "./pharmacy-model";
+export * from "./fiscal";
 export { qrModules } from "./qr";
 export { QrSvg } from "./ui/qr-svg";

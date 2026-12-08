@@ -138,6 +138,23 @@ describe("receiptToEscPos", () => {
     expect(String.fromCharCode(...receiptToEscPos(receipt))).not.toContain("Buyer");
   });
 
+  it("prints the fiscal approval code when the branch has a fiscal device (VAT-18)", () => {
+    const text = String.fromCharCode(
+      ...receiptToEscPos({
+        ...receipt,
+        fiscal: {
+          status: "signed",
+          approvalCode: "NBR-7781",
+          deviceRef: "EFD-01",
+          signedAt: "2026-12-08T04:00:00.000Z",
+        },
+      } as ReceiptDto),
+    );
+    expect(text).toContain("Fiscal code NBR-7781");
+    expect(text).toContain("Device EFD-01");
+    expect(String.fromCharCode(...receiptToEscPos(receipt))).not.toContain("Fiscal");
+  });
+
   it("kicks the drawer on its own", () => {
     expect([...drawerKickBytes()]).toEqual([...ESCPOS.init, ...ESCPOS.drawerKick]);
   });

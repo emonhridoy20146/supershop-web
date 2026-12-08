@@ -16,7 +16,6 @@ import {
   keyProblems,
   outstanding,
   shortHash,
-  stampLines,
   stampView,
 } from "./fiscal-model";
 
@@ -50,7 +49,6 @@ describe("fiscal stamp", () => {
       signedAt: "2026-12-07T10:00:00.000Z",
     } as const;
     expect(stampView(stamp)).toMatchObject({ tone: "success", title: "Fiscal approval NBR-123" });
-    expect(stampLines(stamp)).toEqual(["Fiscal code NBR-123", "Device DEV-9"]);
   });
 
   it("shows pending and failed stamps, and nothing without a device", () => {
@@ -61,10 +59,8 @@ describe("fiscal stamp", () => {
       signedAt: null,
     } as const;
     expect(stampView(queued)?.title).toBe("Fiscal receipt pending");
-    expect(stampLines(queued)).toEqual(["Fiscal receipt pending"]);
     expect(stampView({ ...queued, status: "failed" })?.tone).toBe("destructive");
     expect(stampView(null)).toBeNull();
-    expect(stampLines(undefined)).toEqual([]);
   });
 
   it("links a receipt to its sale or return", () => {

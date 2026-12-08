@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
+import { password, productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
 
 /**
  * INT-09, VAT-18/19 (D-187): fiscal devices sign every sale and return. A simulator registered
@@ -103,6 +103,11 @@ test("a simulator signs sales and returns; its code shows on both", async ({ pag
   const code = (await approval.locator(".font-mono").textContent())?.trim() ?? "";
   expect(code.length).toBeGreaterThan(0);
 
+  // The printed receipt carries the code.
+  await page.goto(`/sales/${sale.id}?tab=receipt`);
+  await expect(page.getByText(`Fiscal code ${code}`)).toBeVisible({ timeout: FIRST_LOAD_MS });
+  await page.goto(`/sales/${sale.id}?tab=details`);
+
   // The receipt list finds it by number; its page shows the signed document.
   await approval.click();
   await expect(page).toHaveURL(/\/vat\/fiscal\/receipts\?/);
@@ -127,6 +132,28 @@ test("a simulator signs sales and returns; its code shows on both", async ({ pag
   await page.goto(`/sales/returns/${back.id}`);
   await expect(page.getByText(/Fiscal approval/)).toBeVisible({ timeout: FIRST_LOAD_MS });
   await expect(page.getByText("Fiscal receipt pending")).toHaveCount(0);
+
+  // A voided sale gets a signed cancellation; its page shows that code too.
+  const pin = "730541";
+  await api.post("/auth/pin", { currentPassword: password, pin });
+  const me = await api.get<{ user: { name: string } }>("/auth/me");
+  const voided = await sell(api, branchId, variantId);
+  await page.goto(`/sales/${voided.id}`);
+  await page.getByRole("button", { name: "More actions" }).click({ timeout: FIRST_LOAD_MS });
+  await page.getByRole("menuitem", { name: "Void sale" }).click();
+  const voidDialog = page.getByRole("dialog");
+  await voidDialog.getByRole("combobox", { name: "Approved by" }).click();
+  await page.getByRole("option", { name: me.user.name, exact: true }).click();
+  await voidDialog.getByLabel("Manager PIN").fill(pin);
+  await voidDialog.getByLabel("Reason").fill("E2E: wrong item");
+  await voidDialog.getByRole("button", { name: "Void the sale" }).click();
+  await expect(page.getByText("Voided", { exact: true }).first()).toBeVisible({
+    timeout: ROUND_TRIP_MS,
+  });
+  const voidDetails = await openDetails(page, voided.id);
+  await expect(
+    voidDetails.getByRole("link", { name: /^Fiscal approval .*, open the fiscal receipt$/ }),
+  ).toHaveCount(2, { timeout: FIRST_LOAD_MS });
 
   // Retire it from its page.
   await page.goto(`/vat/fiscal/devices/${deviceId}`);
