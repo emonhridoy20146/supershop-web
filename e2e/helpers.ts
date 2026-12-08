@@ -126,21 +126,50 @@ export async function productWithStock(
   return { api, name, barcode, variantId, branchId: branch, receiptId: receipt.id };
 }
 
-/** Opens the POS; opens a shift on the first counter when none is open. */
+/** The e2e suite's own web counter's code: seeded counters may hold other people's open shifts. */
+const E2E_COUNTER_CODE = "E2EW";
+const CATALOG_MS = 60_000;
+const COUNTER_MS = 30_000;
+
+/** The e2e suite's own web counter at the first branch, made on first use. */
+export async function e2eCounter(page: Page): Promise<string> {
+  let branch: string | null = null;
+  const api = apiOf(page, () => branch);
+  const me = await api.get<{ branches: { id: string }[] }>("/auth/me");
+  branch = me.branches[0]?.id ?? null;
+  if (!branch) throw new Error("The signed-in user has no branch");
+  const terminals = await api.get<{ id: string; code: string }[]>(
+    `/terminals?branchId=${branch}&type=web&status=active&pageSize=100`,
+  );
+  const own = terminals.find((terminal) => terminal.code === E2E_COUNTER_CODE);
+  if (own) return own.id;
+  const created = await api.post<{ id: string }>("/terminals", {
+    id: uuidv7(),
+    branchId: branch,
+    code: E2E_COUNTER_CODE,
+    name: "E2E web counter",
+    type: "web",
+  });
+  return created.id;
+}
+
+/**
+ * Opens the POS; when no shift is open, opens one on the suite's own counter (never a seeded one,
+ * whose open shift would block it).
+ */
 export async function openCounter(page: Page) {
+  const counterId = await e2eCounter(page);
   // Scans wait for the price list (the counter says so rather than guess), so wait for it too.
   const catalog = page.waitForResponse(
     (response) => response.url().includes("/api/v1/pos/catalog") && response.ok(),
-    { timeout: 60_000 },
+    { timeout: CATALOG_MS },
   );
   await page.goto("/pos");
   const scan = page.locator("#pos-scan");
   const openShift = page.getByRole("heading", { name: "Open your shift" });
-  await expect(scan.or(openShift)).toBeVisible({ timeout: 30_000 });
+  await expect(scan.or(openShift)).toBeVisible({ timeout: COUNTER_MS });
   if (await openShift.isVisible()) {
-    const counter = page.getByLabel("Counter");
-    const first = await counter.locator("option").nth(1).getAttribute("value");
-    if (first) await counter.selectOption(first);
+    await page.getByLabel("Counter").selectOption(counterId);
     await page.getByLabel("Number of ৳500").fill("2");
     await page.getByRole("button", { name: /Open shift/ }).click();
   }

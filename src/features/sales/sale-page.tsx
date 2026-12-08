@@ -86,10 +86,13 @@ function Row({
   label,
   children,
   strong,
+  hint,
 }: {
   label: ReactNode;
   children: ReactNode;
   strong?: boolean;
+  /** A smaller line under the label (who funds a discount). */
+  hint?: string;
 }) {
   return (
     <div
@@ -98,7 +101,10 @@ function Row({
         strong && "border-t pt-2 font-semibold",
       )}
     >
-      <span className={strong ? undefined : "text-muted-foreground"}>{label}</span>
+      <span className={cn("flex flex-col", !strong && "text-muted-foreground")}>
+        {label}
+        {hint ? <span className="text-xs">{hint}</span> : null}
+      </span>
       <span className="text-right">{children}</span>
     </div>
   );
@@ -337,6 +343,7 @@ function Totals({ sale }: { sale: SaleDto }) {
                       {promotion.couponId ? " (coupon)" : ""}
                     </Link>
                   }
+                  hint={fundedText(promotion)}
                 >
                   <Money value={paisa(-promotion.discountPaisa)} />
                 </Row>
@@ -439,6 +446,15 @@ export function smsNumberProblem(phone: string): string | null {
   return normalised !== null && isBdMobile(normalised)
     ? null
     : "Enter a Bangladeshi mobile number, such as 01712-345678";
+}
+
+/** PRC-19 (D-191): "৳12.00 funded by City Bank", or nothing when the shop bears it all. */
+export function fundedText(promotion: {
+  fundedPaisa?: number;
+  funder?: { name: string } | null;
+}): string | undefined {
+  if (!promotion.funder || !promotion.fundedPaisa) return undefined;
+  return `${formatBDT(paisa(promotion.fundedPaisa))} funded by ${promotion.funder.name}`;
 }
 
 /** POS-27: "Change kept in the wallet", "Change kept as 5 points". */

@@ -84,6 +84,12 @@ test("a liquid is refused by the courier until the branch allows liquids", async
 
     await expect(page.getByText("Not by courier", { exact: true }).first()).toBeVisible();
 
+    // The products list says so too, with the reason.
+    await page.goto(`/products?q=${encodeURIComponent(name)}`);
+    await expect(page.getByText("Not by courier: Liquid").first()).toBeVisible({
+      timeout: FIRST_LOAD_MS,
+    });
+
     // A new phone order by courier is refused; the line is marked.
     await page.goto("/online-orders/new");
     await page

@@ -606,9 +606,58 @@ export function SaleReturnPage({ id }: { id: string }) {
             </Card>
           ),
         },
+        ...(data.fundedPaisa && data.promotions && data.promotions.length > 0
+          ? [
+              {
+                value: "funding",
+                label: "Funded offers",
+                content: <FundedGiveBack total={data.fundedPaisa} promotions={data.promotions} />,
+              },
+            ]
+          : []),
       ]}
       timeline={{ entityType: "sale_return", entityId: data.id }}
     />
+  );
+}
+
+/** PRC-19 (D-192): funded discount handed back to each funder with this return. */
+function FundedGiveBack({
+  total,
+  promotions,
+}: {
+  total: number;
+  promotions: NonNullable<SaleReturnDto["promotions"]>;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Funded discounts given back</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-1 text-sm">
+        <p className="pb-1 text-muted-foreground">
+          The returned items had offers a bank, wallet or supplier pays for; their share comes off
+          what is claimed from them.
+        </p>
+        {promotions.map((promotion) => (
+          <div key={promotion.promotionId} className="flex justify-between gap-4 py-1">
+            <span className="flex flex-col">
+              <Link href={`/promotions/${promotion.promotionId}`} className="underline">
+                {promotion.name}
+              </Link>
+              <span className="text-xs text-muted-foreground">
+                {promotion.funder ? promotion.funder.name : "No funder"}
+              </span>
+            </span>
+            <Money value={paisa(promotion.fundedPaisa)} />
+          </div>
+        ))}
+        <div className="flex justify-between gap-4 border-t pt-2 font-semibold">
+          <span>Taken off the funders&apos; claims</span>
+          <Money value={paisa(total)} />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

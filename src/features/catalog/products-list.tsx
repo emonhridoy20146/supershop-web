@@ -27,6 +27,7 @@ import { formatPercent } from "@/lib/format";
 import { queryKeys } from "@/lib/query";
 import { useAllBrands, useAllCategories, useProductMutation } from "./api";
 import { categoryOptions } from "./categories";
+import { reasonsText } from "./courier-model";
 
 export const PRODUCT_STATUS_SHORT: Readonly<Record<ProductStatus, string>> = {
   active: "Active",
@@ -109,6 +110,12 @@ const RESTRICTED_SHORT: Readonly<Record<RestrictedClass, string>> = {
   banned_packaging: "Banned packaging",
 };
 
+/** CAT-23 (D-190): the item may not go by courier from this branch, and why. */
+function CourierBadge({ reasons }: { reasons: ProductListItemDto["courierBlockedBy"] }) {
+  if (!reasons || reasons.length === 0) return null;
+  return <Badge tone="info">Not by courier: {reasonsText(reasons)}</Badge>;
+}
+
 const columns: ColumnDef<ProductListItemDto>[] = [
   {
     id: "name",
@@ -124,6 +131,7 @@ const columns: ColumnDef<ProductListItemDto>[] = [
             {row.original.restrictedClass ? (
               <Badge tone="warning">{RESTRICTED_SHORT[row.original.restrictedClass]}</Badge>
             ) : null}
+            <CourierBadge reasons={row.original.courierBlockedBy} />
           </span>
           <span className="truncate text-xs text-muted-foreground">
             {row.original.defaultVariant ? (
@@ -363,7 +371,10 @@ export function ProductsList() {
                 {product.variantCount > 1 ? ` · ${product.variantCount} variants` : ""}
                 {` · ${product.category.name}`}
               </span>
-              <ProductStatusBadge status={product.status} />
+              <span className="flex flex-wrap gap-1.5">
+                <ProductStatusBadge status={product.status} />
+                <CourierBadge reasons={product.courierBlockedBy} />
+              </span>
             </div>
           </div>
         )}
