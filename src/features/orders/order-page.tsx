@@ -27,6 +27,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   HandCoins,
+  MapPin,
   PackageCheck,
   PlayCircle,
   Send,
@@ -61,6 +62,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
+import { BayDialog } from "@/features/dark-store/board";
 import { tripHref, TRIP_STATUS_TONES } from "@/features/trips/model";
 import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
 import { bookingActions, distanceText } from "@/features/couriers/model";
@@ -201,6 +203,7 @@ export function StaffOrderPage({ id }: { id: string }) {
   >(null);
   const [coldOpen, setColdOpen] = useState(false);
   const [sendingLink, setSendingLink] = useState(false);
+  const [bayOpen, setBayOpen] = useState(false);
   const parcelActions = bookingActions(order.data?.status ?? "", order.data?.courier ?? null, can);
   const crumbs = [{ label: "Online orders", href: "/online-orders" }];
 
@@ -272,6 +275,17 @@ export function StaffOrderPage({ id }: { id: string }) {
   const linkAction: HeaderAction[] =
     can("order.manage") && canSendPayLink(data)
       ? [{ label: "Send the pay link", icon: Send, onSelect: () => setSendingLink(true) }]
+      : [];
+  // ONL-27 (D-209): a packed order waits in a handover bay; the picker sets or changes it here too.
+  const bayAction: HeaderAction[] =
+    data.status === "packed" && can("order.pick")
+      ? [
+          {
+            label: data.bay ? "Change the handover bay" : "Set the handover bay",
+            icon: MapPin,
+            onSelect: () => setBayOpen(true),
+          },
+        ]
       : [];
   const ForwardIcon = forward ? ACTION_ICONS[forward] : null;
   const bookLabel = data.courier ? "Book again" : "Book courier";
@@ -398,7 +412,7 @@ export function StaffOrderPage({ id }: { id: string }) {
             </Button>
           ) : undefined
         }
-        actions={[...linkAction, ...others]}
+        actions={[...bayAction, ...linkAction, ...others]}
         tabs={[
           {
             value: "items",
@@ -505,6 +519,9 @@ export function StaffOrderPage({ id }: { id: string }) {
         }}
       />
       {sendingLink ? <PayLinkDialog order={data} onClose={() => setSendingLink(false)} /> : null}
+      {bayOpen ? (
+        <BayDialog order={{ ...data, bay: data.bay ?? null }} onClose={() => setBayOpen(false)} />
+      ) : null}
       <Dialog
         open={dialog === "request-return"}
         onOpenChange={(open) => setDialog(open ? "request-return" : null)}

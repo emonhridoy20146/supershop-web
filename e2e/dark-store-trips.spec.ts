@@ -121,6 +121,12 @@ test("dark store: board, pick slot, pick path and handover bay", async ({ page }
   // The order page says which bay it waits in.
   await page.goto(`/online-orders/${placed.id}`);
   await expect(page.getByText("Handover bay: B-03")).toBeVisible({ timeout: FIRST_LOAD_MS });
+  // ...and the picker can change it from there.
+  await page.getByRole("button", { name: "Change the handover bay" }).click();
+  const change = page.getByRole("dialog", { name: `Handover bay for ${placed.number}` });
+  await change.getByLabel("Bay").fill("B-04");
+  await change.getByRole("button", { name: "Save bay" }).click();
+  await expect(page.getByText("Handover bay: B-04")).toBeVisible({ timeout: ROUND_TRIP_MS });
 });
 
 test("rider trip: plan, scan every bag, hand over, rider sees it", async ({ page, browser }) => {
