@@ -103,7 +103,8 @@ export interface JobForm {
 export function jobProblems(form: JobForm, unit: WarrantyCheckDto | null): Record<string, string> {
   const problems: Record<string, string> = {};
   if (!unit) problems.serial = "Find the unit by its serial number";
-  else if (unit.openJob) problems.serial = `This unit is already in for service (${unit.openJob.number})`;
+  else if (unit.openJob)
+    problems.serial = `This unit is already in for service (${unit.openJob.number})`;
   if (!form.fault.trim()) problems.fault = "Describe the fault";
   return problems;
 }

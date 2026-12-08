@@ -3,11 +3,17 @@
 import {
   formatQty,
   milliQty,
+  RECALL_AUTHORITIES,
+  RECALL_AUTHORITY_LABELS,
+  RECALL_AUTHORITY_METHODS,
+  RECALL_PUBLIC_CHANNEL_LABELS,
+  RECALL_PUBLIC_CHANNELS,
   RECALL_SEVERITIES,
   RECALL_SEVERITY_LABELS,
   RECALL_STATUS_LABELS,
   RECALL_STATUSES,
   uuidv7,
+  type RecallDisclosureDto,
   type RecallDto,
   type RecallNotifyResultDto,
   type RecallSaleDto,
@@ -15,7 +21,7 @@ import {
   type RecallStatus,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Megaphone, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { FileSignature, Megaphone, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -43,6 +49,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { FileLinks, ScansField } from "@/features/compliance/registers";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -51,17 +58,27 @@ import { serviceKeys, useRecall, useServiceMutation } from "./api";
 import { RECALLS } from "./nav";
 import {
   addNotifyResults,
+  authorityNoticeState,
+  DISCLOSURE_KIND_LABELS,
+  disclosureBody,
+  disclosureProblems,
+  disclosureWhere,
+  emptyDisclosure,
   MAX_RECALL_ITEMS,
+  missingNotices,
+  publicNoticeState,
+  RECALL_METHOD_LABELS,
   notifyText,
   onHandTotal,
   RECALL_SEVERITY_TONES,
   RECALL_STATUS_TONES,
   recallBody,
   recallProblems,
+  type DisclosureForm,
   type RecallForm,
   type RecallItemForm,
 } from "./recall-model";
-import { RefPicker } from "./service-ui";
+import { RefPicker, useNow } from "./service-ui";
 
 /**
  * SVC-05 (D-182): product recalls. Opening a recall blocks the products (or batches) at every
@@ -81,12 +98,29 @@ export function SeverityBadge({ severity }: { severity: RecallSeverity }) {
 
 const productsText = (recall: RecallDto) =>
   recall.items
-    .map((item) => (item.batchNo ? `${item.variant.name} (batch ${item.batchNo})` : item.variant.name))
+    .map((item) =>
+      item.batchNo ? `${item.variant.name} (batch ${item.batchNo})` : item.variant.name,
+    )
     .join(", ");
 
 // List ------------------------------------------------------------------------------------------
 
-const columns: ColumnDef<RecallDto>[] = [
+/** SVC-08: whether the authority and the public have been told. */
+function NoticeBadges({ recall, now }: { recall: RecallDto; now: number }) {
+  const authority = authorityNoticeState(recall, now);
+  const published = publicNoticeState(recall);
+  return (
+    <span className="flex flex-wrap gap-1">
+      <Badge tone={authority.tone}>{authority.short}</Badge>
+      <Badge tone={published.tone}>{published.short}</Badge>
+    </span>
+  );
+}
+
+const noticesCsv = (recall: RecallDto) =>
+  [authorityNoticeState(recall, Date.now()).label, publicNoticeState(recall).label].join("; ");
+
+const columns = (now: number): ColumnDef<RecallDto>[] => [
   {
     id: "number",
     header: "Recall",
@@ -110,6 +144,12 @@ const columns: ColumnDef<RecallDto>[] = [
     header: "Status",
     cell: ({ row }) => <RecallStatusBadge status={row.original.status} />,
     meta: { label: "Status", csv: (recall) => RECALL_STATUS_LABELS[recall.status] },
+  },
+  {
+    id: "notices",
+    header: "Notices",
+    cell: ({ row }) => <NoticeBadges recall={row.original} now={now} />,
+    meta: { label: "Notices", csv: noticesCsv },
   },
   {
     id: "buyers",
@@ -145,6 +185,7 @@ function NewRecallButton() {
 
 export function RecallsList() {
   const router = useRouter();
+  const now = useNow();
   const screen = useListScreen<RecallDto>({
     screen: "service.recalls",
     path: "/recalls",
@@ -158,12 +199,12 @@ export function RecallsList() {
     <>
       <PageHeader
         title="Recalls"
-        description="Products or batches withdrawn from sale. An open recall blocks them at every till; buyers are told what to do."
+        description="Products or batches withdrawn from sale. An open recall blocks them at every till; buyers are told what to do, and the authority and the public get a notice."
         primaryAction={add}
       />
       <DataTable
         {...screen.tableProps}
-        columns={columns}
+        columns={columns(now)}
         getRowId={(recall) => recall.id}
         onOpen={(recall) => router.push(`${RECALLS}/${recall.id}`)}
         caption="Recalls"
@@ -202,7 +243,10 @@ export function RecallsList() {
               <RecallStatusBadge status={recall.status} />
             </div>
             <span className="line-clamp-2">{productsText(recall)}</span>
-            <SeverityBadge severity={recall.severity} />
+            <span className="flex flex-wrap gap-1">
+              <SeverityBadge severity={recall.severity} />
+              <NoticeBadges recall={recall} now={now} />
+            </span>
           </div>
         )}
         empty={
@@ -432,10 +476,14 @@ export function RecallPage({ id }: { id: string }) {
 
 function RecallDocument({ recall }: { recall: RecallDto }) {
   const { can } = useSession();
+  const now = useNow();
   const mutation = useServiceMutation<RecallDto>();
   const [notifying, setNotifying] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [disclosing, setDisclosing] = useState(false);
   const manage = can("recall.manage") && recall.status === "open";
+  const authority = authorityNoticeState(recall, now);
+  const missing = missingNotices(recall);
   return (
     <>
       <DocumentPage
@@ -454,6 +502,16 @@ function RecallDocument({ recall }: { recall: RecallDto }) {
             value: `${recall.notifiedCount} of ${recall.customersCount}`,
           },
           { label: "Opened", value: formatDateTime(recall.openedAt) },
+          {
+            label: "Authority",
+            value: <Badge tone={authority.tone}>{authority.label}</Badge>,
+          },
+          {
+            label: "Public",
+            value: (
+              <Badge tone={publicNoticeState(recall).tone}>{publicNoticeState(recall).label}</Badge>
+            ),
+          },
         ]}
         primaryAction={
           manage ? (
@@ -465,7 +523,14 @@ function RecallDocument({ recall }: { recall: RecallDto }) {
         }
         actions={
           manage
-            ? [{ label: "Close recall", destructive: true, onSelect: () => setClosing(true) }]
+            ? [
+                {
+                  label: "Record a notice",
+                  icon: FileSignature,
+                  onSelect: () => setDisclosing(true),
+                },
+                { label: "Close recall", destructive: true, onSelect: () => setClosing(true) },
+              ]
             : []
         }
         tabs={[
@@ -473,6 +538,17 @@ function RecallDocument({ recall }: { recall: RecallDto }) {
             value: "products",
             label: `Products (${recall.items.length})`,
             content: <RecallProducts recall={recall} />,
+          },
+          {
+            value: "notices",
+            label: `Notices (${recall.disclosures.length})`,
+            content: (
+              <RecallNotices
+                recall={recall}
+                now={now}
+                onRecord={manage ? () => setDisclosing(true) : undefined}
+              />
+            ),
           },
           ...(can("recall.manage")
             ? [{ value: "buyers", label: "Buyers", content: <RecallBuyers recall={recall} /> }]
@@ -482,6 +558,13 @@ function RecallDocument({ recall }: { recall: RecallDto }) {
       />
       <Dialog open={notifying} onOpenChange={setNotifying}>
         <DialogContent>{notifying ? <NotifyDialog recall={recall} /> : null}</DialogContent>
+      </Dialog>
+      <Dialog open={disclosing} onOpenChange={setDisclosing}>
+        <DialogContent className="sm:max-w-lg">
+          {disclosing ? (
+            <DisclosureDialog recall={recall} onDone={() => setDisclosing(false)} />
+          ) : null}
+        </DialogContent>
       </Dialog>
       <ConfirmDialog
         open={closing}
@@ -504,8 +587,239 @@ function RecallDocument({ recall }: { recall: RecallDto }) {
             },
           )
         }
-      />
+      >
+        {missing.length > 0 ? (
+          <Alert tone="warning" title="Notices not recorded yet">
+            Record {missing.join(" and ")} first. While the rule on the rules page is on, a recall
+            closes only once both are recorded.
+          </Alert>
+        ) : null}
+      </ConfirmDialog>
     </>
+  );
+}
+
+/** SVC-08: the notices given to the authority and the public, and when the authority is due. */
+function RecallNotices({
+  recall,
+  now,
+  onRecord,
+}: {
+  recall: RecallDto;
+  now: number;
+  onRecord?: () => void;
+}) {
+  const authority = authorityNoticeState(recall, now);
+  const record = onRecord ? (
+    <Button variant="outline" onClick={onRecord}>
+      <FileSignature aria-hidden />
+      Record a notice
+    </Button>
+  ) : undefined;
+  return (
+    <div className="flex flex-col gap-4">
+      {recall.authorityNotified ? null : (
+        <Alert
+          tone={authority.tone === "destructive" ? "destructive" : "warning"}
+          title={authority.label}
+        >
+          The regulator for the product (food safety, standards, drugs or consumer rights) must be
+          told about the recall. Record the letter, e-mail or portal submission here.
+        </Alert>
+      )}
+      {recall.disclosures.length === 0 ? (
+        <EmptyState
+          icon={FileSignature}
+          title="No notices recorded"
+          description="Record the notice to the authority and the public notice (newspaper, website, in the shops) once they are made."
+          action={record}
+        />
+      ) : (
+        <>
+          {record ? <div className="flex justify-end">{record}</div> : null}
+          <ul className="flex flex-col gap-3" aria-label="Notices">
+            {recall.disclosures.map((disclosure) => (
+              <NoticeItem key={disclosure.id} disclosure={disclosure} />
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function NoticeItem({ disclosure }: { disclosure: RecallDisclosureDto }) {
+  return (
+    <li className="flex flex-col gap-2 rounded-md border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex flex-wrap items-center gap-2 font-medium">
+          <Badge tone={disclosure.kind === "authority" ? "info" : "neutral"}>
+            {DISCLOSURE_KIND_LABELS[disclosure.kind]}
+          </Badge>
+          {disclosureWhere(disclosure)}
+        </span>
+        <span className="text-xs text-muted-foreground">{formatDateTime(disclosure.madeAt)}</span>
+      </div>
+      <p className="text-sm">
+        To {disclosure.recipient}
+        {disclosure.reference ? ` · ref. ${disclosure.reference}` : ""}
+      </p>
+      <p className="text-sm whitespace-pre-line">{disclosure.summary}</p>
+      <FileLinks fileIds={disclosure.fileIds} />
+      <span className="text-xs text-muted-foreground">
+        Recorded by {disclosure.createdBy.name}, {formatDateTime(disclosure.createdAt)}
+      </span>
+    </li>
+  );
+}
+
+const choices = <T extends string>(
+  values: readonly T[],
+  labels: Readonly<Record<T, string>>,
+): { value: string; label: string }[] => values.map((value) => ({ value, label: labels[value] }));
+
+/** SVC-08: record a notice to the authority or the public. */
+function DisclosureDialog({ recall, onDone }: { recall: RecallDto; onDone: () => void }) {
+  const mutation = useServiceMutation<RecallDto>();
+  const [id] = useState(uuidv7);
+  const [opened] = useState(Date.now);
+  const [form, setForm] = useState<DisclosureForm>(() => emptyDisclosure(recall, opened));
+  const [tried, setTried] = useState(false);
+  const now = useNow();
+  const problems = tried ? disclosureProblems(form, recall, now) : {};
+  const set = (patch: Partial<DisclosureForm>) => setForm((current) => ({ ...current, ...patch }));
+  const authority = form.kind === "authority";
+  return (
+    <form
+      className="flex flex-col gap-4"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        setTried(true);
+        if (Object.keys(disclosureProblems(form, recall, Date.now())).length > 0) return;
+        mutation.mutate(
+          {
+            method: "post",
+            path: `/recalls/${recall.id}/disclosures`,
+            body: disclosureBody(id, form, recall),
+          },
+          {
+            onSuccess: () => {
+              toast.success(authority ? "Authority notice recorded" : "Public notice recorded");
+              onDone();
+            },
+          },
+        );
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Record a notice</DialogTitle>
+        <DialogDescription>
+          Recall {recall.number}. Notices are kept as they are recorded; add a new one to correct a
+          mistake.
+        </DialogDescription>
+      </DialogHeader>
+      <Field id="notice-kind" label="Notice" required>
+        <SelectControl
+          id="notice-kind"
+          value={form.kind}
+          onChange={(next) => set({ kind: next === "public" ? "public" : "authority" })}
+          options={[
+            { value: "authority", label: DISCLOSURE_KIND_LABELS.authority },
+            { value: "public", label: DISCLOSURE_KIND_LABELS.public },
+          ]}
+          placeholder="Choose"
+        />
+      </Field>
+      {authority ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="notice-authority" label="Authority" required error={problems.authority}>
+            <SelectControl
+              id="notice-authority"
+              value={form.authority}
+              onChange={(next) => set({ authority: next as DisclosureForm["authority"] })}
+              options={choices(RECALL_AUTHORITIES, RECALL_AUTHORITY_LABELS)}
+              placeholder="Choose"
+              invalid={Boolean(problems.authority)}
+            />
+          </Field>
+          <Field id="notice-method" label="How" required error={problems.method}>
+            <SelectControl
+              id="notice-method"
+              value={form.method}
+              onChange={(next) => set({ method: next as DisclosureForm["method"] })}
+              options={choices(RECALL_AUTHORITY_METHODS, RECALL_METHOD_LABELS)}
+              placeholder="Choose"
+              invalid={Boolean(problems.method)}
+            />
+          </Field>
+        </div>
+      ) : (
+        <Field id="notice-channel" label="Where it ran" required error={problems.channel}>
+          <SelectControl
+            id="notice-channel"
+            value={form.channel}
+            onChange={(next) => set({ channel: next as DisclosureForm["channel"] })}
+            options={choices(RECALL_PUBLIC_CHANNELS, RECALL_PUBLIC_CHANNEL_LABELS)}
+            placeholder="Choose"
+            invalid={Boolean(problems.channel)}
+          />
+        </Field>
+      )}
+      <Field
+        id="notice-recipient"
+        label={authority ? "Office or officer" : "Publication or place"}
+        required
+        error={problems.recipient}
+      >
+        <Input
+          id="notice-recipient"
+          value={form.recipient}
+          onChange={(event) => set({ recipient: event.target.value })}
+          aria-invalid={Boolean(problems.recipient)}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          id="notice-reference"
+          label="Reference"
+          hint="Letter number, e-mail, portal reference or link."
+          error={problems.reference}
+        >
+          <Input
+            id="notice-reference"
+            value={form.reference}
+            onChange={(event) => set({ reference: event.target.value })}
+            aria-invalid={Boolean(problems.reference)}
+          />
+        </Field>
+        <Field id="notice-made-at" label="Made at" required error={problems.madeAt}>
+          <Input
+            id="notice-made-at"
+            type="datetime-local"
+            value={form.madeAt}
+            onChange={(event) => set({ madeAt: event.target.value })}
+            aria-invalid={Boolean(problems.madeAt)}
+          />
+        </Field>
+      </div>
+      <Field id="notice-summary" label="What it said" required error={problems.summary}>
+        <Textarea
+          id="notice-summary"
+          rows={3}
+          value={form.summary}
+          onChange={(event) => set({ summary: event.target.value })}
+          aria-invalid={Boolean(problems.summary)}
+        />
+      </Field>
+      <ScansField files={[...form.files]} onChange={(files) => set({ files })} />
+      <FormError message={mutation.error ? errorMessage(mutation.error) : null} />
+      <DialogFooter>
+        <Button type="submit" disabled={mutation.isPending}>
+          {mutation.isPending ? "Recording…" : "Record the notice"}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -731,4 +1045,3 @@ function NotifyDialog({ recall }: { recall: RecallDto }) {
     </div>
   );
 }
-

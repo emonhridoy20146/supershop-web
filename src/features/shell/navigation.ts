@@ -555,10 +555,10 @@ export const NAVIGATION: readonly NavSection[] = [
         keywords: ["clients", "members", "points", "loyalty", "groups", "phone"],
       },
       {
-        href: "/service/tickets",
+        href: "/service",
         label: "Customer service",
         icon: LifeBuoy,
-        anyOf: ["ticket.view", "recall.manage"],
+        anyOf: ["ticket.view", "recall.manage", "consumer_case.view"],
         keywords: [
           "tickets",
           "complaints",
@@ -568,6 +568,11 @@ export const NAVIGATION: readonly NavSection[] = [
           "warranty",
           "repair",
           "recall",
+          "dncrp",
+          "consumer rights",
+          "court",
+          "online complaint",
+          "legal deadline",
         ],
       },
       {

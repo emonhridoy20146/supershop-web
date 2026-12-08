@@ -20,7 +20,8 @@ import { FIRST_LOAD_MS, ROUND_TRIP_MS } from "./online-payment-flow";
  *    credit is posted from it; the wallet holds it.
  * 3. A sold serial-tracked fan is looked up, taken in under warranty, sent to the supplier,
  *    repaired and handed back.
- * 4. A recall blocks a product: the page shows the blocked stock, then the recall is closed.
+ * 4. A recall blocks a product: the page shows the blocked stock; it cannot close until the
+ *    authority and the public notices are recorded (SVC-08), then it is closed.
  * 5. A shopper asks for help from the web shop and sees the desk's reply, never its notes.
  */
 test.skip(({ isMobile }) => isMobile, "Runs once; creates tickets, jobs and recalls");
@@ -367,8 +368,61 @@ test("a recall blocks a product, shows its stock and is closed", async ({ page }
     timeout: ROUND_TRIP_MS,
   });
 
+  // SVC-08: the authority is due a notice, and the recall cannot close before both notices.
+  await expect(page.getByText("Tell the authority by").first()).toBeVisible();
   await headerAction(page, "Close recall");
   const close = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+  await expect(close.getByText("Notices not recorded yet")).toBeVisible();
+  await close.getByRole("textbox").fill("Stock returned to the supplier.");
+  await close.getByRole("button", { name: "Close recall" }).click();
+  await expect(
+    page.getByText(
+      "Record the notice to the authority and the public notice before closing the recall",
+    ),
+  ).toBeVisible({ timeout: ROUND_TRIP_MS });
+  expect((await api.get<RecallDto>(`/recalls/${recallId}`)).status).toBe("open");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("tab", { name: /^Notices/ }).click();
+  await page.getByRole("button", { name: "Record a notice" }).first().click();
+  const notice = page.getByRole("dialog");
+  await choose(page, "Authority", "Bangladesh Food Safety Authority");
+  await choose(page, "How", "Letter");
+  await notice
+    .getByRole("textbox", { name: "Office or officer", exact: true })
+    .fill("District food safety officer");
+  await notice.getByRole("textbox", { name: "Reference", exact: true }).fill("BFSA/E2E/1");
+  await notice
+    .getByRole("textbox", { name: "What it said", exact: true })
+    .fill("Faulty seal; the product is withdrawn from sale.");
+  await notice.getByRole("button", { name: "Record the notice" }).click();
+  await expect(page.getByText("Authority notice recorded")).toBeVisible({ timeout: ROUND_TRIP_MS });
+
+  await page.getByRole("button", { name: "Record a notice" }).first().click();
+  await expect(notice.getByRole("combobox", { name: "Notice", exact: true })).toHaveText(
+    "Public notice",
+  );
+  await notice.getByRole("button", { name: "Record the notice" }).click();
+  await expect(notice.getByText("Choose where the notice ran")).toBeVisible();
+  await choose(page, "Where it ran", "Notice in the shops");
+  await notice
+    .getByRole("textbox", { name: "Publication or place", exact: true })
+    .fill("Every branch's notice board");
+  await notice
+    .getByRole("textbox", { name: "What it said", exact: true })
+    .fill("Do not use; bring it back for a refund.");
+  await notice.getByRole("button", { name: "Record the notice" }).click();
+  await expect(page.getByText("Public notice recorded")).toBeVisible({ timeout: ROUND_TRIP_MS });
+  await expect(page.getByRole("list", { name: "Notices" }).getByRole("listitem")).toHaveCount(2);
+  const told = await api.get<RecallDto>(`/recalls/${recallId}`);
+  expect(told).toMatchObject({ authorityNotified: true, publicNoticeGiven: true });
+  expect(told.disclosures).toMatchObject([
+    { kind: "authority", authority: "bfsa", method: "letter", reference: "BFSA/E2E/1" },
+    { kind: "public", channel: "in_store" },
+  ]);
+
+  await headerAction(page, "Close recall");
+  await expect(close.getByText("Notices not recorded yet")).toHaveCount(0);
   await close.getByRole("textbox").fill("Stock returned to the supplier.");
   await close.getByRole("button", { name: "Close recall" }).click();
   await expect(page.getByText("Closed", { exact: true }).first()).toBeVisible({

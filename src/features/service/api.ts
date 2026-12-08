@@ -1,6 +1,11 @@
 "use client";
 
-import type { RecallDto, TicketDetailDto, WarrantyServiceDto } from "@supershop/shared";
+import type {
+  ConsumerCaseDetailDto,
+  RecallDto,
+  TicketDetailDto,
+  WarrantyServiceDto,
+} from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -15,6 +20,8 @@ export const serviceKeys = {
   warrantyJob: (id: string) => [...ROOT, "warranty", id] as const,
   recalls: [...ROOT, "recalls"] as const,
   recall: (id: string) => [...ROOT, "recalls", id] as const,
+  cases: [...ROOT, "consumer-cases"] as const,
+  consumerCase: (id: string) => [...ROOT, "consumer-cases", id] as const,
 };
 
 export const useTicket = (id: string) =>
@@ -33,6 +40,12 @@ export const useRecall = (id: string) =>
   useQuery({
     queryKey: serviceKeys.recall(id),
     queryFn: () => api.get<RecallDto>(`/recalls/${id}`),
+  });
+
+export const useConsumerCase = (id: string) =>
+  useQuery({
+    queryKey: serviceKeys.consumerCase(id),
+    queryFn: () => api.get<ConsumerCaseDetailDto>(`/consumer-cases/${id}`),
   });
 
 /**

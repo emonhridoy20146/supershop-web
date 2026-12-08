@@ -32,7 +32,7 @@ import {
   type TicketResolution,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { LifeBuoy, Plus, Wrench } from "lucide-react";
+import { FileBarChart, LifeBuoy, Plus, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -71,13 +71,7 @@ import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { serviceKeys, useServiceMutation, useTicket } from "./api";
 import { TICKETS, WARRANTY } from "./nav";
-import {
-  PriorityBadge,
-  RefPicker,
-  SlaBadges,
-  TicketStatusBadge,
-  useNow,
-} from "./service-ui";
+import { PriorityBadge, RefPicker, SlaBadges, TicketStatusBadge, useNow } from "./service-ui";
 import {
   ACTION_REF_LABELS,
   actionBody,
@@ -85,6 +79,7 @@ import {
   actionRefHref,
   contactText,
   EMPTY_TICKET,
+  needsLegalReply,
   ticketBody,
   ticketMoves,
   ticketProblems,
@@ -105,8 +100,7 @@ const PICKER_SIZE = 20;
 const options = <T extends string>(
   values: readonly T[],
   labels: Readonly<Record<T, string>>,
-): { value: string; label: string }[] =>
-  values.map((value) => ({ value, label: labels[value] }));
+): { value: string; label: string }[] => values.map((value) => ({ value, label: labels[value] }));
 
 // List ------------------------------------------------------------------------------------------
 
@@ -117,6 +111,16 @@ const QUEUES = [
   { value: "unassigned", label: "Not assigned" },
   { value: "overdue", label: "Overdue" },
 ] as const;
+
+/** SVC-06: online complaints under the legal reply deadline (`statutory`). */
+const LEGAL_FILTERS = [
+  { value: "", label: "Every ticket" },
+  { value: "any", label: "Online complaints" },
+  { value: "due", label: "Waiting for a legal reply" },
+  { value: "breached", label: "Legal reply late" },
+] as const;
+
+export const STATUTORY_REPORT = `${TICKETS}/report`;
 
 function useTicketColumns(): ColumnDef<TicketDto>[] {
   const now = useNow();
@@ -226,7 +230,15 @@ export function TicketsList() {
     path: "/tickets",
     queryKey: (query) => [...serviceKeys.tickets, "list", query],
     sort: "-createdAt",
-    filters: { queue: "open", status: "", priority: "", category: "", channel: "", branchId: "" },
+    filters: {
+      queue: "open",
+      statutory: "",
+      status: "",
+      priority: "",
+      category: "",
+      channel: "",
+      branchId: "",
+    },
   });
   const { state, update } = screen;
   const add = <NewTicketButton />;
@@ -234,8 +246,15 @@ export function TicketsList() {
     <>
       <PageHeader
         title="Tickets"
-        description="Complaints, return requests and questions from customers, with the time left to the first reply and to resolution."
+        description="Complaints, return requests and questions from customers, with the time left to the first reply and to resolution. Online complaints must have a reply within the legal deadline."
         primaryAction={add}
+        actions={[
+          {
+            label: "Online complaints report",
+            icon: FileBarChart,
+            onSelect: () => router.push(STATUTORY_REPORT),
+          },
+        ]}
       />
       <DataTable
         {...screen.tableProps}
@@ -258,6 +277,13 @@ export function TicketsList() {
                 value: state.filters.queue ?? "",
                 options: QUEUES,
                 onChange: (queue) => update({ queue }),
+              },
+              {
+                key: "statutory",
+                label: "Legal deadline",
+                value: state.filters.statutory ?? "",
+                options: LEGAL_FILTERS,
+                onChange: (statutory) => update({ statutory }),
               },
               {
                 key: "status",
@@ -735,6 +761,9 @@ function TicketDocument({ ticket }: { ticket: TicketDetailDto }) {
           },
           { label: "Category", value: TICKET_CATEGORY_LABELS[ticket.category] },
           { label: "Assigned to", value: ticket.assignedTo?.name ?? "Nobody yet" },
+          ...(ticket.statutory
+            ? [{ label: "Legal reply by", value: formatDateTime(ticket.statutory.dueAt) }]
+            : []),
         ]}
         primaryAction={
           primary ? (
@@ -779,13 +808,14 @@ function ResolveForm({ ticket, onDone }: { ticket: TicketDto; onDone: () => void
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const problem = tried && !code ? "Choose how it was resolved" : undefined;
+  const replyFirst = needsLegalReply(ticket);
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (!code) return;
+        if (!code || replyFirst) return;
         mutation.mutate(
           {
             method: "post",
@@ -807,6 +837,12 @@ function ResolveForm({ ticket, onDone }: { ticket: TicketDto; onDone: () => void
           The customer is told. A new message from them, or Reopen, brings it back.
         </DialogDescription>
       </DialogHeader>
+      {replyFirst ? (
+        <Alert tone="warning" title="Reply to the customer first">
+          This is an online complaint: it cannot be resolved before the customer has had a reply.
+          Send one from the conversation.
+        </Alert>
+      ) : null}
       <Field id="resolve-code" label="How it was resolved" required error={problem}>
         <SelectControl
           id="resolve-code"
@@ -827,7 +863,7 @@ function ResolveForm({ ticket, onDone }: { ticket: TicketDto; onDone: () => void
       </Field>
       <FormError message={mutation.error ? errorMessage(mutation.error) : null} />
       <DialogFooter>
-        <Button type="submit" disabled={mutation.isPending}>
+        <Button type="submit" disabled={mutation.isPending || replyFirst}>
           {mutation.isPending ? "Resolving…" : "Resolve"}
         </Button>
       </DialogFooter>
@@ -867,6 +903,13 @@ function Conversation({ ticket, now }: { ticket: TicketDetailDto; now: number })
       <div className="flex flex-col gap-2 rounded-md border p-3">
         <span className="text-xs text-muted-foreground">Service level</span>
         <SlaBadges ticket={ticket} now={now} />
+        {ticket.statutory ? (
+          <p className="text-sm text-muted-foreground">
+            An online complaint: the law wants a reply to the customer by{" "}
+            {formatDateTime(ticket.statutory.dueAt)}. An internal note does not count, and the clock
+            does not stop while waiting for the customer.
+          </p>
+        ) : null}
       </div>
       <div className="flex flex-col gap-1 rounded-md border p-3">
         <span className="font-medium">{ticket.subject}</span>
@@ -979,7 +1022,10 @@ function TicketDetails({ ticket }: { ticket: TicketDetailDto }) {
   return (
     <div className="flex flex-col gap-4">
       {ticket.resolutionCode ? (
-        <Alert tone="success" title={`Resolved: ${TICKET_RESOLUTION_LABELS[ticket.resolutionCode]}`}>
+        <Alert
+          tone="success"
+          title={`Resolved: ${TICKET_RESOLUTION_LABELS[ticket.resolutionCode]}`}
+        >
           {ticket.resolutionNote ?? "No note."}
           {ticket.reopenedCount > 0 ? ` Reopened ${ticket.reopenedCount} time(s) before.` : ""}
         </Alert>
@@ -1427,4 +1473,3 @@ function TicketWarranty({ ticket }: { ticket: TicketDetailDto }) {
     </div>
   );
 }
-

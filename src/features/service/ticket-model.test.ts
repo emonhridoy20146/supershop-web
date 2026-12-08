@@ -7,8 +7,10 @@ import {
   contactText,
   EMPTY_TICKET,
   isOverdue,
+  needsLegalReply,
   slaClocks,
   spanText,
+  statutoryClock,
   ticketBody,
   ticketMoves,
   ticketProblems,
@@ -58,6 +60,7 @@ const TICKET: TicketDto = {
     firstResponseBreached: false,
     resolutionBreached: false,
   },
+  statutory: null,
   resolutionCode: null,
   resolutionNote: null,
   resolvedAt: null,
@@ -161,9 +164,9 @@ describe("ticketMoves", () => {
 describe("contactText", () => {
   it("names the customer, else the walk-in's name and phone", () => {
     expect(contactText(TICKET)).toBe("Rahim · 01711000000");
-    expect(
-      contactText({ ...TICKET, customer: { id: ID, name: "Karim", phone: null } }),
-    ).toBe("Karim");
+    expect(contactText({ ...TICKET, customer: { id: ID, name: "Karim", phone: null } })).toBe(
+      "Karim",
+    );
     expect(contactText({ ...TICKET, contactName: null, contactPhone: null })).toBe("Not given");
   });
 });
@@ -222,10 +225,22 @@ describe("ticket form", () => {
 describe("linked actions", () => {
   it("needs an amount for a wallet credit and a document otherwise", () => {
     expect(
-      actionProblems({ type: "wallet_credit", refType: null, ref: null, amountPaisa: null, note: "" }),
+      actionProblems({
+        type: "wallet_credit",
+        refType: null,
+        ref: null,
+        amountPaisa: null,
+        note: "",
+      }),
     ).toEqual({ amount: "Enter the amount to credit", note: "Say why" });
     expect(
-      actionProblems({ type: "refund", refType: "sale_return", ref: null, amountPaisa: null, note: "x" }),
+      actionProblems({
+        type: "refund",
+        refType: "sale_return",
+        ref: null,
+        amountPaisa: null,
+        note: "x",
+      }),
     ).toEqual({ ref: "Choose the document" });
   });
 
@@ -261,5 +276,59 @@ describe("linked actions", () => {
     expect(actionRefHref("sale_return", ID)).toBe(`/sales/returns/${ID}`);
     expect(actionRefHref("payment_refund", ID)).toBe(`/payments/online/refunds/${ID}`);
     expect(actionRefHref("supplier_claim", ID)).toBe(`/purchasing/claims/${ID}`);
+  });
+});
+
+describe("statutoryClock", () => {
+  const legal = (statutory: Partial<NonNullable<TicketDto["statutory"]>>): TicketDto => ({
+    ...TICKET,
+    channel: "storefront",
+    statutory: {
+      dueAt: at(FIVE_HOURS),
+      respondedAt: null,
+      breached: false,
+      warnedAt: null,
+      ...statutory,
+    },
+  });
+
+  it("has no legal clock for a ticket that is not an online complaint", () => {
+    expect(statutoryClock(TICKET, NOW)).toBeNull();
+    expect(needsLegalReply(TICKET)).toBe(false);
+  });
+
+  it("counts down to the legal reply and warns once the desk was warned", () => {
+    expect(statutoryClock(legal({}), NOW)).toEqual({
+      key: "statutory",
+      label: "Legal reply due in 5 h",
+      tone: "info",
+    });
+    expect(statutoryClock(legal({ warnedAt: at(-MINUTE) }), NOW)?.tone).toBe("warning");
+    expect(needsLegalReply(legal({}))).toBe(true);
+  });
+
+  it("is late once the deadline passes, and says how the reply went", () => {
+    expect(statutoryClock(legal({ dueAt: at(-TWO_HOURS), breached: true }), NOW)).toEqual({
+      key: "statutory",
+      label: "Legal reply overdue by 2 h",
+      tone: "destructive",
+    });
+    expect(statutoryClock(legal({ respondedAt: at(-MINUTE) }), NOW)?.label).toBe(
+      "Legal reply in time",
+    );
+    expect(statutoryClock(legal({ respondedAt: at(-MINUTE), breached: true }), NOW)?.tone).toBe(
+      "destructive",
+    );
+    expect(needsLegalReply(legal({ respondedAt: at(-MINUTE) }))).toBe(false);
+  });
+
+  it("puts the legal clock first among the ticket's clocks, and counts it as overdue", () => {
+    const late = legal({ dueAt: at(-TWO_HOURS), breached: true });
+    expect(slaClocks(late, NOW).map((clock) => clock.key)).toEqual([
+      "statutory",
+      "reply",
+      "resolve",
+    ]);
+    expect(isOverdue(late, NOW)).toBe(true);
   });
 });

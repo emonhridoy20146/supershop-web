@@ -276,7 +276,11 @@ function UnitCheck() {
           }}
         >
           <Field id="check-serial" label="Serial number" error={problem ?? undefined}>
-            <Input id="check-serial" value={text} onChange={(event) => setText(event.target.value)} />
+            <Input
+              id="check-serial"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
           </Field>
           <Button type="submit" variant="outline">
             <Search aria-hidden />
@@ -378,7 +382,13 @@ export function WarrantyJobNew() {
   );
 }
 
-function TakeInForm({ ticketId, initialSerial }: { ticketId: string | null; initialSerial: string }) {
+function TakeInForm({
+  ticketId,
+  initialSerial,
+}: {
+  ticketId: string | null;
+  initialSerial: string;
+}) {
   const router = useRouter();
   const { activeBranch, me } = useSession();
   const mutation = useServiceMutation<WarrantyServiceDto>();
@@ -621,7 +631,9 @@ function WarrantyJobDocument({ job }: { job: WarrantyServiceDto }) {
         facts={[
           { label: "Unit", value: unitText(job) },
           { label: "Customer", value: job.customer?.name ?? "—" },
-          ...(job.expectedBy ? [{ label: "Expected back", value: formatDate(job.expectedBy) }] : []),
+          ...(job.expectedBy
+            ? [{ label: "Expected back", value: formatDate(job.expectedBy) }]
+            : []),
         ]}
         primaryAction={
           primary ? <Button onClick={() => setMoving(primary)}>{primary.label}</Button> : undefined
@@ -700,7 +712,9 @@ function WarrantyJobDocument({ job }: { job: WarrantyServiceDto }) {
                         {event.by.name} · {formatDateTime(event.at)}
                       </span>
                     </span>
-                    {event.note ? <p className="text-sm whitespace-pre-line">{event.note}</p> : null}
+                    {event.note ? (
+                      <p className="text-sm whitespace-pre-line">{event.note}</p>
+                    ) : null}
                   </li>
                 ))}
               </ol>
@@ -831,4 +845,3 @@ function MoveFormView({
     </form>
   );
 }
-

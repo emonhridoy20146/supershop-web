@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  formatBDT,
   formatBdPhone,
+  paisa,
   TICKET_PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
   type CatalogSearchResultDto,
   type CustomerDto,
+  type ExpenseDto,
   type OrderDto,
   type SaleDto,
   type TicketDto,
@@ -17,12 +20,7 @@ import { EntityPicker } from "@/components/entity-picker";
 import { Badge } from "@/components/ui/badge";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api } from "@/lib/api";
-import {
-  slaClocks,
-  TICKET_PRIORITY_TONES,
-  TICKET_STATUS_TONES,
-  type Ref,
-} from "./ticket-model";
+import { slaClocks, TICKET_PRIORITY_TONES, TICKET_STATUS_TONES, type Ref } from "./ticket-model";
 
 /** Pieces the service desk screens share: badges, the ticking clock, and the pickers. */
 
@@ -86,11 +84,26 @@ const searchProducts = async (q: string): Promise<Ref[]> =>
     label: [item.productName, item.variantName, "·", item.sku].filter(Boolean).join(" "),
   }));
 
+const searchTickets = async (q: string): Promise<Ref[]> =>
+  (
+    await api.list<TicketDto>("/tickets", { query: { q, pageSize: PICKER_SIZE }, branchId: null })
+  ).data.map((ticket) => ({ id: ticket.id, label: `${ticket.number} · ${ticket.subject}` }));
+
+const searchExpenses = async (q: string): Promise<Ref[]> =>
+  (
+    await api.list<ExpenseDto>("/expenses", { query: { q, pageSize: PICKER_SIZE }, branchId: null })
+  ).data.map((expense) => ({
+    id: expense.id,
+    label: `${expense.number} · ${expense.category.name} · ${formatBDT(paisa(expense.amountPaisa))}`,
+  }));
+
 const SEARCHES = {
   customer: { search: searchCustomers, placeholder: "Search name or phone", key: "customers" },
   sale: { search: searchSales, placeholder: "Search invoice number", key: "sales" },
   order: { search: searchOrders, placeholder: "Search order number", key: "orders" },
   product: { search: searchProducts, placeholder: "Search name, SKU or barcode", key: "catalog" },
+  ticket: { search: searchTickets, placeholder: "Search ticket number or subject", key: "tickets" },
+  expense: { search: searchExpenses, placeholder: "Search expense number", key: "expenses" },
 } as const;
 
 /** A customer, sale, order or product, found by typing. */

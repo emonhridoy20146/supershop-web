@@ -72,7 +72,9 @@ function useMyTicketMutation() {
 }
 
 function StatusBadge({ ticket }: { ticket: Pick<StoreTicketDto, "status"> }) {
-  return <Badge tone={TICKET_STATUS_TONES[ticket.status]}>{TICKET_STATUS_LABELS[ticket.status]}</Badge>;
+  return (
+    <Badge tone={TICKET_STATUS_TONES[ticket.status]}>{TICKET_STATUS_LABELS[ticket.status]}</Badge>
+  );
 }
 
 function BackLink() {
@@ -168,7 +170,9 @@ export function MyTicketNew() {
     return <ErrorState error={gate.me.error} onRetry={() => void gate.me.refetch()} />;
   const problems: Record<string, string> = {
     ...(subject.trim() ? {} : { subject: "Say in a line what it is about" }),
-    ...(subject.trim().length > SUBJECT_MAX ? { subject: `At most ${SUBJECT_MAX} characters` } : {}),
+    ...(subject.trim().length > SUBJECT_MAX
+      ? { subject: `At most ${SUBJECT_MAX} characters` }
+      : {}),
     ...(description.trim() ? {} : { description: "Tell us what happened" }),
   };
   const shown = (key: string) => (tried ? problems[key] : undefined);
@@ -177,9 +181,7 @@ export function MyTicketNew() {
       <div className="flex flex-col gap-1">
         <BackLink />
         <h1 className="text-2xl font-semibold">Ask for help</h1>
-        <p className="text-sm text-muted-foreground">
-          We reply by SMS and here in your account.
-        </p>
+        <p className="text-sm text-muted-foreground">We reply by SMS and here in your account.</p>
       </div>
       <form
         className="flex max-w-2xl flex-col gap-4"

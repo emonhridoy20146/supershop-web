@@ -26,7 +26,12 @@ const UNIT: WarrantyCheckDto = {
   openJob: null,
 };
 
-const FORM = { fault: " Does not spin ", accessories: " remote ", chargePaisa: CHARGE_PAISA, expectedBy: "" };
+const FORM = {
+  fault: " Does not spin ",
+  accessories: " remote ",
+  chargePaisa: CHARGE_PAISA,
+  expectedBy: "",
+};
 
 describe("warrantyText", () => {
   it("reads the unit's warranty", () => {
@@ -113,8 +118,8 @@ describe("take-in form", () => {
       chargePaisa: 0,
       expectedBy: null,
     });
-    expect(
-      jobBody(ID, BRANCH, { ...UNIT, underWarranty: false }, null, FORM).chargePaisa,
-    ).toBe(CHARGE_PAISA);
+    expect(jobBody(ID, BRANCH, { ...UNIT, underWarranty: false }, null, FORM).chargePaisa).toBe(
+      CHARGE_PAISA,
+    );
   });
 });

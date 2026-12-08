@@ -8,6 +8,7 @@ import {
   type TicketPriority,
   type TicketStatus,
 } from "@supershop/shared";
+import { formatPercent } from "@/lib/format";
 
 /**
  * SVC-01…03, 07 (D-182): what the service desk screens work out from a ticket — its SLA clocks,
@@ -54,7 +55,7 @@ export function spanText(ms: number): string {
 }
 
 export interface SlaClock {
-  readonly key: "reply" | "resolve";
+  readonly key: "statutory" | "reply" | "resolve";
   readonly label: string;
   readonly tone: Tone;
 }
@@ -85,7 +86,13 @@ function replyClock(ticket: TicketDto, now: number): SlaClock | null {
       ? { key: "reply", label: "First reply was late", tone: "destructive" }
       : { key: "reply", label: "First reply in time", tone: "success" };
   if (FINISHED.includes(ticket.status)) return null;
-  return runningClock("reply", "First reply", sla.firstResponseDueAt, sla.firstResponseBreached, now);
+  return runningClock(
+    "reply",
+    "First reply",
+    sla.firstResponseDueAt,
+    sla.firstResponseBreached,
+    now,
+  );
 }
 
 function resolveClock(ticket: TicketDto, now: number): SlaClock {
@@ -103,10 +110,46 @@ function resolveClock(ticket: TicketDto, now: number): SlaClock {
   return runningClock("resolve", "Resolution", sla.resolutionDueAt, sla.resolutionBreached, now);
 }
 
-/** SVC-02: the first-reply and resolution clocks as the desk reads them at `now`. */
+const LEGAL = "Legal reply";
+
+/**
+ * SVC-06 (D-219): the legal first-reply deadline of an online complaint; null for other tickets.
+ * It never pauses, and a ticket that is finished without a reply is still late.
+ */
+export function statutoryClock(ticket: TicketDto, now: number): SlaClock | null {
+  const { statutory } = ticket;
+  if (!statutory) return null;
+  if (statutory.respondedAt !== null)
+    return statutory.breached
+      ? { key: "statutory", label: `${LEGAL} was late`, tone: "destructive" }
+      : { key: "statutory", label: `${LEGAL} in time`, tone: "success" };
+  const clock = runningClock("statutory", LEGAL, statutory.dueAt, statutory.breached, now);
+  // Once the desk has been warned the deadline is close, it reads as a warning.
+  return clock.tone === "info" && statutory.warnedAt !== null
+    ? { ...clock, tone: "warning" }
+    : clock;
+}
+
+/** "97.5%" of online complaints answered in time, or "Nothing due yet" when none could count. */
+export function complianceText(complianceBp: number | null): string {
+  return complianceBp === null ? "Nothing due yet" : formatPercent(complianceBp);
+}
+
+/** The median time to the first reply, or "No replies yet". */
+export function medianReplyText(minutes: number | null): string {
+  return minutes === null ? "No replies yet" : spanText(minutes * MS_PER_MINUTE);
+}
+
+/** An online complaint that still needs its first reply before it may be resolved. */
+export function needsLegalReply(ticket: TicketDto): boolean {
+  return ticket.statutory !== null && ticket.statutory.respondedAt === null;
+}
+
+/** SVC-02, 06: the legal, first-reply and resolution clocks as the desk reads them at `now`. */
 export function slaClocks(ticket: TicketDto, now: number): SlaClock[] {
-  const reply = replyClock(ticket, now);
-  return reply ? [reply, resolveClock(ticket, now)] : [resolveClock(ticket, now)];
+  return [statutoryClock(ticket, now), replyClock(ticket, now), resolveClock(ticket, now)].filter(
+    (clock): clock is SlaClock => clock !== null,
+  );
 }
 
 /** An SLA has been missed (or a running clock has run out). */
