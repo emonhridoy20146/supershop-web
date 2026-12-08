@@ -10,6 +10,7 @@ import type {
   CourierProvider,
   CourierRemittanceDto,
   CourierRiskCheckDto,
+  GeocodeResultDto,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchAllPages } from "@/features/settings/api";
@@ -94,7 +95,7 @@ export function useLocationGaps(courier: CourierProvider, days: string) {
   });
 }
 
-/** INT-13, INT-14: mapping, syncing, importing and checking a phone; courier screens refresh. */
+/** INT-13…15: mapping, syncing, importing, checking a phone, reading an address. */
 export function useLocationMutation() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: courierKeys.all });
@@ -121,6 +122,11 @@ export function useLocationMutation() {
     checkPhone: useMutation({
       mutationFn: (body: { branchId: string; phone: string; fresh: boolean }) =>
         api.post<CourierRiskCheckDto>("/couriers/risk-checks", body),
+    }),
+    /** INT-15: reads a typed address into admin levels; nothing is saved on an order. */
+    geocode: useMutation({
+      mutationFn: (body: { address: string; fresh: boolean }) =>
+        api.post<GeocodeResultDto>("/couriers/geocode", body),
     }),
   };
 }

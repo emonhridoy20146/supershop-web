@@ -69,7 +69,7 @@ const REASON_MAX = 200;
 
 type ParcelOrder = Pick<OrderDto, "id" | "number" | "status" | "courier">;
 type BookingOrder = ParcelOrder &
-  Pick<OrderDto, "branch" | "contactPhone" | "paymentMethod" | "phoneMasked">;
+  Pick<OrderDto, "branch" | "contactPhone" | "paymentMethod" | "phoneMasked" | "geocoded">;
 
 /** The parcel moves the user may make now on a courier order. */
 export function useParcelActions(order: ParcelOrder): BookingAction[] {
@@ -133,7 +133,10 @@ export function BookCourierDialog({
                   const rule = error instanceof ApiError ? error.rule : undefined;
                   const details = error instanceof ApiError ? error.details : null;
                   const items = rule === "COURIER_UNSAFE_ITEMS" ? unsafeItemsOf(details) : [];
-                  const place = rule === "COURIER_LOCATION_UNMAPPED" ? unmappedOf(details) : null;
+                  const place =
+                    rule === "COURIER_LOCATION_UNMAPPED"
+                      ? unmappedOf(details, order.geocoded)
+                      : null;
                   const check = rule === "COURIER_RISK_HIGH" ? riskCheckOf(details) : null;
                   setUnsafe(items);
                   setUnmapped(place);

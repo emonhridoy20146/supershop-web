@@ -1,13 +1,18 @@
 import {
+  BD_DISTRICTS,
   COURIER_LOCATION_LEVEL_LABELS,
   COURIER_LOCATION_LEVELS,
   COURIER_LOCATION_NEEDS,
   courierLocationMapBodySchema,
+  geocodeAddressBodySchema,
   importCourierLocationsBodySchema,
+  type GeocodedAddressDto,
+  type Geocoder,
   type CourierLocationLevel,
   type CourierLocationMapDto,
   type CourierProvider,
 } from "@supershop/shared";
+import { formatPercent } from "@/lib/format";
 
 /** INT-14 (D-215): where the mapping screen lives. */
 export const LOCATIONS_PATH = "/couriers/locations";
@@ -212,3 +217,45 @@ export const GAP_DAY_CHOICES = [
   { value: "90", label: "Orders of the last 90 days" },
   { value: "365", label: "Orders of the last year" },
 ] as const;
+
+// Reading an address with the map service (INT-15, D-216) ----------------------------------------
+
+export const GEOCODER_LABELS: Readonly<Record<Geocoder, string>> = {
+  barikoi: "Barikoi",
+  fake: "the test map service",
+};
+
+/** What the map service read: "Mirpur 10, Mirpur, Dhaka · 1216". */
+export function geocodedText(geocoded: GeocodedAddressDto): string {
+  const place = placeText(geocoded);
+  return geocoded.postcode ? `${place} · ${geocoded.postcode}` : place;
+}
+
+/** How it was read: "Read by Barikoi · 90% sure · down to the area". */
+export function geocodedNote(geocoded: GeocodedAddressDto): string {
+  return [
+    `Read by ${GEOCODER_LABELS[geocoded.provider]}`,
+    geocoded.confidenceBp === null ? null : `${formatPercent(geocoded.confidenceBp)} sure`,
+    geocoded.complete ? "down to the area" : "not down to the area",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Why an address cannot be sent for reading, or null. */
+export function geocodeProblem(address: string): string | null {
+  const parsed = geocodeAddressBodySchema.safeParse({ address });
+  if (parsed.success) return null;
+  return address.trim().length === 0
+    ? "Type the address to read"
+    : "Type 5 to 300 characters of the address";
+}
+
+const KNOWN_DISTRICTS = new Set(BD_DISTRICTS);
+
+/** Our place filled from what the map service read; the courier's ids are left as they were. */
+export function withGeocoded(form: MapForm, geocoded: GeocodedAddressDto): MapForm {
+  const district =
+    geocoded.district && KNOWN_DISTRICTS.has(geocoded.district) ? geocoded.district : form.district;
+  return { ...form, district, upazila: geocoded.upazila ?? "", area: geocoded.area ?? "" };
+}

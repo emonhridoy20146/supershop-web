@@ -65,6 +65,7 @@ import { useSession } from "@/features/auth/session";
 import { BayDialog } from "@/features/dark-store/board";
 import { tripHref, TRIP_STATUS_TONES } from "@/features/trips/model";
 import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
+import { geocodedNote, geocodedText } from "@/features/couriers/locations-model";
 import { bookingActions, distanceText } from "@/features/couriers/model";
 import { BookCourierDialog, ParcelPanel } from "@/features/couriers/parcel";
 import { BookingStatus } from "@/features/couriers/shared-ui";
@@ -915,6 +916,30 @@ function PickForm({
   );
 }
 
+/**
+ * INT-15 (D-216): what the map service read from the typed address, kept beside it. The typed
+ * address stays what the order was priced and zoned on.
+ */
+function MapReading({ order }: { order: OrderDto }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-muted-foreground">Map reading</dt>
+      <dd>
+        {order.geocoded ? (
+          <>
+            {geocodedText(order.geocoded)}
+            <span className="block text-xs text-muted-foreground">
+              {geocodedNote(order.geocoded)}
+            </span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">Not read by the map service</span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 function CustomerCard({ order }: { order: OrderDto }) {
   const address = addressText(order.address);
   return (
@@ -970,6 +995,7 @@ function CustomerCard({ order }: { order: OrderDto }) {
               ) : null}
             </dd>
           </div>
+          {order.fulfilment === "pickup" ? null : <MapReading order={order} />}
           <div className="flex flex-col gap-0.5">
             <dt className="text-muted-foreground">Payment</dt>
             <dd>

@@ -304,4 +304,13 @@ describe("the customer's phone record and unmapped places (INT-13, INT-14)", () 
     ).toEqual({ missing: ["zone", "area"], district: "Dhaka", upazila: null, area: null });
     expect(unmappedOf({ items: [] })).toBeNull();
   });
+  it("fills the upazila and area from the map reading when the customer typed none", () => {
+    const details = { missing: ["zone"], district: "Dhaka", upazila: null, area: "Road 3" };
+    expect(unmappedOf(details, { upazila: "Mirpur", area: "Mirpur 10" })).toEqual({
+      missing: ["zone"],
+      district: "Dhaka",
+      upazila: "Mirpur",
+      area: "Road 3",
+    });
+  });
 });

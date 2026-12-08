@@ -20,6 +20,7 @@ import {
   type CourierRiskCheckDto,
   type CourierRiskLevel,
   type CourierRemittanceStatus,
+  type GeocodedAddressDto,
   type Paisa,
   type RemittanceLineMatch,
 } from "@supershop/shared";
@@ -101,15 +102,21 @@ export interface UnmappedPlace {
   readonly area: string | null;
 }
 
-/** The place a refused booking names (422 COURIER_LOCATION_UNMAPPED). */
-export function unmappedOf(details: unknown): UnmappedPlace | null {
+/**
+ * The place a refused booking names (422 COURIER_LOCATION_UNMAPPED). Like the API, the map
+ * service's reading (INT-15) fills the upazila and area the customer did not type.
+ */
+export function unmappedOf(
+  details: unknown,
+  geocoded: Pick<GeocodedAddressDto, "upazila" | "area"> | null = null,
+): UnmappedPlace | null {
   if (!isRecord(details) || !Array.isArray(details.missing)) return null;
   const raw = details.missing;
   return {
     missing: COURIER_LOCATION_LEVELS.filter((level) => raw.includes(level)),
     district: textOrNull(details.district),
-    upazila: textOrNull(details.upazila),
-    area: textOrNull(details.area),
+    upazila: textOrNull(details.upazila) ?? geocoded?.upazila ?? null,
+    area: textOrNull(details.area) ?? geocoded?.area ?? null,
   };
 }
 

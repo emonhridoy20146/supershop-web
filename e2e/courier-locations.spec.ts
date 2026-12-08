@@ -13,13 +13,18 @@ import {
  * file of it imported (a bad line is caught); a phone order to Bogura is refused by eCourier until
  * the place is mapped — it is listed among the places not mapped, mapped from the booking's "Map
  * it" link, and booked; the customer's phone record shows in the booking and on the parcel; the
- * mapping is removed; someone who may only look sees the mappings without changing them. Needs the
- * API started with ECOURIER_MODE=fake and MAPS_MODE=fake.
+ * mapping is removed; someone who may only look sees the mappings without changing them. INT-15
+ * (D-216): the order shows what the map service read from its address, and the mapping editor
+ * reads a typed address into our place. Needs the API started with ECOURIER_MODE=fake,
+ * GEOCODER_MODE=fake and MAPS_MODE=fake.
  */
 test.skip(({ isMobile }) => isMobile, "Runs once; one courier order is enough");
 test.beforeEach(requirePassword);
 
 const LONG_TEST_MS = 300_000;
+/** The worker reads new addresses every minute; the test also asks for a run. */
+const GEOCODE_MS = 120_000;
+const POLL_MS = 3000;
 const DISTRICT = "Bogura";
 /**
  * The toast after fetching or importing: "eCourier: 5 added · 0 updated · 0 no longer listed"
@@ -118,7 +123,8 @@ test("eCourier: list fetched and imported, a place mapped from the booking, phon
     await page.locator("#order-map").click();
     await page.keyboard.type("Satmatha");
     await page.getByRole("option", { name: "Satmatha, Bogura" }).click();
-    await page.getByLabel("House and road").fill("House 7, Kabi Nazrul Road");
+    // The fake map service reads any address naming Mirpur as Mirpur 10, Dhaka.
+    await page.getByLabel("House and road").fill("House 7, Mirpur Road");
     await page.getByRole("button", { name: "Place the order" }).click();
     await expect(page).toHaveURL(ORDER_PAGE, { timeout: ROUND_TRIP_MS });
     const orderUrl = page.url();
@@ -132,6 +138,26 @@ test("eCourier: list fetched and imported, a place mapped from the booking, phon
       lines: order.items.map((item) => ({ itemId: item.id, pickedMilli: item.qtyMilli })),
     });
     await api.post(`/orders/${orderId}/pack`, {});
+
+    // The map service's reading of the address shows beside it.
+    await api.post("/jobs/address-geocode/run", {});
+    await expect
+      .poll(
+        async () =>
+          (await api.get<{ geocoded: { area: string | null } | null }>(`/orders/${orderId}`))
+            .geocoded?.area ?? null,
+        { timeout: GEOCODE_MS, intervals: [POLL_MS] },
+      )
+      .toBe("Mirpur 10");
+    await page.goto(orderUrl);
+    await page
+      .getByRole("tab", { name: "Customer and delivery" })
+      .click({ timeout: FIRST_LOAD_MS });
+    await expect(page.getByText("Map reading")).toBeVisible();
+    await expect(page.getByText("Mirpur 10, Mirpur, Dhaka · 1216")).toBeVisible();
+    await expect(
+      page.getByText("Read by the test map service · 90% sure · down to the area"),
+    ).toBeVisible();
 
     // The place is listed among those not mapped.
     await page.goto("/couriers/locations/gaps?courier=ecourier");
@@ -200,6 +226,30 @@ test("eCourier: list fetched and imported, a place mapped from the booking, phon
     await expect(viewer.page.getByRole("button", { name: "Map a place" })).toHaveCount(0);
     await expect(viewer.page.getByRole("button", { name: "Remove" })).toHaveCount(0);
     await viewer.page.context().close();
+
+    // The editor reads a typed address into our place.
+    await page.goto("/couriers/locations?courier=ecourier");
+    await page.getByRole("button", { name: "Map a place" }).click({ timeout: FIRST_LOAD_MS });
+    const editor = page.getByRole("dialog", { name: "Map a place" });
+    await editor.getByLabel("Address to read").fill("Dhk");
+    await editor.getByRole("button", { name: "Read it" }).click();
+    await expect(editor.getByText("Type 5 to 300 characters of the address")).toBeVisible();
+    await editor.getByLabel("Address to read").fill("Station Road, Rangpur");
+    await editor.getByLabel("Address to read").press("Enter");
+    await expect(editor.getByText("The map service could not read this address")).toBeVisible({
+      timeout: ROUND_TRIP_MS,
+    });
+    await editor.getByLabel("Address to read").fill("House 12, Road 3, Mirpur 10, Dhaka");
+    await editor.getByRole("button", { name: "Read it" }).click();
+    await expect(editor.getByText("Mirpur 10, Mirpur, Dhaka · 1216")).toBeVisible({
+      timeout: ROUND_TRIP_MS,
+    });
+    await editor.getByRole("button", { name: "Use this place" }).click();
+    await expect(editor.locator("#map-district")).toContainText("Dhaka");
+    await expect(editor.locator("#map-upazila")).toHaveValue("Mirpur");
+    await expect(editor.locator("#map-area")).toHaveValue("Mirpur 10");
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await noDialog(page);
 
     // The mapping is removed.
     await page.goto("/couriers/locations?courier=ecourier");

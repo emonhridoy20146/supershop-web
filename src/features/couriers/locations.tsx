@@ -11,12 +11,13 @@ import {
   type CourierLocationLevel,
   type CourierLocationMapDto,
   type CourierProvider,
+  type GeocodedAddressDto,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { FileUp, MapPin, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
@@ -54,6 +55,9 @@ import {
   EMPTY_MAP,
   formFromMap,
   GAP_DAY_CHOICES,
+  geocodedNote,
+  geocodedText,
+  geocodeProblem,
   importProblem,
   levelsText,
   LOCATIONS_PATH,
@@ -63,6 +67,7 @@ import {
   needsText,
   placeText,
   readLocationFile,
+  withGeocoded,
   withLocation,
   type MapForm,
   type MapProblems,
@@ -472,6 +477,7 @@ function MapDialog({
               closer match. The closest mapping wins.
             </DialogDescription>
           </DialogHeader>
+          <AddressCheck onUse={(geocoded) => setForm(withGeocoded(form, geocoded))} />
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-sm font-semibold">Our place</legend>
             <Field id="map-district" label="District" required error={shown("district")}>
@@ -549,6 +555,93 @@ function MapDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** INT-15 (D-216): reads a typed address with the map service, to fill our place from it. */
+function AddressCheck({ onUse }: { onUse: (geocoded: GeocodedAddressDto) => void }) {
+  const { geocode } = useLocationMutation();
+  const [address, setAddress] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const read = () => {
+    const found = geocodeProblem(address);
+    setProblem(found);
+    if (found) return;
+    geocode.mutate(
+      { address: address.trim(), fresh: false },
+      { onError: (error) => setProblem(errorMessage(error)) },
+    );
+  };
+  // Enter reads the address here instead of saving the mapping around it.
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    read();
+  };
+  const answer = geocode.isPending || problem ? undefined : geocode.data;
+  return (
+    <section
+      aria-labelledby="map-check-heading"
+      className="flex flex-col gap-3 rounded-md border border-border p-3"
+    >
+      <div className="flex flex-col gap-1">
+        <h3 id="map-check-heading" className="text-sm font-semibold">
+          Read an address
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          Type an address as a customer writes it; the map service names its district, upazila and
+          area.
+        </p>
+      </div>
+      <Field id="map-check" label="Address to read" error={problem ?? undefined}>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            id="map-check"
+            value={address}
+            autoComplete="off"
+            placeholder="House 12, Road 3, Mirpur 10, Dhaka"
+            aria-invalid={Boolean(problem)}
+            onChange={(event) => setAddress(event.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          <Button type="button" variant="outline" onClick={read} disabled={geocode.isPending}>
+            {geocode.isPending ? "Reading…" : "Read it"}
+          </Button>
+        </div>
+      </Field>
+      {answer?.result ? (
+        <ReadAddress geocoded={answer.result} cached={answer.cached} onUse={onUse} />
+      ) : null}
+      {answer && !answer.result ? (
+        <Alert tone="warning" title="The map service could not read this address">
+          Check the spelling, or choose the place below yourself.
+        </Alert>
+      ) : null}
+    </section>
+  );
+}
+
+function ReadAddress({
+  geocoded,
+  cached,
+  onUse,
+}: {
+  geocoded: GeocodedAddressDto;
+  cached: boolean;
+  onUse: (geocoded: GeocodedAddressDto) => void;
+}) {
+  return (
+    <Alert tone="info" title={geocodedText(geocoded)}>
+      <div className="flex flex-col items-start gap-2">
+        <span>
+          {geocodedNote(geocoded)}
+          {cached ? " · read before" : ""}
+        </span>
+        <Button type="button" size="sm" variant="outline" onClick={() => onUse(geocoded)}>
+          Use this place
+        </Button>
+      </div>
+    </Alert>
   );
 }
 

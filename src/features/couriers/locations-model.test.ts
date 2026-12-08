@@ -1,8 +1,11 @@
-import type { CourierLocationMapDto } from "@supershop/shared";
+import type { CourierLocationMapDto, GeocodedAddressDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_MAP,
   formFromMap,
+  geocodedNote,
+  geocodedText,
+  geocodeProblem,
   importProblem,
   levelsText,
   locationsHref,
@@ -11,12 +14,28 @@ import {
   needsText,
   placeText,
   readLocationFile,
+  withGeocoded,
   withLocation,
 } from "./locations-model";
 
 const TOO_MANY = 5001;
 const TOWN_LINE = 5;
 const ORPHAN_LINE = 6;
+const NINETY_PERCENT_BP = 9000;
+const READ: GeocodedAddressDto = {
+  provider: "barikoi",
+  formatted: "Mirpur 10, Mirpur, Dhaka",
+  location: { lat: 23.8069, lng: 90.3687 },
+  division: "Dhaka",
+  district: "Dhaka",
+  upazila: "Mirpur",
+  union: null,
+  area: "Mirpur 10",
+  postcode: "1216",
+  confidenceBp: NINETY_PERCENT_BP,
+  complete: true,
+  geocodedAt: "2026-12-08T10:00:00.000Z",
+};
 const MAP: CourierLocationMapDto = {
   id: "m1",
   courier: "ecourier",
@@ -124,5 +143,34 @@ describe("a courier's location file", () => {
     ).toBe("At most 5,000 locations at a time");
     expect(importProblem("ecourier", [city, city])).toBe("Listed twice");
     expect(importProblem("ecourier", [city])).toBeNull();
+  });
+});
+
+describe("an address read by the map service (INT-15)", () => {
+  it("says what was read and how surely", () => {
+    expect(geocodedText(READ)).toBe("Mirpur 10, Mirpur, Dhaka · 1216");
+    expect(geocodedNote(READ)).toBe("Read by Barikoi · 90% sure · down to the area");
+    const partial = { ...READ, area: null, postcode: null, confidenceBp: null, complete: false };
+    expect(geocodedText(partial)).toBe("Mirpur, Dhaka");
+    expect(geocodedNote(partial)).toBe("Read by Barikoi · not down to the area");
+  });
+
+  it("checks the address before sending it", () => {
+    expect(geocodeProblem("  ")).toBe("Type the address to read");
+    expect(geocodeProblem("Dhk")).toBe("Type 5 to 300 characters of the address");
+    expect(geocodeProblem("House 12, Mirpur 10")).toBeNull();
+  });
+
+  it("fills our place from the reading, keeping the courier's ids", () => {
+    const form = { ...EMPTY_MAP, district: "Gazipur", cityId: "1" };
+    expect(withGeocoded(form, READ)).toEqual({
+      ...form,
+      district: "Dhaka",
+      upazila: "Mirpur",
+      area: "Mirpur 10",
+    });
+    expect(withGeocoded(form, { ...READ, district: "Nowhere", upazila: null }).district).toBe(
+      "Gazipur",
+    );
   });
 });
