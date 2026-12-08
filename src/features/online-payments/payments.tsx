@@ -518,6 +518,19 @@ function IntentDetails({ intent }: { intent: PaymentIntentDto }) {
         { label: "For", value: <PaidFor intent={intent} /> },
         { label: "Branch", value: intent.branch?.name ?? "—" },
         { label: "Amount", value: <Money value={paisa(intent.amountPaisa)} /> },
+        // ONL-23 (D-206): a hold, then what was taken from it at packing or its release.
+        ...(intent.authorizedPaisa !== null
+          ? [
+              { label: "Held", value: <Money value={paisa(intent.authorizedPaisa)} /> },
+              {
+                label: "Held at",
+                value: intent.authorizedAt ? formatDateTime(intent.authorizedAt) : "—",
+              },
+              ...(intent.voidedAt
+                ? [{ label: "Hold released", value: formatDateTime(intent.voidedAt) }]
+                : []),
+            ]
+          : []),
         { label: "Used by the bill", value: <Money value={paisa(intent.appliedPaisa)} /> },
         { label: "Refunded", value: <Money value={paisa(intent.refundedPaisa)} /> },
         {

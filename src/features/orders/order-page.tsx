@@ -44,7 +44,7 @@ import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import type { HeaderAction } from "@/components/page-header";
-import { canSendPayLink, PayLinkDialog } from "./pay-link-dialog";
+import { canSendPayLink, isPaymentPending, PayLinkDialog } from "./pay-link-dialog";
 import { QtyInput } from "@/components/qty-input";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
@@ -218,7 +218,19 @@ export function StaffOrderPage({ id }: { id: string }) {
     confirm: () => run("confirm"),
     "start-picking": () => run("start-picking"),
     pick: () => document.getElementById("pick-form")?.scrollIntoView({ behavior: "smooth" }),
-    pack: () => run("pack", undefined, `Order ${data.number} packed; the sale is made`),
+    pack: () =>
+      step.mutate(
+        { step: "pack" },
+        {
+          onSuccess: () => toast.success(`Order ${data.number} packed; the sale is made`),
+          onError: (error) => {
+            // ONL-23 (D-206): the held amount could not be taken; the payer pays again.
+            if (!isPaymentPending(error)) return toast.error(errorMessage(error));
+            toast.error(errorMessage(error));
+            if (can("order.manage") && canSendPayLink(data)) setSendingLink(true);
+          },
+        },
+      ),
     assign: () => setDialog("assign"),
     dispatch: () =>
       step.mutate(
@@ -382,7 +394,15 @@ export function StaffOrderPage({ id }: { id: string }) {
                   />
                 ) : null}
                 {data.status === "picking" && can("order.pick") ? (
-                  <PickForm key={data.events.length} order={data} />
+                  <PickForm
+                    key={data.events.length}
+                    order={data}
+                    onPaymentPending={
+                      can("order.manage") && canSendPayLink(data)
+                        ? () => setSendingLink(true)
+                        : undefined
+                    }
+                  />
                 ) : (
                   <ItemList order={data} />
                 )}
@@ -623,6 +643,10 @@ function ItemList({ order }: { order: OrderDto }) {
 function OnlinePaymentRows({ payment }: { payment: OrderOnlinePaymentDto }) {
   const rows: { label: string; value: ReactNode }[] = [
     { label: "Online payment", value: ORDER_ONLINE_PAYMENT_STATUS_LABELS[payment.status] },
+    // ONL-23 (D-206): held on the customer's account; what is picked is taken at packing.
+    ...(payment.heldPaisa > 0
+      ? [{ label: "Held, taken at packing", value: <Money value={paisa(payment.heldPaisa)} /> }]
+      : []),
     { label: "Paid online", value: <Money value={paisa(payment.paidPaisa)} /> },
     ...(payment.refundedPaisa > 0
       ? [{ label: "Refunded online", value: <Money value={paisa(payment.refundedPaisa)} /> }]
@@ -695,7 +719,14 @@ function Totals({ order }: { order: OrderDto }) {
 }
 
 /** ONL-06: picking on a phone — the quantity taken per line, or a replacement product. */
-function PickForm({ order }: { order: OrderDto }) {
+function PickForm({
+  order,
+  onPaymentPending,
+}: {
+  order: OrderDto;
+  /** ONL-23: the held amount could not be taken; offer to send the pay link again. */
+  onPaymentPending?: () => void;
+}) {
   const step = useOrderStep(order.id);
   const [lines, setLines] = useState<Record<string, PickLine>>(() => initialPick(order.items));
   const set = (itemId: string, patch: Partial<PickLine>) =>
@@ -826,6 +857,9 @@ function PickForm({ order }: { order: OrderDto }) {
                 {
                   onSuccess: (next) =>
                     toast.success(`Packed; sale ${next.sale?.invoiceNo ?? ""} made`),
+                  onError: (error) => {
+                    if (isPaymentPending(error)) onPaymentPending?.();
+                  },
                 },
               )
             }

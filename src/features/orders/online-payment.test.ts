@@ -1,6 +1,13 @@
 import type { PublicOrderPaymentDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
-import { canRetry, onlinePaymentNote, PAY_POLL_LIMIT, payPath, shouldPoll } from "./online-payment";
+import {
+  canRetry,
+  heldText,
+  onlinePaymentNote,
+  PAY_POLL_LIMIT,
+  payPath,
+  shouldPoll,
+} from "./online-payment";
 
 const page: PublicOrderPaymentDto = {
   shop: "SuperShop",
@@ -9,6 +16,7 @@ const page: PublicOrderPaymentDto = {
   status: "awaiting",
   amountPaisa: 50_000,
   paidPaisa: 0,
+  heldPaisa: 0,
   payBy: "2026-12-07T13:00:00Z",
   gateways: ["bkash", "nagad"],
   intent: null,
@@ -48,10 +56,20 @@ describe("online order payment", () => {
       paidPaisa: 0,
       appliedPaisa: 0,
       refundedPaisa: 0,
+      heldPaisa: 0,
       payBy: null,
       payUrl: null,
     };
     expect(onlinePaymentNote({ ...base, status: "awaiting" })).toMatch(/Pay now/);
     expect(onlinePaymentNote({ ...base, status: "expired" })).toMatch(/cancelled/);
+    expect(onlinePaymentNote({ ...base, status: "held" })).toMatch(/Only what is packed is taken/);
+  });
+});
+
+describe("heldText", () => {
+  it("says how much is held and that only what is picked is taken", () => {
+    expect(heldText(110_000)).toBe(
+      "৳1,100.00 is held on your account. Nothing is taken until the order is packed, and then only what was picked; the rest is released.",
+    );
   });
 });

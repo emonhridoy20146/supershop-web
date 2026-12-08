@@ -155,6 +155,8 @@ export type AttemptStage = "waiting" | "paid" | "failed";
 const STAGES: Readonly<Record<CreditRepaymentAttemptDto["status"], AttemptStage>> = {
   created: "waiting",
   pending: "waiting",
+  /** A hold (ONL-23) is not money taken yet. */
+  authorized: "waiting",
   paid: "paid",
   refunded: "paid",
   partially_refunded: "paid",

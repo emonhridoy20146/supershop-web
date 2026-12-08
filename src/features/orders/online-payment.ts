@@ -3,10 +3,12 @@
  * staff and to the shopper, and the rules of the pay page (where to send the browser, when to ask
  * the server again). Pure; shared by the storefront, the pay page and the order screens.
  */
-import type {
-  OrderOnlinePaymentDto,
-  OrderPaymentMethod,
-  PublicOrderPaymentDto,
+import {
+  formatBDT,
+  paisa,
+  type OrderOnlinePaymentDto,
+  type OrderPaymentMethod,
+  type PublicOrderPaymentDto,
 } from "@supershop/shared";
 
 /** A short label for lists (the order board). */
@@ -66,9 +68,18 @@ export function canRetry(payment: PublicOrderPaymentDto): boolean {
 const PAYMENT_NOTES: Readonly<Record<OrderOnlinePaymentDto["status"], string>> = {
   awaiting: "Not paid yet. Pay now to confirm the order.",
   paid: "Paid online.",
+  held: "The amount is held on your account. Only what is packed is taken; the rest is released.",
   expired: "Not paid in time, so the order was cancelled.",
   cancelled: "The payment was cancelled with the order.",
 };
 
 export const onlinePaymentNote = (payment: OrderOnlinePaymentDto): string =>
   PAYMENT_NOTES[payment.status];
+
+/**
+ * ONL-23 (D-206): the pay page once the gateway holds the money. "৳1,100.00 is held on your
+ * account…": nothing is taken until the order is packed, and then only what was picked.
+ */
+export function heldText(heldPaisa: number): string {
+  return `${formatBDT(paisa(heldPaisa))} is held on your account. Nothing is taken until the order is packed, and then only what was picked; the rest is released.`;
+}

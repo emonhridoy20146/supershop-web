@@ -67,8 +67,12 @@ export interface Setup {
   readonly branchId: string;
 }
 
-/** A product shown online, the branch delivering to a test area and taking bKash online. */
-export async function setUp(page: Page): Promise<Setup> {
+/**
+ * A product shown online, the branch delivering to a test area and taking bKash online. `hold`
+ * (ONL-23, D-206): the fake bKash holds the money and packing takes what was picked; off (the
+ * default here), the order is paid in full as before. Each spec says which it tests.
+ */
+export async function setUp(page: Page, options: { hold?: boolean } = {}): Promise<Setup> {
   await signIn(page);
   const { api, name, barcode, variantId, branchId } = await productWithStock(page, {
     online: true,
@@ -76,6 +80,7 @@ export async function setUp(page: Page): Promise<Setup> {
   if (!branchId) throw new Error("The owner has no branch");
   await api.put("/settings/online.enabled", { value: true, branchId });
   await api.put("/settings/payments.onlineGateways", { value: ["bkash"], branchId });
+  await api.put("/settings/payments.preAuthorise", { value: options.hold ?? false, branchId });
   const area = `E2E pay area ${Date.now()}`;
   await api.post("/delivery-zones", {
     id: uuidv7(),
@@ -89,8 +94,15 @@ export async function setUp(page: Page): Promise<Setup> {
   return { api, name, barcode, variantId, area, branchId };
 }
 
-/** Pays on the pay page with the fake bKash, which pays at once and comes back. */
-export async function payWithBkash(browser: Browser, path: string) {
+/** Pays on the pay page with the fake bKash, which pays (or holds) at once and comes back. */
+export async function payWithBkash(
+  browser: Browser,
+  path: string,
+  options: { hold?: boolean } = {},
+) {
+  const done = options.hold
+    ? "Thank you, the amount is held"
+    : "Thank you, your payment is received";
   const visitor = await browser.newContext();
   try {
     const payPage = await visitor.newPage();
@@ -99,12 +111,10 @@ export async function payWithBkash(browser: Browser, path: string) {
     await expect(payPage.getByText("To pay")).toBeVisible();
     await payPage.getByRole("radio", { name: "bKash" }).check();
     await payPage.getByRole("button", { name: PAY_BUTTON }).click();
-    await expect(payPage.getByText("Thank you, your payment is received")).toBeVisible({
-      timeout: ROUND_TRIP_MS,
-    });
+    await expect(payPage.getByText(done)).toBeVisible({ timeout: ROUND_TRIP_MS });
     // The link keeps saying so.
     await payPage.reload();
-    await expect(payPage.getByText("Thank you, your payment is received")).toBeVisible();
+    await expect(payPage.getByText(done)).toBeVisible();
   } finally {
     await visitor.close();
   }

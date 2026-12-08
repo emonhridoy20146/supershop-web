@@ -20,7 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { orderKeys } from "./api";
 import {
   CHANNEL_CHOICES,
@@ -36,6 +36,11 @@ import {
 /** PAY-12 (D-204): an order waiting for its online payment can be paid by a link staff send. */
 export function canSendPayLink(order: Pick<OrderDto, "onlinePayment">): boolean {
   return order.onlinePayment?.status === "awaiting";
+}
+
+/** ONL-23 (D-206): packing was refused because the held amount could not be taken. */
+export function isPaymentPending(failure: unknown): boolean {
+  return failure instanceof ApiError && failure.rule === "ORDER_PAYMENT_PENDING";
 }
 
 async function copyLink(link: string): Promise<void> {

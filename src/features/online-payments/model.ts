@@ -246,6 +246,7 @@ type Tone = "neutral" | "primary" | "success" | "warning" | "destructive" | "inf
 export const INTENT_STATUS_TONES: Readonly<Record<PaymentIntentDto["status"], Tone>> = {
   created: "neutral",
   pending: "info",
+  authorized: "info",
   paid: "success",
   failed: "destructive",
   cancelled: "neutral",

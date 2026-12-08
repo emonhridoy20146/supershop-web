@@ -15,7 +15,7 @@ import { Money } from "@/components/money";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { canRetry, shouldPoll } from "@/features/orders/online-payment";
+import { canRetry, heldText, shouldPoll } from "@/features/orders/online-payment";
 import { PublicShell } from "@/features/marketing/public-pages";
 import { errorMessage } from "@/features/settings/common";
 import { api, ApiError } from "@/lib/api";
@@ -224,6 +224,14 @@ export function PayPage({ token }: { token: string }) {
         icon={CheckCircle2}
         title="Thank you, your payment is received"
         description="The shop is getting your order ready. We send an SMS as it moves."
+      />
+    );
+  else if (payment.status === "held")
+    body = (
+      <EmptyState
+        icon={CheckCircle2}
+        title="Thank you, the amount is held"
+        description={heldText(payment.heldPaisa)}
       />
     );
   else if (payment.status === "awaiting")
