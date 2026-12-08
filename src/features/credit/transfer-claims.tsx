@@ -207,6 +207,59 @@ export function TransferClaims() {
   );
 }
 
+const ACCOUNT_CLAIMS_SHOWN = 20;
+
+/** The credit account page's tab: this customer's bank transfer claims, newest first. */
+export function AccountTransferClaims({ customerId }: { customerId: string }) {
+  const claims = useQuery({
+    queryKey: [...claimKeys.all, "account", customerId],
+    queryFn: () =>
+      api.list<CreditTransferClaimDto>("/credit-transfer-claims", {
+        query: { customerId, pageSize: ACCOUNT_CLAIMS_SHOWN },
+      }),
+  });
+  if (claims.isPending) return <PageSkeleton rows={2} />;
+  if (claims.isError)
+    return <ErrorState error={claims.error} onRetry={() => void claims.refetch()} />;
+  if (claims.data.data.length === 0)
+    return (
+      <EmptyState
+        icon={Landmark}
+        title="No bank transfer claims"
+        description="Payments made online by bKash, Nagad, card or QR are in the statement as payments."
+      />
+    );
+  return (
+    <ul className="flex flex-col gap-2" aria-label="Bank transfer claims">
+      {claims.data.data.map((claim) => (
+        <li key={claim.id}>
+          <Link
+            href={`${TRANSFER_CLAIMS}/${claim.id}`}
+            className="flex flex-wrap items-start justify-between gap-2 rounded-lg border p-3 text-sm hover:bg-muted/50"
+          >
+            <span className="flex flex-col">
+              <span className="font-medium">
+                {claim.bankName} · <span className="font-mono">{claim.reference}</span>
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Sent {formatDate(claim.transferredOn)} · {CLAIM_SOURCE_LABELS[claim.source]}
+                {claim.payment ? ` · payment ${claim.payment.number}` : ""}
+                {claim.status === "rejected" && claim.decisionNote
+                  ? ` · ${claim.decisionNote}`
+                  : ""}
+              </span>
+            </span>
+            <span className="flex flex-col items-end gap-1">
+              <Money value={paisa(claim.amountPaisa)} className="font-medium" />
+              <StatusBadge claim={claim} />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type Decision = "verify" | "reject";
 
 function DecideDialog({

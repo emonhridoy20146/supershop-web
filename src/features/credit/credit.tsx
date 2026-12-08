@@ -83,6 +83,7 @@ import {
 import { StatementPdfButton, WriteOffForm } from "./reports";
 import { AccountLimitReview } from "./limit-review";
 import { AccountMonthInvoices } from "./month-invoices";
+import { AccountTransferClaims } from "./transfer-claims";
 import { limitChangeReason } from "./limit-review-model";
 import { formatDate, formatDateTime } from "@/lib/format";
 
@@ -1352,6 +1353,11 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
             value: "month-invoices",
             label: "Monthly invoices",
             content: <AccountMonthInvoices account={data} />,
+          },
+          {
+            value: "transfer-claims",
+            label: "Transfer claims",
+            content: <AccountTransferClaims customerId={data.customer.id} />,
           },
         ]}
         timeline={{ entityType: "credit_account", entityId: data.customer.id }}

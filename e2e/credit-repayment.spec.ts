@@ -129,6 +129,12 @@ test("dues paid by bKash and by a verified bank transfer", async ({ page, browse
   await page.getByRole("button", { name: "Verify" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Verify and book" }).click();
   await expect(page.getByText("Booked as payment")).toBeVisible({ timeout: ROUND_TRIP_MS });
+  // The account page lists the customer's claims.
+  await page.getByRole("link", { name: "Open the credit account" }).click();
+  await page.getByRole("tab", { name: "Transfer claims" }).click({ timeout: FIRST_LOAD_MS });
+  await expect(
+    page.getByRole("list", { name: "Bank transfer claims" }).getByText("Verified"),
+  ).toBeVisible();
 
   await shopper.reload();
   await expect(shopper.getByText("Nothing to pay")).toBeVisible({ timeout: FIRST_LOAD_MS });
