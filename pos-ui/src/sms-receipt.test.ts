@@ -10,6 +10,10 @@ describe("receipt by SMS at the counter", () => {
 
   it("tells the cashier whether it was sent", () => {
     expect(receiptSmsOutcome("sent")).toEqual({ sent: true, text: "Receipt link sent by SMS" });
+    expect(receiptSmsOutcome("sent", "whatsapp")).toEqual({
+      sent: true,
+      text: "Receipt link sent by WhatsApp",
+    });
     expect(receiptSmsOutcome("skipped").sent).toBe(false);
     expect(receiptSmsOutcome("failed").text).toMatch(/print a copy/);
     expect(receiptSmsOutcome(undefined).sent).toBe(false);

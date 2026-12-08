@@ -22,7 +22,7 @@ import {
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MessageSquareText, Pencil, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { MessageSquareText, Pencil, PhoneOff, RotateCcw, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -658,6 +658,14 @@ export function SmsSettings() {
       <PageHeader
         title="SMS"
         description="What SMS cost this month, what each message says, and every message sent with its status and cost. Phone numbers are partly hidden."
+        primaryAction={
+          <Button asChild variant="outline">
+            <Link href="/settings/sms/do-not-call">
+              <PhoneOff aria-hidden />
+              Do-not-call list
+            </Link>
+          </Button>
+        }
       />
       <div className="flex flex-col gap-6">
         <BudgetCard />

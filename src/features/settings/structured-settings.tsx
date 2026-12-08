@@ -35,6 +35,7 @@ import {
   type BanglaQrMerchant,
   type RepaymentBankAccount,
   type PaymentGateway,
+  type SendWindow,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
@@ -1468,6 +1469,67 @@ export function ConfigFieldsEditor({
           </label>
         ),
       )}
+    </div>
+  );
+}
+
+/** NTF-06 (D-212): "24:00" closes the window at midnight; a time input cannot show it. */
+export const UNTIL_MIDNIGHT = "24:00";
+/** The latest a time input can close the window before midnight is ticked. */
+const LAST_MINUTE = "23:59";
+
+/** "09:00–20:00, Dhaka time" or "09:00 to midnight, Dhaka time". */
+export function sendWindowText(window: SendWindow): string {
+  return window.to === UNTIL_MIDNIGHT
+    ? `${window.from} to midnight, Dhaka time`
+    : `${window.from}–${window.to}, Dhaka time`;
+}
+
+/** NTF-06: the hours promotional messages may go out, Asia/Dhaka. */
+export function SendWindowEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: SendWindow;
+  onChange: (value: SendWindow) => void;
+  disabled?: boolean;
+}) {
+  const midnight = value.to === UNTIL_MIDNIGHT;
+  return (
+    <div id={id} className="flex w-full flex-col gap-3">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="flex flex-col gap-1 text-sm">
+          From
+          <Input
+            type="time"
+            value={value.from}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...value, from: event.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Until
+          <Input
+            type="time"
+            value={midnight ? "" : value.to}
+            disabled={disabled || midnight}
+            onChange={(event) => onChange({ ...value, to: event.target.value })}
+          />
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox
+          checked={midnight}
+          disabled={disabled}
+          onCheckedChange={(checked) =>
+            onChange({ ...value, to: checked === true ? UNTIL_MIDNIGHT : LAST_MINUTE })
+          }
+        />
+        Until midnight
+      </label>
     </div>
   );
 }

@@ -46,6 +46,10 @@ describe("receipt link by SMS", () => {
   it("says whether the SMS went", () => {
     expect(receiptSmsText(undefined)).toBeNull();
     expect(receiptSmsText({ id: "a", status: "sent" })?.ok).toBe(true);
+    expect(receiptSmsText({ id: "a", status: "sent" })?.text).toBe("The link was sent by SMS.");
+    expect(receiptSmsText({ id: "a", status: "sent", channel: "whatsapp" })?.text).toBe(
+      "The link was sent by WhatsApp.",
+    );
     expect(receiptSmsText({ id: "a", status: "skipped" })?.text).toMatch(/budget is used up/);
     expect(receiptSmsText({ id: "a", status: "failed" })?.ok).toBe(false);
   });

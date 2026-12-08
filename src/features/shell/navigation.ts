@@ -33,6 +33,7 @@ import {
   Map,
   Megaphone,
   MessageSquareText,
+  PhoneOff,
   MessagesSquare,
   MonitorSmartphone,
   Network,
@@ -167,6 +168,14 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     anyOf: ["sms.view"],
     keywords: ["text", "message", "budget", "template", "receipt link", "otp"],
     description: "The monthly SMS budget, what each message says, and every SMS sent.",
+  },
+  {
+    href: "/settings/sms/do-not-call",
+    label: "Do-not-call list",
+    icon: PhoneOff,
+    anyOf: ["sms.view"],
+    keywords: ["dnc", "opt out", "no promotions", "registry", "block number", "marketing"],
+    description: "Numbers that get no promotional SMS or WhatsApp message.",
   },
   {
     href: "/settings/messaging",

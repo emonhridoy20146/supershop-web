@@ -327,7 +327,7 @@ function CampaignFormScreen({ campaign }: { campaign?: CampaignDto }) {
           <Field
             id="cmp-when"
             label="Send at"
-            hint="Dhaka time. Blank: as soon as it is launched."
+            hint="Dhaka time. Blank: as soon as it is launched. Messages wait for the promotional send window (Settings › Operating rules) and go to each customer at most once a day."
             error={problems.scheduledAt}
           >
             <Input
@@ -443,11 +443,16 @@ function MessageTab({ campaign }: { campaign: CampaignDto }) {
   );
 }
 
+/** NTF-06 (D-212): what holds a launched campaign's messages back. */
+const SEND_RULES =
+  " Outside the promotional send window they wait until it opens; a customer gets at most one promotion a day, and numbers on the do-not-call list get none.";
+
 const CONFIRM_TEXT: Readonly<Record<CampaignAction, (campaign: CampaignDto) => string>> = {
   launch: (campaign) =>
-    campaign.scheduledAt
+    (campaign.scheduledAt
       ? `The members of ${campaign.segment.name} are fixed now and the messages go out at ${formatDateTime(campaign.scheduledAt)}.`
-      : `The members of ${campaign.segment.name} are fixed now and the messages start going out at once.`,
+      : `The members of ${campaign.segment.name} are fixed now and the messages start going out at once.`) +
+    SEND_RULES,
   pause: () => "No more messages go out until you resume it.",
   resume: () => "The waiting messages start going out again.",
   cancel: () => "Messages not yet sent are dropped. This cannot be undone.",

@@ -25,6 +25,7 @@ import {
   formatBDT,
   type FarmGradeFactors,
   type DockConfig,
+  type SendWindow,
   type ColdMonitoringConfig,
   type DispatchCheckConfig,
   type ProductionPlanningConfig,
@@ -66,6 +67,8 @@ import {
   GeofenceEditor,
   GradeFactorsEditor,
   DockConfigEditor,
+  SendWindowEditor,
+  sendWindowText,
   ColdMonitoringEditor,
   ColdDispatchCheckEditor,
   ProductionPlanningEditor,
@@ -202,6 +205,7 @@ type Kind =
   | "bankAccount"
   | "settlementAccount"
   | "intakeBranch"
+  | "sendWindow"
   | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
@@ -328,6 +332,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "credit.repaymentBankAccount") return "bankAccount";
   if (key === "payments.banglaQrSettlementAccountId") return "settlementAccount";
   if (key === "online.whatsappIntakeBranchId") return "intakeBranch";
+  if (key === "sms.promoSendWindow") return "sendWindow";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -388,6 +393,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "assortmentRules",
   "scoreWeights",
   "darkStoreSla",
+  "sendWindow",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -544,6 +550,8 @@ export function parseSettingInput(
     if (kind === "productionPlanning")
       return { error: "1 to 12 weeks, and a margin of 0 to 100 %" };
     if (kind === "ticketSla") return { error: TICKET_SLA_ERROR };
+    if (kind === "sendWindow")
+      return { error: "Choose both times; the window ends after it starts, on the same day" };
     if (isConfigKind(kind)) return { error: CONFIG_ERRORS[kind] };
     if (kind === "coldDispatch")
       return {
@@ -625,6 +633,7 @@ function show(setting: SettingDto, value: unknown) {
     return `Critical beyond ${formatTemperature(config.criticalMarginDeci)} · escalate after ${config.escalateAfterMinutes} min · ${config.missedLogGraceMinutes} min grace`;
   }
   if (kind === "ticketSla") return ticketSlaSummary(value as TicketSla);
+  if (kind === "sendWindow") return sendWindowText(value as SendWindow);
   if (kind === "productionPlanning") {
     const config = value as ProductionPlanningConfig;
     return `Last ${config.lookbackWeeks} week${config.lookbackWeeks === 1 ? "" : "s"} · +${formatPercentBp(config.safetyBp)}% safety`;
@@ -920,6 +929,16 @@ function SettingRow({
               <MatchToleranceEditor
                 id={id}
                 value={structured as MatchTolerance}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "sendWindow" ? (
+              <SendWindowEditor
+                id={id}
+                value={structured as SendWindow}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

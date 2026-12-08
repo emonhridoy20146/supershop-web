@@ -134,6 +134,9 @@ describe("recipients", () => {
     expect(recipientNote({ status: "skipped", skipReason: "no_consent", error: null })).toBe(
       "No marketing consent on this channel",
     );
+    expect(recipientNote({ status: "skipped", skipReason: "do_not_call", error: null })).toBe(
+      "Number on the do-not-call list",
+    );
     expect(recipientNote({ status: "failed", skipReason: null, error: null })).toBe(
       "The provider refused it",
     );

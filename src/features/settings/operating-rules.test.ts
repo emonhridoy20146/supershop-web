@@ -8,7 +8,7 @@ import {
   settingDescription,
   settingLabel,
 } from "./operating-rules";
-import { geofenceOf } from "./structured-settings";
+import { geofenceOf, sendWindowText } from "./structured-settings";
 
 describe("kindOf", () => {
   it("picks the editor from the key and default value", () => {
@@ -470,5 +470,34 @@ describe("analytics settings (BIZ-03, BIZ-04, SRM-06)", () => {
     expect(
       parseSettingInput("inventory.assortmentRules", "assortmentRules", "", null, rules).value,
     ).toEqual(rules);
+  });
+});
+
+describe("promotional send window (NTF-06)", () => {
+  it("is edited as two times, to midnight at most, and refuses a backwards window", () => {
+    expect(kindOf("sms.promoSendWindow", { from: "09:00", to: "20:00" })).toBe("sendWindow");
+    expect(sendWindowText({ from: "09:00", to: "20:00" })).toBe("09:00–20:00, Dhaka time");
+    expect(sendWindowText({ from: "10:00", to: "24:00" })).toBe("10:00 to midnight, Dhaka time");
+    const window = { from: "08:30", to: "24:00" };
+    expect(parseSettingInput("sms.promoSendWindow", "sendWindow", "", null, window)).toEqual({
+      value: window,
+    });
+    expect(
+      parseSettingInput("sms.promoSendWindow", "sendWindow", "", null, {
+        from: "20:00",
+        to: "09:00",
+      }).error,
+    ).toBe("Choose both times; the window ends after it starts, on the same day");
+  });
+
+  it("leaves no setting stored as an object to a plain text box", () => {
+    const objects = Object.entries(SETTING_DEFINITIONS).filter(
+      ([, definition]) =>
+        typeof definition.defaultValue === "object" && definition.defaultValue !== null,
+    );
+    expect(objects.map(([key]) => key)).toContain("sms.promoSendWindow");
+    objects.forEach(([key, definition]) =>
+      expect(kindOf(key, definition.defaultValue), key).not.toBe("text"),
+    );
   });
 });

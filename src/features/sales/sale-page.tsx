@@ -433,7 +433,11 @@ function ReceiptTab({
 export function receiptSmsText(sms: ReceiptLinkDto["sms"]): { ok: boolean; text: string } | null {
   if (!sms) return null;
   if (sms.status === "sent" || sms.status === "delivered" || sms.status === "queued")
-    return { ok: true, text: "The link was sent by SMS." };
+    return {
+      ok: true,
+      text:
+        sms.channel === "whatsapp" ? "The link was sent by WhatsApp." : "The link was sent by SMS.",
+    };
   if (sms.status === "skipped")
     return { ok: false, text: "The SMS was not sent: this month's SMS budget is used up." };
   return { ok: false, text: "The SMS could not be sent. Give the customer the link another way." };
