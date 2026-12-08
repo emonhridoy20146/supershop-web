@@ -37,6 +37,7 @@ import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { QtyInput } from "@/components/qty-input";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -55,6 +56,7 @@ import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { blockedProblems, slotKey, slotsByDay } from "@/features/store/checkout";
+import { courierUnsafeLines } from "@/features/store/membership-model";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api } from "@/lib/api";
 import { takesSlot } from "./api";
@@ -202,6 +204,7 @@ export function PhoneOrderNew() {
   const problems = phoneOrderProblems(form);
   const shown = (key: string) => (tried ? problems[key] : undefined);
   const refused = blockedProblems(place.error);
+  const notByCourier = courierUnsafeLines(refused);
   const days = slotsByDay(slots.data ?? []);
 
   return (
@@ -336,6 +339,11 @@ export function PhoneOrderNew() {
                     <li key={line.item.variantId} className="flex flex-wrap items-center gap-3 p-3">
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate font-medium">{searchResultName(line.item)}</span>
+                        {notByCourier.has(line.item.variantId) ? (
+                          <Badge tone="warning" className="w-fit">
+                            Not by courier
+                          </Badge>
+                        ) : null}
                         <span className="text-xs text-muted-foreground">
                           <Money value={paisa(line.item.pricePaisa)} /> per {line.item.unitCode}
                           {line.item.onHandMilli !== undefined

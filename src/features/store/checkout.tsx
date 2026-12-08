@@ -174,9 +174,13 @@ export function creditBlock(credit: StoreAccountDto["credit"]): string | null {
 }
 
 /** The problems with the order from a refused checkout (422 CHECKOUT_BLOCKED). */
-export function blockedProblems(error: unknown): { code: CheckoutProblem; message: string }[] {
+export function blockedProblems(
+  error: unknown,
+): { code: CheckoutProblem; message: string; variantId?: string }[] {
   if (!(error instanceof ApiError) || error.status !== 422) return [];
-  const details = error.details as { problems?: { code: CheckoutProblem; message: string }[] };
+  const details = error.details as {
+    problems?: { code: CheckoutProblem; message: string; variantId?: string }[];
+  };
   return Array.isArray(details?.problems) ? details.problems : [];
 }
 

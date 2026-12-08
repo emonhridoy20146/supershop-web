@@ -82,6 +82,31 @@ test("a liquid is refused by the courier until the branch allows liquids", async
       "liquid",
     ]);
 
+    await expect(page.getByText("Not by courier", { exact: true }).first()).toBeVisible();
+
+    // A new phone order by courier is refused; the line is marked.
+    await page.goto("/online-orders/new");
+    await page
+      .getByLabel("Mobile number")
+      .fill(`01799${String(Date.now()).slice(-PHONE_ORDER_DIGITS)}`);
+    await page.getByLabel("Name", { exact: true }).fill("E2E Courier-safe second buyer");
+    await page.locator("#order-add").click();
+    await page.keyboard.type(barcode);
+    await page.getByRole("option", { name }).click();
+    await page.locator("#order-fulfilment").click();
+    await page.getByRole("option", { name: "Courier (outside our delivery areas)" }).click();
+    await page.locator("#order-map").click();
+    await page.keyboard.type("Satmatha");
+    await page.getByRole("option", { name: "Satmatha, Bogura" }).click();
+    await page.getByLabel("House and road").fill("House 9, Kabi Nazrul Road");
+    await page.getByRole("button", { name: "Place the order" }).click();
+    await expect(page.getByText("The order could not be placed")).toBeVisible({
+      timeout: ROUND_TRIP_MS,
+    });
+    await expect(
+      page.getByRole("list", { name: "Order lines" }).getByText("Not by courier"),
+    ).toBeVisible();
+
     // Packed, the order cannot be booked: the dialog names the item and why.
     const order = await api.get<{ items: { id: string; qtyMilli: number }[] }>(
       `/orders/${orderId}`,

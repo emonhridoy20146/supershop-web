@@ -8,9 +8,11 @@ import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/features/auth/session";
 import { formatPercent } from "@/lib/format";
 import { useProduct } from "./api";
+import { reasonsText } from "./courier-model";
 import { BundleTab, QuantityPricesTab } from "./product-extras";
 import { ProductForm } from "./product-form";
 import { BranchesTab, ImagesTab, PricesTab } from "./product-tabs";
@@ -52,7 +54,19 @@ export function ProductPage({ id }: { id: string }) {
           </span>
         }
         breadcrumbs={[...crumbs, { label: main?.sku ?? data.name }]}
-        status={<ProductStatusBadge status={data.status} />}
+        status={
+          <span className="flex flex-wrap items-center gap-2">
+            <ProductStatusBadge status={data.status} />
+            {(data.courierBlockedBy ?? []).length > 0 ? (
+              <Badge
+                tone="warning"
+                title={`Not by courier: ${reasonsText(data.courierBlockedBy ?? [])}`}
+              >
+                Not by courier
+              </Badge>
+            ) : null}
+          </span>
+        }
         facts={[
           {
             label: "Category",
