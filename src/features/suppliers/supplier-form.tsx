@@ -61,6 +61,7 @@ const formSchema = z
     paymentTermsDays: wholeNumber({ min: 0, max: 365, label: "the credit days" }),
     notes: blankToNull(textSchema(2000)),
     portalShowStock: z.boolean(),
+    portalShareForecast: z.boolean(),
     isConsignment: z.boolean(),
     consignmentShrinkageBearer: z.enum(CONSIGNMENT_SHRINKAGE_BEARERS),
     /** The supplier's share of losses when shared, as typed ("40" = 40 %). */
@@ -119,6 +120,7 @@ const FIELDS = [
   "paymentTermsDays",
   "notes",
   "portalShowStock",
+  "portalShareForecast",
   "isConsignment",
   "consignmentShrinkageBearer",
   "consignmentShare",
@@ -149,6 +151,7 @@ function defaults(supplier: SupplierDto | null): FormInput {
     paymentTermsDays: String(supplier?.paymentTermsDays ?? 0),
     notes: supplier?.notes ?? "",
     portalShowStock: supplier?.portalShowStock ?? false,
+    portalShareForecast: supplier?.portalShareForecast ?? false,
     isConsignment: supplier?.isConsignment ?? false,
     consignmentShrinkageBearer: supplier?.consignmentShrinkageBearer ?? "store",
     consignmentShare: supplier?.consignmentSupplierShareBp
@@ -525,10 +528,25 @@ export function SupplierForm({
             <SwitchRow
               id="supplier-portal-stock"
               label="Show stock in the supplier portal"
-              description="Lets this supplier see current stock and 30-day sales of the products they supply."
+              description="Lets this supplier see current stock, sales, sell-through by branch and near-expiry batches of the products they supply."
               checked={field.value}
               onCheckedChange={field.onChange}
-              disabled={!canEdit}
+              disabled={!canEdit || !can("supplier.portal.manage")}
+              className="self-start"
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="portalShareForecast"
+          render={({ field }) => (
+            <SwitchRow
+              id="supplier-portal-forecast"
+              label="Share the forecast in the supplier portal"
+              description="Lets this supplier see the demand forecast of their products and the orders the shop plans to place with them."
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={!canEdit || !can("supplier.portal.manage")}
               className="self-start"
             />
           )}

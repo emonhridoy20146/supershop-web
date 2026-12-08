@@ -2,7 +2,12 @@
 
 import {
   BadgeCheck,
+  BadgePercent,
   CalendarCheck,
+  CalendarRange,
+  Gauge,
+  HandCoins,
+  TrendingUp,
   PackagePlus,
   Tags,
   Scissors,
@@ -41,15 +46,18 @@ export interface PortalNavItem {
 }
 
 /**
- * The portal's sections; products only when the shop shares stock and sales (SUP-06),
- * consignment unless the supplier is known not to consign (SRM-09), and each section only for a
- * portal user whose role allows it (AUTH-12: sales, accounts and the main user).
+ * The portal's sections; products and sell-through only when the shop shares stock and sales
+ * (SUP-06, SUP-11), the forecast only when it shares that (SUP-18), consignment unless the
+ * supplier is known not to consign (SRM-09), and each section only for a portal user whose role
+ * allows it (AUTH-12: sales, accounts and the main user).
  */
 export function portalNav(
   showStock: boolean,
   isConsignment: boolean | undefined = undefined,
   can: (permission: string) => boolean = () => true,
+  shareForecast = false,
 ): PortalNavItem[] {
+  const insights = can("supplier_portal.insights");
   return [
     { href: "/supplier", label: "Overview", icon: LayoutDashboard },
     { href: "/supplier/orders", label: "Orders", icon: ClipboardList },
@@ -74,6 +82,7 @@ export function portalNav(
           { href: "/supplier/payments", label: "Payments", icon: Wallet },
           { href: "/supplier/statement", label: "Statement", icon: BookText },
           { href: "/supplier/deductions", label: "Deductions", icon: Scissors },
+          { href: "/supplier/claims", label: "Promotion claims", icon: HandCoins },
           { href: "/supplier/certificates", label: "Tax certificates", icon: BadgeCheck },
         ]
       : []),
@@ -87,6 +96,18 @@ export function portalNav(
         ]
       : []),
     ...(showStock ? [{ href: "/supplier/products", label: "Products", icon: PackageSearch }] : []),
+    ...(showStock && insights
+      ? [{ href: "/supplier/sell-through", label: "Sell-through", icon: TrendingUp }]
+      : []),
+    ...(insights
+      ? [
+          { href: "/supplier/promotions", label: "Promotions", icon: BadgePercent },
+          { href: "/supplier/scorecard", label: "Scorecard", icon: Gauge },
+        ]
+      : []),
+    ...(shareForecast && insights
+      ? [{ href: "/supplier/forecast", label: "Forecast", icon: CalendarRange }]
+      : []),
     ...(can("supplier_portal.users")
       ? [{ href: "/supplier/users", label: "Users", icon: UsersRound }]
       : []),
@@ -171,6 +192,7 @@ export function SupplierShell({ children }: { children: ReactNode }) {
     supplier.data?.showStock ?? false,
     supplier.data?.isConsignment,
     (permission) => permissions.has(permission),
+    supplier.data?.shareForecast ?? false,
   );
   return (
     <div className="flex min-h-dvh flex-col bg-muted/30">

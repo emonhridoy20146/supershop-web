@@ -19,10 +19,13 @@ describe("portal navigation", () => {
       "Payments",
       "Statement",
       "Deductions",
+      "Promotion claims",
       "Tax certificates",
       "Consignment",
       "Documents",
       "Compliance",
+      "Promotions",
+      "Scorecard",
       "Users",
     ]);
     expect(portalNav(true).map((item) => item.href)).toContain("/supplier/products");
@@ -57,9 +60,31 @@ describe("portal navigation", () => {
       "Payments",
       "Statement",
       "Deductions",
+      "Promotion claims",
       "Tax certificates",
       "Consignment",
     ]);
+  });
+
+  it("shows sell-through and the forecast only when the shop shares them (SUP-11, SUP-18)", () => {
+    const hrefs = (showStock: boolean, shareForecast: boolean, granted: readonly string[]) =>
+      portalNav(showStock, true, (permission) => granted.includes(permission), shareForecast).map(
+        (item) => item.href,
+      );
+    const insights = ["supplier_portal.insights"];
+    expect(hrefs(true, true, insights)).toEqual(
+      expect.arrayContaining([
+        "/supplier/sell-through",
+        "/supplier/promotions",
+        "/supplier/scorecard",
+        "/supplier/forecast",
+      ]),
+    );
+    expect(hrefs(false, false, insights)).not.toContain("/supplier/sell-through");
+    expect(hrefs(false, false, insights)).not.toContain("/supplier/forecast");
+    expect(hrefs(true, true, [])).not.toContain("/supplier/scorecard");
+    expect(hrefs(true, true, [])).not.toContain("/supplier/forecast");
+    expect(hrefs(true, true, ["supplier_portal.finance"])).toContain("/supplier/claims");
   });
 
   it("hides consignment only from a supplier known not to consign", () => {
