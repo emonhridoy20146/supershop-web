@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  RIDER_TRIP_STATUS_LABELS,
   COURIER_PROVIDER_LABELS,
   ORDER_ONLINE_PAYMENT_STATUS_LABELS,
   type OrderOnlinePaymentDto,
@@ -60,6 +61,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
+import { tripHref, TRIP_STATUS_TONES } from "@/features/trips/model";
 import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
 import { bookingActions, distanceText } from "@/features/couriers/model";
 import { BookCourierDialog, ParcelPanel } from "@/features/couriers/parcel";
@@ -284,6 +286,24 @@ export function StaffOrderPage({ id }: { id: string }) {
           { label: "Placed", value: formatDateTime(data.placedAt) },
           { label: "How", value: orderKind(data) },
           { label: "When", value: whenText(data, formatDate) },
+          ...(data.bay ? [{ label: "Handover bay", value: data.bay }] : []),
+          ...(data.trip
+            ? [
+                {
+                  label: "Rider trip",
+                  value: (
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <Link href={tripHref(data.trip.id)} className="font-mono hover:underline">
+                        {data.trip.number}
+                      </Link>
+                      <Badge tone={TRIP_STATUS_TONES[data.trip.status]}>
+                        {RIDER_TRIP_STATUS_LABELS[data.trip.status]}
+                      </Badge>
+                    </span>
+                  ),
+                },
+              ]
+            : []),
           ...(data.etaAt
             ? [
                 {

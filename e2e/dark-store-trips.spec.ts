@@ -23,6 +23,11 @@ const CLOCK = /left|late/u;
  * https://regex101.com/?regex=%5ETrip%20&testString=Trip%20TR-0001
  */
 const TRIP_HEADING = /^Trip /u;
+/**
+ * A trip page's address: "/online-orders/trips/0193…" matches, "/online-orders/trips" does not.
+ * https://regex101.com/?regex=%5C%2Fonline-orders%5C%2Ftrips%5C%2F.%2B&testString=%2Fonline-orders%2Ftrips%2Fabc
+ */
+const TRIP_PAGE = /\/online-orders\/trips\/.+/u;
 
 test.beforeEach(requirePassword);
 
@@ -112,6 +117,10 @@ test("dark store: board, pick slot, pick path and handover bay", async ({ page }
     timeout: ROUND_TRIP_MS,
   });
   await expect(packed.getByRole("button", { name: "Bay B-03" })).toBeVisible();
+
+  // The order page says which bay it waits in.
+  await page.goto(`/online-orders/${placed.id}`);
+  await expect(page.getByText("Handover bay: B-03")).toBeVisible({ timeout: FIRST_LOAD_MS });
 });
 
 test("rider trip: plan, scan every bag, hand over, rider sees it", async ({ page, browser }) => {
@@ -165,6 +174,15 @@ test("rider trip: plan, scan every bag, hand over, rider sees it", async ({ page
   await expect(page.getByText("Out", { exact: true }).first()).toBeVisible();
   await expect(stops).toContainText("Out for delivery");
   await expect(page.getByText("Handed over")).toBeVisible();
+  const tripNumber = (await page.getByRole("heading", { name: TRIP_HEADING }).innerText()).replace(
+    TRIP_HEADING,
+    "",
+  );
+
+  // Each order's page links back to its trip.
+  await page.goto(`/online-orders/${first.placed.id}`);
+  await expect(page.getByText("Rider trip")).toBeVisible({ timeout: FIRST_LOAD_MS });
+  await expect(page.getByRole("link", { name: tripNumber })).toHaveAttribute("href", TRIP_PAGE);
 
   // The rider's phone: the trip with its stops.
   await rider.page.goto("/m/delivery");
