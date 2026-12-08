@@ -15,6 +15,10 @@ const TEST_MS = 180_000;
 const STAMP_RADIX = 36;
 const OFFER_BP = 1000;
 const STARTED_MS_AGO = 60_000;
+/** Length of "2026-12-08". */
+const DATE_LENGTH = 10;
+/** Business dates are Asia/Dhaka (UTC+6). */
+const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
 
 test.beforeEach(() => requirePassword());
 
@@ -68,4 +72,56 @@ test("a bank funder is registered and pays half of a promotion", async ({ page }
   await expect(
     page.getByText(`${name} (bank), 50% of each discount; up to ৳50,000.00 in all`),
   ).toBeVisible({ timeout: FIRST_LOAD_MS });
+});
+
+test("a funder claim covers closed days and the books square per funder", async ({ page }) => {
+  test.setTimeout(TEST_MS);
+  await signIn(page);
+  const stamp = Date.now().toString(STAMP_RADIX).toUpperCase();
+  const name = `E2E Claim Bank ${stamp}`;
+  const api = apiOf(page, () => null);
+  await api.post("/promotion-funders", {
+    id: uuidv7(),
+    code: `EC${stamp}`,
+    name,
+    kind: "bank",
+    cardBinPrefixes: ["445566"],
+    acceptsRewardPoints: false,
+  });
+
+  await page.goto("/promotions/claims");
+  await expect(page.getByRole("heading", { name: "Funder claims" })).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  await page.getByRole("button", { name: "New claim" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New funder claim" });
+  await dialog.locator("#claim-funder").click();
+  await page.keyboard.type(name);
+  await page.getByRole("option", { name }).click();
+
+  // Today is still open: the claim must end yesterday at the latest.
+  await dialog.locator("#claim-to").fill(new Date(Date.now() + DHAKA_OFFSET_MS).toISOString().slice(0, DATE_LENGTH));
+  await dialog.getByRole("button", { name: "Make claim" }).click();
+  await expect(dialog.getByText("A claim covers closed days", { exact: false })).toBeVisible();
+
+  // A new bank has funded nothing yet: the server says there is nothing to claim.
+  await dialog.locator("#claim-from").fill("2026-01-01");
+  await dialog.locator("#claim-to").fill("2026-01-31");
+  await dialog.getByRole("button", { name: "Make claim" }).click();
+  await expect(dialog.getByText("Nothing funded is left to claim", { exact: false })).toBeVisible({
+    timeout: ROUND_TRIP_MS,
+  });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("link", { name: "Reconciliation" }).click();
+  await expect(page.getByRole("heading", { name: "Funder reconciliation" })).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  await expect(page.getByText("Funder receivable account").first()).toBeVisible();
+
+  // Promotion funding is billed back from a funder claim only, never raised by hand.
+  await page.goto("/purchasing/claims/new");
+  await page.locator("#claim-type").click({ timeout: FIRST_LOAD_MS });
+  await expect(page.getByRole("option", { name: "Damaged goods" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Promotion funding" })).toHaveCount(0);
 });

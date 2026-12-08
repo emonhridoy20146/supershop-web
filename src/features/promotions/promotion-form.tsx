@@ -7,15 +7,12 @@ import {
   PROMOTION_TYPE_LABELS,
   PROMOTION_TYPES,
   uuidv7,
-  type BrandDto,
   PROMOTION_FUNDING_SOURCES,
-  type PromotionFunderDto,
   type PaymentMethod,
   type PromotionDto,
   type PromotionFundingSource,
   type PromotionType,
   type SaleChannel,
-  type SupplierListItemDto,
 } from "@supershop/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
@@ -50,6 +47,7 @@ import {
   FUNDING_SOURCE_LABELS,
 } from "./promotion-model";
 import { PROMOTION_FUNDERS } from "@/features/promotion-funders/funder-model";
+import { funderSearch } from "@/features/promotion-funders/funder-search";
 import { TargetList, TargetPicker, withTarget } from "./target-picker";
 
 const TYPE_HELP: Readonly<Record<PromotionType, string>> = {
@@ -91,34 +89,6 @@ function Check({
       </Label>
     </div>
   );
-}
-
-const searchSuppliers = async (q: string) =>
-  (
-    await api.list<SupplierListItemDto>("/suppliers", {
-      query: { q, status: "active", pageSize: 20 },
-    })
-  ).data.map((supplier) => ({ id: supplier.id, name: supplier.name }));
-const searchBrands = async (q: string) =>
-  (await api.list<BrandDto>("/brands", { query: { q, status: "active", pageSize: 20 } })).data.map(
-    (brand) => ({
-      id: brand.id,
-      name: brand.name,
-    }),
-  );
-
-const searchFunders = (kind: "bank" | "mfs") => async (q: string) =>
-  (
-    await api.list<PromotionFunderDto>("/promotion-funders", {
-      query: { q, kind, active: "true", pageSize: 20 },
-    })
-  ).data.map((funder) => ({ id: funder.id, name: funder.name }));
-
-/** Where the funder of a source is looked up. */
-function funderSearch(source: PromotionFundingSource) {
-  if (source === "supplier") return searchSuppliers;
-  if (source === "brand") return searchBrands;
-  return searchFunders(source === "bank" ? "bank" : "mfs");
 }
 
 const FUNDER_LABEL: Readonly<Record<PromotionFundingSource, string>> = {

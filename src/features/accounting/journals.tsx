@@ -78,6 +78,8 @@ export const JOURNAL_SOURCE_LABELS: Readonly<Record<string, string>> = {
   opening_stock: "Opening stock",
   transfer_dispatch: "Branch transfer sent",
   transfer_receipt: "Branch transfer received",
+  funder_claim: "Promotion funder claim written off",
+  funder_claim_receipt: "Promotion funder paid a claim",
 };
 
 export function sourceLabel(sourceType: string): string {
@@ -94,6 +96,7 @@ export function sourceHref(entry: Pick<JournalEntryDto, "sourceType" | "sourceId
     goods_receipt: "/purchasing/receipts/",
     purchase_return: "/purchasing/returns/",
     customer_payment: "/credit/collections/",
+    funder_claim: "/promotions/claims/",
   };
   const base = pages[entry.sourceType];
   return base ? `${base}${entry.sourceId}` : null;

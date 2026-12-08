@@ -56,6 +56,7 @@ export const CLAIM_TYPE_LABELS: Readonly<Record<SupplierClaimType, string>> = {
   short_supply: "Short supply",
   price_difference: "Price difference",
   other: "Other",
+  promotion_funding: "Promotion funding",
 };
 
 export const CLAIM_STATUS: Readonly<
@@ -86,6 +87,7 @@ export function claimRefOf(value: string): { refType: ClaimRefType; refId: strin
 
 /** "Goods receipt", or "Document" for a type this screen does not know. */
 export function claimRefLabel(refType: string): string {
+  if (refType === "funder_claim") return "Promotion funder claim";
   return isClaimRefType(refType) ? CLAIM_REF_LABELS[refType] : "Document";
 }
 
@@ -95,6 +97,7 @@ export function claimRefHref(refType: string | null, refId: string | null): stri
   if (refType === "goods_receipt") return `/purchasing/receipts/${refId}`;
   if (refType === "purchase_return") return `/purchasing/returns/${refId}`;
   if (refType === "shipment") return `/warehouse/shipments/${refId}`;
+  if (refType === "funder_claim") return `/promotions/claims/${refId}`;
   return null;
 }
 

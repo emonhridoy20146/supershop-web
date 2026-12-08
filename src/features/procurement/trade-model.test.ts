@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   accrualPeriods,
   claimRefHref,
+  claimRefLabel,
   emptyTermDraft,
   periodText,
   termConfigOf,
@@ -136,5 +137,10 @@ describe("claimRefHref", () => {
   it("links the document a claim is about", () => {
     expect(claimRefHref("goods_receipt", "r")).toBe("/purchasing/receipts/r");
     expect(claimRefHref(null, null)).toBeNull();
+  });
+
+  it("links a promotion-funding claim back to its funder claim (D-192)", () => {
+    expect(claimRefHref("funder_claim", "f")).toBe("/promotions/claims/f");
+    expect(claimRefLabel("funder_claim")).toBe("Promotion funder claim");
   });
 });

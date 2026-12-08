@@ -3,6 +3,7 @@
 import {
   paisa,
   SUPPLIER_CLAIM_STATUSES,
+  MANUAL_SUPPLIER_CLAIM_TYPES,
   SUPPLIER_CLAIM_TYPES,
   uuidv7,
   type GoodsReceiptListItemDto,
@@ -371,7 +372,7 @@ export function ClaimForm({
               onChange={(value) => setType(value as SupplierClaimType)}
               placeholder="Choose"
               invalid={Boolean(errors.type)}
-              options={SUPPLIER_CLAIM_TYPES.map((value) => ({
+              options={MANUAL_SUPPLIER_CLAIM_TYPES.map((value) => ({
                 value,
                 label: CLAIM_TYPE_LABELS[value],
               }))}
