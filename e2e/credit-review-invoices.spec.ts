@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
-import { apiOf, requirePassword, signIn, uuidv7 } from "./helpers";
+import { apiOf, productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
 import { FIRST_LOAD_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
@@ -17,6 +18,13 @@ const LIMIT_PAISA = 1_000_000;
 const OLD_DEBT_PAISA = 200_000;
 const OVERDUE_DAYS = 45;
 const MS_PER_DAY = 86_400_000;
+/** The API project, to run its development history seed (`E2E_API_DIR`, e.g. ../api). */
+const API_DIR = process.env.E2E_API_DIR ?? "";
+/** Back far enough to cover all of last month. */
+const SEED_DAYS = "40";
+const SEED_MS = 300_000;
+/** Enough for 40 days of one bill each (up to 4 units a bill). */
+const SEED_STOCK_MILLI = 200_000;
 
 const dhakaDate = (msAgo: number) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(Date.now() - msAgo));
@@ -123,4 +131,56 @@ test("monthly invoices: issuing, the list and the setting", async ({ page }) => 
   await expect(
     page.getByText("Credit limit review period (months)", { exact: true }),
   ).toBeVisible();
+});
+
+test("a month with bills on credit is invoiced", async ({ page }) => {
+  test.skip(!API_DIR, "Set E2E_API_DIR to the API project to seed last month's credit bills");
+  test.setTimeout(SEED_MS);
+  const stamp = Date.now();
+  let branchId: string | null = null;
+  const api = apiOf(page, () => branchId);
+  const me = await api.get<{ branches: { id: string }[] }>("/auth/me");
+  branchId = me.branches[0]?.id ?? null;
+  if (!branchId) throw new Error("The owner has no branch");
+  const name = `E2E month ${stamp}`;
+  const customerId = await creditCustomer(
+    api,
+    name,
+    `014${String(stamp).slice(-PHONE_DIGITS)}`,
+    "institutional",
+  );
+  // A product of its own, so no other spec's recall or price change gets in the seed's way.
+  const { barcode } = await productWithStock(page, { qtyMilli: SEED_STOCK_MILLI });
+  const [found] = await api.get<{ sku: string }[]>(`/catalog/search?q=${barcode}`);
+  if (!found) throw new Error("The new product is not in the catalog");
+  // Last month's bills, put on the account by the development seed (no route back-dates a sale).
+  execFileSync(
+    "pnpm",
+    [
+      "db:seed:history",
+      "--branch",
+      branchId,
+      "--days",
+      SEED_DAYS,
+      "--per-day",
+      "1",
+      "--skus",
+      found.sku,
+      "--credit-customer",
+      customerId,
+    ],
+    { cwd: API_DIR, stdio: "ignore", timeout: SEED_MS },
+  );
+
+  await page.goto(`/credit/${customerId}`);
+  await page.getByRole("tab", { name: "Monthly invoices" }).click({ timeout: FIRST_LOAD_MS });
+  await page.getByRole("button", { name: "Issue invoice" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Issue invoice" }).click();
+  await expect(page.getByText("issued", { exact: false })).toBeVisible({ timeout: ROUND_TRIP_MS });
+  await expect(page.getByRole("heading", { name, exact: false })).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  const sales = page.getByRole("table", { name: "Sales of the month" });
+  await expect(sales.getByRole("link").first()).toBeVisible();
 });
