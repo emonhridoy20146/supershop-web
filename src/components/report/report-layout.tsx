@@ -12,7 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/misc";
-import { useSession } from "@/features/auth/session";
+import { useOptionalSession } from "@/features/auth/session";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
@@ -144,6 +144,7 @@ export function ReportLayout<T>({
   scope,
   notice,
   actions = [],
+  viewer,
 }: {
   title: string;
   description: string;
@@ -168,13 +169,19 @@ export function ReportLayout<T>({
   notice?: { readonly title: string; readonly body?: ReactNode } | null;
   /** More header actions (e.g. a link to a related report). */
   actions?: readonly HeaderAction[];
+  /**
+   * Who reads it, outside the back office (a portal has no staff session): their name on the
+   * print, and whether they may download the CSV of their own figures.
+   */
+  viewer?: { readonly name: string; readonly mayExport: boolean };
 }) {
-  const { can, me } = useSession();
+  const session = useOptionalSession();
   const [sortText, setSortText] = useQueryState("sort", parseAsString.withDefault(""));
   const sort = parseSort(sortText);
   const sorted = useMemo(() => sortRows(rows ?? [], columns, sort), [columns, rows, sort]);
   const hasTotals = columns.some((column) => column.total);
-  const mayExport = can("report.export");
+  const mayExport = viewer?.mayExport ?? session?.can("report.export") ?? false;
+  const printedBy = viewer?.name ?? session?.me.user.name ?? "";
   const ready = !loading && !error && rows !== undefined && rows.length > 0;
   const onSort = (id: string) => void setSortText(nextSort(sort, id) || null);
 
@@ -347,7 +354,7 @@ export function ReportLayout<T>({
                 <h1 className="text-[14pt] font-bold">{title}</h1>
                 <p className="mb-2 text-[9pt]">
                   {period} · {scope} · printed {formatDateTime(new Date().toISOString())} by{" "}
-                  {me.user.name}
+                  {printedBy}
                 </p>
                 <dl className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-[9pt]">
                   {figures.map((figure) => (

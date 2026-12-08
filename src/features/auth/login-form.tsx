@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { isSecondStep, useLogin, useLoginVerify } from "./api";
 import { PasswordInput } from "./password-input";
+import { PORTALS, type PortalAudience } from "./portals";
 
 const schema = loginBodySchema.pick({ identifier: true, password: true });
 type Values = z.input<typeof schema>;
@@ -25,14 +26,14 @@ function resendAtAfter(seconds: number): number {
 }
 
 /**
- * Sign-in with a password: staff by phone number or username (AUTH-01), supplier-portal users by
- * phone number or e-mail (AUTH-05).
+ * Sign-in with a password: staff by phone number or username (AUTH-01), supplier-portal users and
+ * investors by phone number or e-mail (AUTH-05, FRN-05).
  */
-export function LoginForm({ audience = "staff" }: { audience?: "staff" | "supplier" } = {}) {
+export function LoginForm({ audience = "staff" }: { audience?: "staff" | PortalAudience } = {}) {
   const router = useRouter();
   const params = useSearchParams();
-  const supplier = audience === "supplier";
-  const next = safeNextPath(params.get("next"), supplier ? "/supplier" : "/dashboard");
+  const portal = audience === "staff" ? null : PORTALS[audience];
+  const next = safeNextPath(params.get("next"), portal?.home ?? "/dashboard");
   const login = useLogin();
   const [secondStep, setSecondStep] = useState<{
     identifier: string;
@@ -52,14 +53,15 @@ export function LoginForm({ audience = "staff" }: { audience?: "staff" | "suppli
   const signedIn = (me: LoginResultDto) =>
     router.replace(
       me.user.mustChangePassword
-        ? `${supplier ? "/supplier" : ""}/change-password?next=${encodeURIComponent(next)}`
+        ? `${portal?.changePassword ?? "/change-password"}?next=${encodeURIComponent(next)}`
         : next,
     );
 
-  if (secondStep)
+  if (secondStep && audience !== "staff")
     return (
       <CodeStep
         step={secondStep}
+        audience={audience}
         onSignedIn={signedIn}
         onBack={() => {
           setSecondStep(null);
@@ -110,9 +112,7 @@ export function LoginForm({ audience = "staff" }: { audience?: "staff" | "suppli
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">Sign in</h1>
         <p className="text-sm text-muted-foreground">
-          {supplier
-            ? "For suppliers: use the phone number or e-mail the shop registered for you."
-            : "Use your phone number or username."}
+          {portal?.signInHint ?? "Use your phone number or username."}
         </p>
       </div>
       {params.get("reason") === "expired" && !formError ? (
@@ -123,7 +123,7 @@ export function LoginForm({ audience = "staff" }: { audience?: "staff" | "suppli
       <FormError message={formError?.message ?? null} requestId={formError?.requestId ?? null} />
       <Field
         id="identifier"
-        label={supplier ? "Phone number or e-mail" : "Phone number or username"}
+        label={portal ? "Phone number or e-mail" : "Phone number or username"}
         error={errors.identifier?.message}
       >
         <Input
@@ -147,9 +147,7 @@ export function LoginForm({ audience = "staff" }: { audience?: "staff" | "suppli
         {isSubmitting ? "Signing in…" : "Sign in"}
       </Button>
       <p className="text-xs text-muted-foreground">
-        {supplier
-          ? "Forgot your password? Ask the shop to make you a new one."
-          : "Forgot your password? Ask the owner or a manager to reset it."}
+        {portal?.forgotPassword ?? "Forgot your password? Ask the owner or a manager to reset it."}
       </p>
     </form>
   );
@@ -168,11 +166,13 @@ function useSecondsUntil(at: number): number {
 /** AUTH-13: the 6-digit code sent by SMS, with a new code after a wait. */
 function CodeStep({
   step,
+  audience,
   onSignedIn,
   onBack,
   onResend,
 }: {
   step: { identifier: string; phoneHint: string; resendAt: number };
+  audience: PortalAudience;
   onSignedIn: (me: LoginResultDto) => void;
   onBack: () => void;
   onResend: () => Promise<void>;
@@ -191,7 +191,7 @@ function CodeStep({
         if (!/^\d{6}$/.test(code)) return setProblem("Enter the 6-digit code");
         setProblem(null);
         verify.mutate(
-          { identifier: step.identifier, code },
+          { identifier: step.identifier, code, audience },
           {
             onSuccess: onSignedIn,
             onError: (error) => {

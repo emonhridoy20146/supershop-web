@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { useChangePassword, useMe, useLogout } from "./api";
 import { PasswordInput } from "./password-input";
+import { PORTALS, portalOf } from "./portals";
 
 const schema = changePasswordBodySchema
   .extend({ confirmPassword: z.string() })
@@ -29,8 +30,8 @@ export function ChangePasswordForm() {
   const router = useRouter();
   const params = useSearchParams();
   const me = useMe();
-  const supplier = me.data?.user.type === "supplier";
-  const next = safeNextPath(params.get("next"), supplier ? "/supplier" : "/dashboard");
+  const portal = portalOf(me.data?.user.type);
+  const next = safeNextPath(params.get("next"), portal ? PORTALS[portal].home : "/dashboard");
   const change = useChangePassword();
   const logout = useLogout();
   const [formError, setFormError] = useState<string | null>(null);
@@ -114,7 +115,7 @@ export function ChangePasswordForm() {
           variant="ghost"
           onClick={() =>
             logout.mutate(undefined, {
-              onSettled: () => router.replace(supplier ? "/supplier/login" : "/login"),
+              onSettled: () => router.replace(portal ? PORTALS[portal].login : "/login"),
             })
           }
         >

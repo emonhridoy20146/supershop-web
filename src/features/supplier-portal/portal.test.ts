@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { portalUserProblems } from "@/features/suppliers/supplier-portal-users";
+import { portalUserProblems } from "@/features/auth/portal-users";
 import { billOpen, lastDays, PORTAL_ORDER_STATUS } from "./api";
 import { isCurrent, portalNav } from "./shell";
 

@@ -36,8 +36,15 @@ const AGREEMENTS_SIZE = 100;
 export const businessToday = () => businessDateOf(new Date());
 
 /** The investor's account: who owes whom, and how much. */
-export function Balance({ balancePaisa }: { balancePaisa: number }) {
-  const view = balanceView(balancePaisa);
+export function Balance({
+  balancePaisa,
+  forInvestor = false,
+}: {
+  balancePaisa: number;
+  /** In the investor's own words, on their portal. */
+  forInvestor?: boolean;
+}) {
+  const view = balanceView(balancePaisa, forInvestor);
   return (
     <span className="inline-flex flex-wrap items-baseline gap-1">
       <span className="text-xs text-muted-foreground">{view.label}</span>

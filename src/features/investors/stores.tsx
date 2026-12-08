@@ -712,7 +712,7 @@ function RecentPnl({ store, today }: { store: InvestorStoreDto; today: string })
   );
 }
 
-function PnlMonths({ pnl }: { pnl: InvestorStorePnlDto }) {
+export function PnlMonths({ pnl }: { pnl: InvestorStorePnlDto }) {
   return (
     <Table aria-label="By month">
       <TableHeader>
@@ -1015,7 +1015,7 @@ function EndDialog({ store, onDone }: { store: InvestorStoreDto; onDone: () => v
 
 // Full profit and loss report --------------------------------------------------------------------
 
-type PnlRow = InvestorStorePnlDto["months"][number];
+export type PnlRow = InvestorStorePnlDto["months"][number];
 
 const money = (value: number) => <Money value={paisa(value)} />;
 const plain = (value: number) => formatTakaPlain(paisa(value));
@@ -1037,7 +1037,9 @@ function moneyColumn(
   };
 }
 
-function pnlColumns(totals: StorePnlFiguresDto | undefined): readonly ReportColumn<PnlRow>[] {
+export function pnlColumns(
+  totals: StorePnlFiguresDto | undefined,
+): readonly ReportColumn<PnlRow>[] {
   return [
     {
       id: "month",
@@ -1075,7 +1077,7 @@ function pnlColumns(totals: StorePnlFiguresDto | undefined): readonly ReportColu
 }
 
 /** Why the report shows other days than asked: outside the agreement, or clipped to it. */
-function pnlNotice(
+export function pnlNotice(
   store: InvestorStoreDto | undefined,
   pnl: InvestorStorePnlDto | undefined,
   from: string,

@@ -124,6 +124,8 @@ describe("netView", () => {
       direction: "from_investor",
     });
     expect(netView(0).direction).toBe("none");
+    expect(netView(tk(NET_TAKA), true).label).toBe("The business pays you");
+    expect(netView(-tk(NET_TAKA), true).label).toBe("You pay the business");
   });
 });
 

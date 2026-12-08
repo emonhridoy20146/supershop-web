@@ -15,6 +15,7 @@ const PUBLIC_PATHS = new Set([
   // The shop's membership levels (MKT-01): public, like the terms.
   "/membership",
   "/supplier/login",
+  "/investor/login",
   "/b2b/sign-in",
   // The staff service worker caches it at install; it must load without a session.
   "/m/offline",
@@ -28,10 +29,14 @@ const PUBLIC_PATHS = new Set([
 /** The storefront's own pages: signing in to them is the customer's SMS code (AUTH-04). */
 export const CUSTOMER_PATHS = ["/my-account", "/checkout", "/orders"];
 
-/** Where a signed-out visitor signs in: shoppers, suppliers and business buyers each have their own. */
+/**
+ * Where a signed-out visitor signs in: shoppers, suppliers, investors and business buyers each
+ * have their own.
+ */
 const SIGN_IN_FOR: readonly { readonly prefix: string; readonly signIn: string }[] = [
   ...CUSTOMER_PATHS.map((prefix) => ({ prefix, signIn: "/sign-in" })),
   { prefix: "/supplier", signIn: "/supplier/login" },
+  { prefix: "/investor", signIn: "/investor/login" },
   { prefix: "/b2b", signIn: "/b2b/sign-in" },
 ];
 

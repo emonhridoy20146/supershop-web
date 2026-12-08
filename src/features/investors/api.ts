@@ -19,6 +19,7 @@ export const EVERY_BRANCH = { branchId: null } as const;
 
 /** FRN-01, 02, 04 (D-220): query keys for investors, agreements, P&L, charges and accounts. */
 export const investorKeys = {
+  portalUsers: (id: string) => [...ROOT, "investor", id, "portal-users"] as const,
   all: ROOT,
   investors: [...ROOT, "investors"] as const,
   investor: (id: string) => [...ROOT, "investors", id] as const,

@@ -51,11 +51,18 @@ export interface BalanceView {
 }
 
 /** Positive: the business owes the investor; negative: the investor owes the business. */
-export function balanceView(balancePaisa: number): BalanceView {
-  if (balancePaisa > 0) return { label: "We owe", amount: paisa(balancePaisa), tone: "info" };
+/** The account's words for the business (staff) and for the investor (the portal, FRN-05). */
+const BALANCE_LABELS = {
+  business: { owed: "We owe", owing: "Owes us" },
+  investor: { owed: "The business owes you", owing: "You owe the business" },
+} as const;
+
+export function balanceView(balancePaisa: number, forInvestor = false): BalanceView {
+  const labels = BALANCE_LABELS[forInvestor ? "investor" : "business"];
+  if (balancePaisa > 0) return { label: labels.owed, amount: paisa(balancePaisa), tone: "info" };
   if (balancePaisa < 0)
     return {
-      label: "Owes us",
+      label: labels.owing,
       amount: subtractPaisa(paisa(0), paisa(balancePaisa)),
       tone: "warning",
     };

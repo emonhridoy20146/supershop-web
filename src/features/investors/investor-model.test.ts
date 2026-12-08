@@ -84,6 +84,12 @@ describe("the investor's account", () => {
     expect(balanceView(RENT)).toEqual({ label: "We owe", amount: RENT, tone: "info" });
     expect(balanceView(-RENT)).toEqual({ label: "Owes us", amount: RENT, tone: "warning" });
     expect(balanceView(0).label).toBe("Settled up");
+    expect(balanceView(RENT, true).label).toBe("The business owes you");
+    expect(balanceView(-RENT, true)).toEqual({
+      label: "You owe the business",
+      amount: RENT,
+      tone: "warning",
+    });
   });
 
   it("splits entries into charged and credited and totals them", () => {

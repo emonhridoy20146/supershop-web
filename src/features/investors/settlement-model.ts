@@ -43,13 +43,20 @@ export interface NetView {
   readonly direction: "to_investor" | "from_investor" | "none";
 }
 
+/** Who pays whom, for the business (staff) and for the investor (the portal). */
+const NET_LABELS = {
+  business: { to_investor: "Pay the investor", from_investor: "The investor pays us" },
+  investor: { to_investor: "The business pays you", from_investor: "You pay the business" },
+} as const;
+
 /** Positive net: the business pays the investor; negative: the investor pays the business. */
-export function netView(netPaisa: number): NetView {
+export function netView(netPaisa: number, forInvestor = false): NetView {
+  const labels = NET_LABELS[forInvestor ? "investor" : "business"];
   if (netPaisa > 0)
-    return { label: "Pay the investor", amount: paisa(netPaisa), direction: "to_investor" };
+    return { label: labels.to_investor, amount: paisa(netPaisa), direction: "to_investor" };
   if (netPaisa < 0)
     return {
-      label: "The investor pays us",
+      label: labels.from_investor,
       amount: subtractPaisa(paisa(0), paisa(netPaisa)),
       direction: "from_investor",
     };

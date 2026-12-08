@@ -42,6 +42,8 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { PeriodFilters, periodText } from "@/features/analytics/insights";
+import { PortalUsersCard } from "@/features/auth/portal-users";
+import { PORTALS } from "@/features/auth/portals";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { SwitchRow } from "@/features/settings/form-controls";
@@ -663,6 +665,24 @@ function InvestorDocument({ investor }: { investor: InvestorDto }) {
             content: <SettlementsTable query={{ investorId: investor.id }} />,
           },
           { value: "details", label: "Details", content: <InvestorDetails investor={investor} /> },
+          ...(can("investor.portal.manage")
+            ? [
+                {
+                  value: "portal",
+                  label: "Portal sign-ins",
+                  content: (
+                    <PortalUsersCard
+                      path={`/investors/${investor.id}/users`}
+                      queryKey={investorKeys.portalUsers(investor.id)}
+                      ownerName={investor.name}
+                      portalName="investor portal"
+                      loginPath={PORTALS.investor.login}
+                      emptyDescription="Add the investor, or the person who looks after their money, so they can read their stores' profit, settlements and account themselves."
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]}
         timeline={{ entityType: "investor", entityId: investor.id }}
       />
@@ -883,7 +903,10 @@ function InvestorDetails({ investor }: { investor: InvestorDto }) {
 
 // Account statement -------------------------------------------------------------------------------
 
-const statementColumns: readonly ReportColumn<InvestorLedgerEntryDto>[] = [
+/** The statement's columns; on the portal the balance is in the investor's words. */
+export const statementColumns = (
+  forInvestor = false,
+): readonly ReportColumn<InvestorLedgerEntryDto>[] => [
   {
     id: "date",
     header: "Date",
@@ -937,7 +960,7 @@ const statementColumns: readonly ReportColumn<InvestorLedgerEntryDto>[] = [
     id: "balance",
     header: "Balance",
     align: "right",
-    cell: (entry) => <Balance balancePaisa={entry.balancePaisa} />,
+    cell: (entry) => <Balance balancePaisa={entry.balancePaisa} forInvestor={forInvestor} />,
     csv: (entry) => formatTakaPlain(paisa(entry.balancePaisa)),
   },
 ];
@@ -972,7 +995,7 @@ export function InvestorStatement({ id }: { id: string }) {
             ]
           : []
       }
-      columns={statementColumns}
+      columns={statementColumns()}
       rows={data?.entries}
       rowKey={(entry) => entry.id}
       loading={ledger.isPending}

@@ -4,6 +4,7 @@ import type { LoginResultDto, MeDto, SecondStepRequiredDto, SessionDto } from "@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
+import type { PortalAudience } from "./portals";
 
 export function useMe() {
   return useQuery({
@@ -26,8 +27,8 @@ export function useLogin() {
     mutationFn: (body: {
       identifier: string;
       password: string;
-      /** AUTH-05: supplier-portal users sign in with `supplier`. */
-      audience?: "staff" | "supplier";
+      /** AUTH-05: supplier-portal users sign in with `supplier`, investors with `investor`. */
+      audience?: "staff" | PortalAudience;
     }) =>
       api.post<LoginResultDto | SecondStepRequiredDto>(
         "/auth/login",
@@ -46,7 +47,7 @@ export function useLogin() {
 export function useLoginVerify() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { identifier: string; code: string }) =>
+    mutationFn: (body: { identifier: string; code: string; audience: PortalAudience }) =>
       api.post<LoginResultDto>(
         "/auth/login/verify",
         { ...body, client: "web" },

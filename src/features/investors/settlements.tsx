@@ -101,7 +101,7 @@ import {
 
 const TAB_ROWS = 100;
 
-const periodText = (settlement: Pick<InvestorSettlementDto, "periodFrom" | "periodTo">) =>
+export const periodText = (settlement: Pick<InvestorSettlementDto, "periodFrom" | "periodTo">) =>
   `${formatDate(settlement.periodFrom)} – ${formatDate(settlement.periodTo)}`;
 
 export function SettlementStatusBadge({
@@ -117,8 +117,15 @@ export function SettlementStatusBadge({
 }
 
 /** What the net means: who pays whom. */
-export function Net({ netPaisa }: { netPaisa: number }) {
-  const view = netView(netPaisa);
+export function Net({
+  netPaisa,
+  forInvestor = false,
+}: {
+  netPaisa: number;
+  /** In the investor's own words, on their portal. */
+  forInvestor?: boolean;
+}) {
+  const view = netView(netPaisa, forInvestor);
   return (
     <span className="inline-flex flex-wrap items-baseline gap-1">
       <span className="text-xs text-muted-foreground">{view.label}</span>
@@ -702,7 +709,7 @@ function SettlementDocument({ settlement }: { settlement: InvestorSettlementDeta
   );
 }
 
-function Calculation({
+export function Calculation({
   settlement,
   ownDraft,
 }: {
@@ -778,7 +785,14 @@ function Calculation({
   );
 }
 
-function SettlementCharges({ settlement }: { settlement: InvestorSettlementDetailDto }) {
+export function SettlementCharges({
+  settlement,
+  linkCharges = true,
+}: {
+  settlement: InvestorSettlementDetailDto;
+  /** Staff open each charge; the investor portal has no charge pages. */
+  linkCharges?: boolean;
+}) {
   if (settlement.charges.length === 0)
     return (
       <EmptyState
@@ -802,12 +816,16 @@ function SettlementCharges({ settlement }: { settlement: InvestorSettlementDetai
           <TableRow key={charge.id}>
             <TableCell className="whitespace-nowrap">{formatDate(charge.chargedOn)}</TableCell>
             <TableCell>
-              <Link
-                href={`${INVESTOR_CHARGES}/${charge.id}`}
-                className="font-medium hover:underline"
-              >
-                {INVESTOR_CHARGE_KIND_LABELS[charge.kind]}
-              </Link>
+              {linkCharges ? (
+                <Link
+                  href={`${INVESTOR_CHARGES}/${charge.id}`}
+                  className="font-medium hover:underline"
+                >
+                  {INVESTOR_CHARGE_KIND_LABELS[charge.kind]}
+                </Link>
+              ) : (
+                <span className="font-medium">{INVESTOR_CHARGE_KIND_LABELS[charge.kind]}</span>
+              )}
               <span className="block text-xs text-muted-foreground">{charge.description}</span>
             </TableCell>
             <TableCell className="text-right">
@@ -823,27 +841,41 @@ function SettlementCharges({ settlement }: { settlement: InvestorSettlementDetai
   );
 }
 
-function SettlementPayment({ settlement }: { settlement: InvestorSettlementDetailDto }) {
+/** Which way the money went, in the words of who is reading. */
+const PAYMENT_TITLES = {
+  staff: { to_investor: "Paid to the investor", from_investor: "Received from the investor" },
+  investor: { to_investor: "Paid to you", from_investor: "Received from you" },
+} as const;
+
+/** Why there is no payment yet, in the words of who is reading. */
+function noPaymentText(status: InvestorSettlementDetailDto["status"], forInvestor: boolean) {
+  if (status === "paid")
+    return "The share and the charges came to the same amount, so it settled at approval.";
+  if (forInvestor) return "The business records the payment or receipt here once it is made.";
+  return "Once approved, record the bank transfer, wallet payment or cash from the safe here.";
+}
+
+export function SettlementPayment({
+  settlement,
+  forInvestor = false,
+}: {
+  settlement: InvestorSettlementDetailDto;
+  forInvestor?: boolean;
+}) {
   const payment = settlement.payment;
   if (!payment)
     return (
       <EmptyState
         icon={Wallet}
         title={settlement.status === "paid" ? "Nothing to pay" : "Not paid yet"}
-        description={
-          settlement.status === "paid"
-            ? "The share and the charges came to the same amount, so it settled at approval."
-            : "Once approved, record the bank transfer, wallet payment or cash from the safe here."
-        }
+        description={noPaymentText(settlement.status, forInvestor)}
       />
     );
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          {payment.direction === "to_investor"
-            ? "Paid to the investor"
-            : "Received from the investor"}
+          {PAYMENT_TITLES[forInvestor ? "investor" : "staff"][payment.direction]}
         </CardTitle>
       </CardHeader>
       <CardContent>

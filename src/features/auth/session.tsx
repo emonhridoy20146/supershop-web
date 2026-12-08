@@ -21,6 +21,7 @@ import {
 import { ErrorState } from "@/components/states";
 import { onUnauthenticated, setActiveBranchId } from "@/lib/api";
 import { useMe } from "./api";
+import { PORTALS, portalOf } from "./portals";
 
 export interface Session {
   readonly me: MeDto;
@@ -74,13 +75,14 @@ export function SessionProvider({
     [pathname, queryClient, router],
   );
 
-  // Customers sign in to the storefront and suppliers to their portal (D-124); the back office
-  // and the POS are not theirs.
+  // Customers sign in to the storefront, suppliers and investors to their portals (D-124, D-222);
+  // the back office and the POS are not theirs.
   const userType = me.data?.user.type;
+  const portal = portalOf(userType);
   useEffect(() => {
     if (userType === "customer") router.replace("/my-account");
-    else if (userType === "supplier") router.replace("/supplier");
-  }, [userType, router]);
+    else if (portal) router.replace(PORTALS[portal].home);
+  }, [userType, portal, router]);
 
   useEffect(() => {
     if (me.data?.user.mustChangePassword && me.data.user.type === "staff") {
@@ -133,14 +135,14 @@ export function SessionProvider({
       </div>
     );
   }
-  if (
-    !session ||
-    session.me.user.mustChangePassword ||
-    userType === "customer" ||
-    userType === "supplier"
-  )
+  if (!session || session.me.user.mustChangePassword || userType === "customer" || portal !== null)
     return fallback;
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
+}
+
+/** The staff session where there is one; null on a portal (suppliers, investors). */
+export function useOptionalSession(): Session | null {
+  return useContext(SessionContext);
 }
 
 export function useSession(): Session {
