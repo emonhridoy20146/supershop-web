@@ -32,8 +32,9 @@ export function resendText(secondsLeft: number): string | null {
 /** What the customer reads when asking for or using a code fails. */
 export function codeErrorText(error: unknown): string {
   if (error instanceof ApiError) {
+    // The API says which limit stopped it: this number, today's cap, or this network.
     if (error.status === 429)
-      return "Too many codes were asked for this number. Wait a few minutes and try again.";
+      return error.message || "Too many codes were asked. Wait a few minutes and try again.";
     if (error.status === 0) return "No connection. Check your internet and try again.";
     return error.message;
   }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { apiLogMark, requirePassword, smsCodeAfter } from "./helpers";
+import { apiLogMark, askForCode, requirePassword, smsCodeAfter } from "./helpers";
 import {
   LONG_TEST_MS,
   ORDER_LINK,
@@ -61,8 +61,7 @@ test("a shopper chooses Pay online now at checkout and pays", async ({ page, bro
       await shopper.goto("/sign-in?next=%2F");
       await shopper.getByLabel("Mobile number").fill(phone);
       const from = apiLogMark();
-      await shopper.getByRole("button", { name: "Send me a code" }).click();
-      await expect(shopper.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+      await askForCode(shopper);
       await shopper.getByLabel("Code").fill(await smsCodeAfter(from, phone));
       await shopper.getByRole("button", { name: "Sign in" }).click();
       await shopper.waitForLoadState("networkidle");

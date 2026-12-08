@@ -8,6 +8,7 @@ import {
   signIn,
   smsCodeAfter,
   uuidv7,
+  askForCode,
 } from "./helpers";
 import { FIRST_LOAD_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
@@ -389,8 +390,7 @@ test("a shopper asks for help and reads the desk's reply", async ({ page, browse
     await shopper.goto("/sign-in?next=%2Fmy-account");
     await shopper.getByLabel("Mobile number").fill(phone);
     const from = apiLogMark();
-    await shopper.getByRole("button", { name: "Send me a code" }).click();
-    await expect(shopper.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+    await askForCode(shopper);
     await shopper.getByLabel("Code").fill(await smsCodeAfter(from, phone));
     await shopper.getByRole("button", { name: "Sign in" }).click();
     await expect(shopper).toHaveURL(MY_ACCOUNT, { timeout: ROUND_TRIP_MS });

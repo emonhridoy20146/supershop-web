@@ -381,13 +381,24 @@ export const PIXEL_PNG = Buffer.from(
 
 const SHOPPER_SIGN_IN_MS = 30_000;
 
+/**
+ * Presses "Send me a code" on the sign-in page and waits for the code step. A refused request
+ * (a sign-in code limit) fails here with the API's reason instead of a bare timeout.
+ */
+export async function askForCode(shopper: Page) {
+  await shopper.getByRole("button", { name: "Send me a code" }).click();
+  const step = shopper.getByRole("heading", { name: "Enter the code" });
+  const refused = shopper.getByRole("alert").filter({ hasText: "Too many" });
+  await expect(step.or(refused)).toBeVisible();
+  if (await refused.isVisible()) throw new Error(`No sign-in code: ${await refused.innerText()}`);
+}
+
 /** Signs a shopper in (a new one, or the customer with that mobile) with the code from the development SMS log; lands on /my-account. */
 export async function shopperSignIn(shopper: Page, phone: string) {
   await shopper.goto("/sign-in?next=%2Fmy-account");
   await shopper.getByLabel("Mobile number").fill(phone);
   const from = apiLogMark();
-  await shopper.getByRole("button", { name: "Send me a code" }).click();
-  await expect(shopper.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+  await askForCode(shopper);
   await shopper.getByLabel("Code").fill(await smsCodeAfter(from, phone));
   await shopper.getByRole("button", { name: "Sign in" }).click();
   await shopper.waitForURL((url) => url.pathname === "/my-account", {

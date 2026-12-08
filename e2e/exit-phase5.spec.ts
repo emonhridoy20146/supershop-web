@@ -8,6 +8,7 @@ import {
   uuidv7,
   apiLogMark,
   smsCodeAfter,
+  askForCode,
 } from "./helpers";
 
 /**
@@ -217,8 +218,7 @@ test("phase 5: a phone order becomes a sale, is delivered and its cash lands in 
   await shopper.goto("/sign-in?next=%2F");
   await shopper.getByLabel("Mobile number").fill(`0179${String(Date.now()).slice(-7)}`);
   const logFrom = readFileSync(process.env.E2E_API_LOG, "utf8").length;
-  await shopper.getByRole("button", { name: "Send me a code" }).click();
-  await expect(shopper.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+  await askForCode(shopper);
   await expect.poll(() => codeAfter(logFrom), { timeout: 15_000 }).toMatch(/^\d{6}$/);
   await shopper.getByLabel("Code").fill(codeAfter(logFrom));
   await shopper.getByRole("button", { name: "Sign in" }).click();

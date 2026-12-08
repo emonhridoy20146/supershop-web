@@ -7,6 +7,7 @@ import {
   signIn,
   smsCodeAfter,
   uuidv7,
+  askForCode,
 } from "./helpers";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
@@ -36,8 +37,7 @@ async function buyerSignIn(buyer: Page, phone: string) {
   });
   await buyer.getByLabel("Mobile number").fill(phone);
   const from = apiLogMark();
-  await buyer.getByRole("button", { name: "Send me a code" }).click();
-  await expect(buyer.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+  await askForCode(buyer);
   await buyer.getByLabel("Code").fill(await smsCodeAfter(from, phone));
   await buyer.getByRole("button", { name: "Sign in" }).click();
 }

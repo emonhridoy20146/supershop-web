@@ -8,6 +8,7 @@ import {
   signIn,
   smsCodeAfter,
   uuidv7,
+  askForCode,
 } from "./helpers";
 import {
   FIRST_LOAD_MS,
@@ -300,8 +301,7 @@ test("a shopper outside the delivery areas sends the order by courier", async ({
     await shopper.goto("/sign-in?next=%2F");
     await shopper.getByLabel("Mobile number").fill(phone);
     const from = apiLogMark();
-    await shopper.getByRole("button", { name: "Send me a code" }).click();
-    await expect(shopper.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+    await askForCode(shopper);
     await shopper.getByLabel("Code").fill(await smsCodeAfter(from, phone));
     await shopper.getByRole("button", { name: "Sign in" }).click();
     await shopper.waitForLoadState("networkidle");

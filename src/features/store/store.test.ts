@@ -24,8 +24,10 @@ describe("customer sign-in", () => {
   });
 
   it("explains a failed request in plain words", () => {
-    expect(codeErrorText(new ApiError(429, "RATE_LIMITED", "Too many", null, null))).toMatch(
-      /Too many codes/,
+    const network = "Too many codes asked from this network. Try again in an hour.";
+    expect(codeErrorText(new ApiError(429, "RATE_LIMITED", network, null, null))).toBe(network);
+    expect(codeErrorText(new ApiError(429, "RATE_LIMITED", "", null, null))).toBe(
+      "Too many codes were asked. Wait a few minutes and try again.",
     );
     expect(codeErrorText(new ApiError(0, "INTERNAL", "offline", null, null))).toMatch(
       /No connection/,
