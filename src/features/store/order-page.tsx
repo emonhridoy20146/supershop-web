@@ -31,6 +31,7 @@ import { storeApi, storeKeys, useStoreOrder } from "./api";
 import { deliveryLabel } from "@/features/orders/api";
 import { onlinePaymentNote, payPath } from "@/features/orders/online-payment";
 import { addressLine } from "./address";
+import { MyOrderProblems } from "./problems";
 import { useStore } from "./store-state";
 import { RiderPanel } from "./tracking";
 
@@ -304,6 +305,7 @@ export function StoreOrderPage({ id }: { id: string }) {
           </CardContent>
         </Card>
       </div>
+      <MyOrderProblems order={data} />
       <OrderActions orderId={data.id} status={data.status} number={data.number} />
     </div>
   );

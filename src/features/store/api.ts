@@ -22,7 +22,7 @@ import { api } from "@/lib/api";
 import { trackingInterval } from "./model";
 
 /** Store requests never carry a back-office branch header: the branch is in the query. */
-const NO_BRANCH = { branchId: null } as const;
+export const NO_BRANCH = { branchId: null } as const;
 
 export const storeKeys = {
   all: ["store"] as const,

@@ -1,16 +1,7 @@
 import { expect, test } from "@playwright/test";
-import type { OrderDto, OrderProblemDto } from "@supershop/shared";
-import {
-  apiLogMark,
-  apiOf,
-  doorCodeAfter,
-  PIXEL_PNG,
-  productWithStock,
-  requirePassword,
-  shopperSignIn,
-  signIn,
-  uuidv7,
-} from "./helpers";
+import type { OrderProblemDto } from "@supershop/shared";
+import { deliveredOrder } from "./delivered-order";
+import { apiOf, PIXEL_PNG, requirePassword, shopperSignIn, signIn, uuidv7 } from "./helpers";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
@@ -21,11 +12,9 @@ import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flo
 test.skip(({ isMobile }) => isMobile, "Runs once; one delivered order is enough");
 test.beforeEach(requirePassword);
 
-const FEE_PAISA = 3_000;
 const ORDERED_MILLI = 3_000;
 const REPORTED_MILLI = 2_000;
 const MISSING_MILLI = 1_000;
-const STAMP_DIGITS = 6;
 const CREATED = 201;
 const REPORTS = 2;
 
@@ -35,48 +24,8 @@ test("a reported problem is approved for fewer units, another is rejected", asyn
 }) => {
   test.setTimeout(LONG_TEST_MS);
   await signIn(page);
-  const { api, variantId, branchId } = await productWithStock(page, { online: true });
-  if (!branchId) throw new Error("The owner has no branch");
-  const me = await api.get<{ user: { id: string } }>("/auth/me");
-  const stamp = String(Date.now()).slice(-STAMP_DIGITS);
-  const area = `E2E problem ${stamp}`;
-  const phone = `01744${stamp}`;
-  await api.put("/settings/online.enabled", { value: true, branchId });
-  await api.put("/settings/online.riderCashLimitPaisa", { value: 0, branchId });
-  await api.post("/delivery-zones", {
-    id: uuidv7(),
-    branchId,
-    name: area,
-    areas: [area],
-    postcodes: [],
-    feePaisa: FEE_PAISA,
-    minOrderPaisa: 0,
-  });
-  const placed = await api.post<OrderDto>("/orders", {
-    id: uuidv7(),
-    branchId,
-    source: "phone",
-    customer: { phone, name: "E2E Problem" },
-    fulfilment: "delivery",
-    speed: "next_day",
-    address: { line: "House 4", area },
-    paymentMethod: "cod",
-    lines: [{ variantId, qtyMilli: ORDERED_MILLI }],
-  });
-  await api.post(`/orders/${placed.id}/confirm`, {});
-  await api.post(`/orders/${placed.id}/start-picking`, {});
-  await api.post(`/orders/${placed.id}/pick`, {
-    lines: placed.items.map((item) => ({ itemId: item.id, pickedMilli: item.qtyMilli })),
-  });
-  await api.post(`/orders/${placed.id}/pack`, {});
-  await api.post(`/orders/${placed.id}/assign`, { userId: me.user.id });
-  const sent = apiLogMark();
-  await api.post(`/orders/${placed.id}/dispatch`, {});
-  const code = await doorCodeAfter(sent, phone);
-  const out = await api.get<OrderDto>(`/orders/${placed.id}`);
-  await api.post(`/orders/${placed.id}/deliver`, { codCollectedPaisa: out.codDuePaisa, otp: code });
-  const itemId = placed.items[0]?.id;
-  if (!itemId) throw new Error("The order has no item");
+  const { placed, phone, item } = await deliveredOrder(page, ORDERED_MILLI);
+  const itemId = item.id;
 
   // The customer reports two broken units with a photo, then one missing unit.
   const customer = await browser.newContext();
