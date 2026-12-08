@@ -1,9 +1,10 @@
+import { E_RECEIPT_CHANNELS } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import { channelRows, moveChannel, toggleChannel } from "./channel-order";
 
 describe("e-receipt channel order", () => {
   it("lists the used channels in order, then the rest", () => {
-    expect(channelRows(["sms", "whatsapp"])).toEqual([
+    expect(channelRows(["sms", "whatsapp"], E_RECEIPT_CHANNELS)).toEqual([
       { channel: "sms", used: true },
       { channel: "whatsapp", used: true },
       { channel: "email", used: false },

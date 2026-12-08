@@ -19,6 +19,7 @@ describe("kindOf", () => {
     expect(kindOf("credit.limitReviewMonths", 6)).toBe("number");
     expect(kindOf("credit.repaymentBankAccount", null)).toBe("bankAccount");
     expect(kindOf("payments.banglaQrSettlementAccountId", null)).toBe("settlementAccount");
+    expect(kindOf("payments.payLinkChannels", ["whatsapp", "sms"])).toBe("payLinkChannels");
     expect(kindOf("credit.repaymentMinPaisa", 10_000)).toBe("money");
     expect(kindOf("credit.remoteRepayment", true)).toBe("boolean");
     expect(kindOf("credit.autoDebit", true)).toBe("boolean");

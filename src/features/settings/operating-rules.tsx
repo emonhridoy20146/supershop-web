@@ -1,6 +1,9 @@
 "use client";
 
 import {
+  E_RECEIPT_CHANNELS,
+  PAY_LINK_CHANNELS,
+  type PayLinkChannel,
   formatPercentBp,
   formatQty,
   milliQty,
@@ -88,6 +91,7 @@ import { CONFIG_ERRORS, CONFIG_SETTINGS, configSummary, type ConfigKind } from "
 import { TicketSlaEditor } from "./ticket-sla";
 import { TICKET_SLA_ERROR, ticketSlaSummary } from "./ticket-sla-model";
 import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
+import { PAY_LINK_CHANNEL_LABELS } from "@/features/orders/pay-link-model";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
@@ -193,6 +197,7 @@ type Kind =
   | "courierAllowed"
   | "district"
   | "channels"
+  | "payLinkChannels"
   | "accountTypes"
   | "bankAccount"
   | "settlementAccount"
@@ -288,6 +293,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "inventory.productionPlanning") return "productionPlanning";
   if (key === "sales.ticketSlaHours") return "ticketSla";
   if (key === "receipt.eReceiptChannels") return "channels";
+  if (key === "payments.payLinkChannels") return "payLinkChannels";
   if (key === "credit.monthInvoiceAccountTypes") return "accountTypes";
   if (key === "credit.repaymentBankAccount") return "bankAccount";
   if (key === "payments.banglaQrSettlementAccountId") return "settlementAccount";
@@ -342,6 +348,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "courierAllowed",
   "district",
   "channels",
+  "payLinkChannels",
   "accountTypes",
   "bankAccount",
   "settlementAccount",
@@ -544,6 +551,10 @@ function show(setting: SettingDto, value: unknown) {
       ? types.map((type) => CREDIT_ACCOUNT_TYPE_LABELS[type]).join(", ")
       : "No account type";
   }
+  if (kind === "payLinkChannels")
+    return (value as PayLinkChannel[])
+      .map((channel) => PAY_LINK_CHANNEL_LABELS[channel])
+      .join(" → ");
   if (kind === "channels")
     return (value as EReceiptChannel[])
       .map((channel) => E_RECEIPT_CHANNEL_LABELS[channel])
@@ -775,6 +786,22 @@ function SettingRow({
               <ChannelsEditor
                 id={id}
                 value={structured as EReceiptChannel[]}
+                all={E_RECEIPT_CHANNELS}
+                labels={E_RECEIPT_CHANNEL_LABELS}
+                legend="E-receipt channels, in the order tried"
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "payLinkChannels" ? (
+              <ChannelsEditor
+                id={id}
+                value={structured as PayLinkChannel[]}
+                all={PAY_LINK_CHANNELS}
+                labels={PAY_LINK_CHANNEL_LABELS}
+                legend="Payment link channels, in the order tried"
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

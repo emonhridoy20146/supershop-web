@@ -29,6 +29,7 @@ import {
   HandCoins,
   PackageCheck,
   PlayCircle,
+  Send,
   Truck,
   Undo2,
   XCircle,
@@ -43,6 +44,7 @@ import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import type { HeaderAction } from "@/components/page-header";
+import { canSendPayLink, PayLinkDialog } from "./pay-link-dialog";
 import { QtyInput } from "@/components/qty-input";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
@@ -194,6 +196,7 @@ export function StaffOrderPage({ id }: { id: string }) {
     "assign" | "deliver" | "cancel" | "return" | "request-return" | "book" | null
   >(null);
   const [coldOpen, setColdOpen] = useState(false);
+  const [sendingLink, setSendingLink] = useState(false);
   const parcelActions = bookingActions(order.data?.status ?? "", order.data?.courier ?? null, can);
   const crumbs = [{ label: "Online orders", href: "/online-orders" }];
 
@@ -249,6 +252,11 @@ export function StaffOrderPage({ id }: { id: string }) {
       destructive: action === "cancel" || action === "return",
       disabled: step.isPending,
     }));
+  // PAY-12 (D-204): the pay link goes again while the order waits for its payment.
+  const linkAction: HeaderAction[] =
+    can("order.manage") && canSendPayLink(data)
+      ? [{ label: "Send the pay link", icon: Send, onSelect: () => setSendingLink(true) }]
+      : [];
   const ForwardIcon = forward ? ACTION_ICONS[forward] : null;
   const bookLabel = data.courier ? "Book again" : "Book courier";
 
@@ -356,7 +364,7 @@ export function StaffOrderPage({ id }: { id: string }) {
             </Button>
           ) : undefined
         }
-        actions={others}
+        actions={[...linkAction, ...others]}
         tabs={[
           {
             value: "items",
@@ -452,6 +460,7 @@ export function StaffOrderPage({ id }: { id: string }) {
           setDialog(null);
         }}
       />
+      {sendingLink ? <PayLinkDialog order={data} onClose={() => setSendingLink(false)} /> : null}
       <Dialog
         open={dialog === "request-return"}
         onOpenChange={(open) => setDialog(open ? "request-return" : null)}

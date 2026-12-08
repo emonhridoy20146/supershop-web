@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { apiOf, openCounter, requirePassword, signIn, uuidv7 } from "./helpers";
+import {
+  apiOf,
+  declineLoyaltyOffer,
+  openCounter,
+  requirePassword,
+  signIn,
+  uuidv7,
+} from "./helpers";
 
 /**
  * Phase 3 exit check (docs/PROGRESS.md): 200 mixed bills — a promotion, a weighed VAT-exempt
@@ -224,7 +231,8 @@ test("200 mixed bills reconcile with an independent calculation", async ({ page 
         await page.keyboard.press("F3");
         await page.getByLabel("Mobile number or customer code").fill(phone);
         await page.getByRole("button", { name: "Find" }).click();
-        await expect(page.getByText(/is on the bill/)).toBeVisible();
+        await expect(page.getByText(/is on the bill/).first()).toBeVisible();
+        await declineLoyaltyOffer(page);
       }
       // Pay opens once the counter has priced the bill (with the customer's prices, if any).
       await expect(page.getByRole("button", { name: /^Pay/ })).toBeEnabled();

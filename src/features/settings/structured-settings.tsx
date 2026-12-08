@@ -35,8 +35,6 @@ import {
   type BanglaQrMerchant,
   type RepaymentBankAccount,
   type PaymentGateway,
-  E_RECEIPT_CHANNEL_LABELS,
-  type EReceiptChannel,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
@@ -140,21 +138,28 @@ export function MethodsEditor({
 }
 
 /** POS-33 (D-195): the e-receipt channels, tried in this order until one sends. */
-export function ChannelsEditor({
+export function ChannelsEditor<C extends string>({
   id,
   value,
   onChange,
   disabled,
+  all,
+  labels,
+  legend,
 }: {
   id: string;
-  value: readonly EReceiptChannel[];
-  onChange: (value: EReceiptChannel[]) => void;
+  value: readonly C[];
+  onChange: (value: C[]) => void;
   disabled?: boolean;
+  /** Every channel, and how each reads. */
+  all: readonly C[];
+  labels: Readonly<Record<C, string>>;
+  legend: string;
 }) {
   return (
     <fieldset id={id} className="flex w-full flex-col gap-1">
-      <legend className="sr-only">E-receipt channels, in the order tried</legend>
-      {channelRows(value).map((row, index) => (
+      <legend className="sr-only">{legend}</legend>
+      {channelRows(value, all).map((row, index) => (
         <div
           key={row.channel}
           className="flex min-h-11 items-center justify-between gap-2 rounded-md px-2 text-sm hover:bg-accent/50"
@@ -166,7 +171,7 @@ export function ChannelsEditor({
               onCheckedChange={(next) => onChange(toggleChannel(value, row.channel, next === true))}
             />
             {row.used ? `${index + 1}. ` : ""}
-            {E_RECEIPT_CHANNEL_LABELS[row.channel]}
+            {labels[row.channel]}
           </label>
           {row.used ? (
             <span className="flex gap-1">
@@ -174,7 +179,7 @@ export function ChannelsEditor({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Try ${E_RECEIPT_CHANNEL_LABELS[row.channel]} earlier`}
+                aria-label={`Try ${labels[row.channel]} earlier`}
                 disabled={disabled || index === 0}
                 onClick={() => onChange(moveChannel(value, row.channel, -1))}
               >
@@ -184,7 +189,7 @@ export function ChannelsEditor({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Try ${E_RECEIPT_CHANNEL_LABELS[row.channel]} later`}
+                aria-label={`Try ${labels[row.channel]} later`}
                 disabled={disabled || index === value.length - 1}
                 onClick={() => onChange(moveChannel(value, row.channel, 1))}
               >

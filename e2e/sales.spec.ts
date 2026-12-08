@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  declineLoyaltyOffer,
   openCounter,
   password,
   productWithStock,
@@ -88,7 +89,8 @@ test("credit sale at the POS → collection in the back office", async ({ page }
   await page.keyboard.press("F3");
   await page.getByLabel("Mobile number or customer code").fill(phone);
   await page.getByRole("button", { name: "Find" }).click();
-  await expect(page.getByText(/is on the bill/)).toBeVisible();
+  await expect(page.getByText(/is on the bill/).first()).toBeVisible();
+  await declineLoyaltyOffer(page);
 
   await page.keyboard.press("F12");
   await page.getByRole("radio", { name: /Credit/ }).click();

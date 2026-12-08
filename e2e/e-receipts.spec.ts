@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openCounter, productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
+import {
+  declineLoyaltyOffer,
+  openCounter,
+  productWithStock,
+  requirePassword,
+  signIn,
+  uuidv7,
+} from "./helpers";
 
 /**
  * POS-33, POS-27 (D-195): the e-receipt from the counter through the customer display's QR page,
@@ -158,7 +165,8 @@ test("part of the change is kept in the customer's wallet and shows on the bill 
   await page.keyboard.press("F3");
   await page.getByLabel("Mobile number or customer code").fill(phone);
   await page.getByRole("button", { name: "Find" }).click();
-  await expect(page.getByText("is on the bill", { exact: false })).toBeVisible();
+  await expect(page.getByText("is on the bill", { exact: false }).first()).toBeVisible();
+  await declineLoyaltyOffer(page);
   await page.keyboard.press("F12");
   await page.locator("#pos-pay-amount").fill("70");
   await page.getByRole("button", { name: "Add payment" }).click();

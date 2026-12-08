@@ -410,3 +410,13 @@ export async function smsLinkAfter(from: number, phone: string, prefix: string):
   if (!found) throw new Error(`No ${prefix} link for ${phone} in ${apiLog()}`);
   return found;
 }
+
+/**
+ * POS-36 (D-200): attaching a customer who is not in the loyalty programme keeps the customer
+ * dialog open to offer them a place. Specs that only want the customer on the bill decline it.
+ */
+export async function declineLoyaltyOffer(page: Page): Promise<void> {
+  const notNow = page.getByRole("button", { name: "Not now" });
+  if (await notNow.isVisible()) await notNow.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
