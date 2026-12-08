@@ -108,6 +108,14 @@ test("a dispute recorded, answered and lost, and the acquirer's file that takes 
     await expect(page.getByRole("heading", { name: "Payment disputes" })).toBeVisible();
     await expect(page.getByText(caseReference).first()).toBeVisible({ timeout: ROUND_TRIP_MS });
 
+    // The payment's own page lists it under Disputes.
+    await page.goto(`/payments/online/intents/${intent.id}`);
+    await page.getByRole("tab", { name: "Disputes" }).click({ timeout: FIRST_LOAD_MS });
+    const ofPayment = page.getByRole("list", { name: "Disputes" });
+    await expect(ofPayment.getByRole("link")).toHaveCount(1, { timeout: ROUND_TRIP_MS });
+    await expect(ofPayment).toContainText(caseReference);
+    await expect(ofPayment).toContainText("Lost");
+
     // The acquirer's file: the payment, and the chargeback debit for what was lost.
     const csv = [
       "Transaction ID,Amount,Fee,Type",

@@ -55,7 +55,7 @@ import {
   type RefundForm,
 } from "./model";
 import { disputable } from "./dispute-model";
-import { OpenDisputeDialog } from "./disputes";
+import { DisputesOfIntent, OpenDisputeDialog } from "./disputes";
 import { DetailList, IntentStatus, RefundStatus } from "./shared-ui";
 
 const ANY = "any";
@@ -632,6 +632,11 @@ export function OnlinePaymentPage({ id }: { id: string }) {
             value: "refunds",
             label: `Refunds (${intent.refunds.length})`,
             content: <RefundsOfIntent refunds={intent.refunds} />,
+          },
+          {
+            value: "disputes",
+            label: "Disputes",
+            content: <DisputesOfIntent intentId={intent.id} />,
           },
         ]}
         timeline={{ entityType: "payment_intent", entityId: intent.id }}

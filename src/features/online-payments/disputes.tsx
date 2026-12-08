@@ -14,6 +14,7 @@ import {
   type PaymentDisputeStatus,
   type PaymentIntentDto,
 } from "@supershop/shared";
+import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { FileText, Gavel, MessageSquareReply, ShieldAlert, X } from "lucide-react";
 import Link from "next/link";
@@ -47,6 +48,7 @@ import { useSession } from "@/features/auth/session";
 import { errorMessage, fieldErrorsOf, useAllBranches } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
+import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { onlinePaymentKeys, useDispute, useOnlinePaymentMutation } from "./api";
 import {
@@ -821,5 +823,55 @@ export function DisputePage({ id }: { id: string }) {
       {answering ? <RespondDialog dispute={dispute} onClose={() => setAnswering(false)} /> : null}
       {resolving ? <ResolveDialog dispute={dispute} onClose={() => setResolving(false)} /> : null}
     </>
+  );
+}
+
+// On the payment ------------------------------------------------------------------------------
+
+const PAYMENT_DISPUTES_MAX = 100;
+
+/** PAY-11: the disputes raised on one payment, on its page. */
+export function DisputesOfIntent({ intentId }: { intentId: string }) {
+  const query = useQuery({
+    queryKey: [...onlinePaymentKeys.disputes, "of-intent", intentId],
+    queryFn: () =>
+      api.get<PaymentDisputeDto[]>("/online-payments/disputes", {
+        query: { intentId, pageSize: PAYMENT_DISPUTES_MAX, sort: "-openedOn" },
+      }),
+  });
+  if (query.isPending) return <PageSkeleton rows={2} />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.data.length === 0)
+    return (
+      <EmptyState
+        icon={ShieldAlert}
+        title="No disputes"
+        description="Chargebacks the acquirer or the gateway raise on this payment show here."
+      />
+    );
+  return (
+    <ul className="flex flex-col divide-y rounded-lg border" aria-label="Disputes">
+      {query.data.map((dispute) => (
+        <li key={dispute.id}>
+          <Link
+            href={`${DISPUTES}/${dispute.id}`}
+            className="flex flex-wrap items-center justify-between gap-2 p-3 hover:bg-accent"
+          >
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-mono text-sm font-medium break-all">
+                {dispute.caseReference}
+              </span>
+              <span className="text-xs">
+                {PAYMENT_DISPUTE_REASON_LABELS[dispute.reason]} · <Deadline dispute={dispute} />
+              </span>
+            </span>
+            <span className="flex items-center gap-2">
+              <DisputeStatus status={dispute.status} />
+              <Money value={paisa(dispute.amountPaisa)} />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
