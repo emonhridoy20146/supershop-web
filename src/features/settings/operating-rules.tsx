@@ -34,6 +34,8 @@ import {
   type PaymentGateway,
   COURIER_PROVIDER_LABELS,
   type CourierProvider,
+  CREDIT_ACCOUNT_TYPE_LABELS,
+  type CreditAccountType,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, RotateCcw } from "lucide-react";
@@ -77,6 +79,7 @@ import {
   GatewaysEditor,
   QrMerchantEditor,
   ConfigFieldsEditor,
+  AccountTypesEditor,
 } from "./structured-settings";
 import { CONFIG_ERRORS, CONFIG_SETTINGS, configSummary, type ConfigKind } from "./config-fields";
 import { TicketSlaEditor } from "./ticket-sla";
@@ -186,6 +189,7 @@ type Kind =
   | "courierAllowed"
   | "district"
   | "channels"
+  | "accountTypes"
   | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
@@ -249,6 +253,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "inventory.productionPlanning") return "productionPlanning";
   if (key === "sales.ticketSlaHours") return "ticketSla";
   if (key === "receipt.eReceiptChannels") return "channels";
+  if (key === "credit.monthInvoiceAccountTypes") return "accountTypes";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -300,6 +305,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "courierAllowed",
   "district",
   "channels",
+  "accountTypes",
   "forecasting",
   "assortmentRules",
   "scoreWeights",
@@ -485,6 +491,12 @@ export function settingLabel(text: string): string {
 function show(setting: SettingDto, value: unknown) {
   const kind = kindOf(setting.key, setting.defaultValue);
   if (kind === "boolean") return value ? "On" : "Off";
+  if (kind === "accountTypes") {
+    const types = value as CreditAccountType[];
+    return types.length > 0
+      ? types.map((type) => CREDIT_ACCOUNT_TYPE_LABELS[type]).join(", ")
+      : "No account type";
+  }
   if (kind === "channels")
     return (value as EReceiptChannel[])
       .map((channel) => E_RECEIPT_CHANNEL_LABELS[channel])
@@ -688,6 +700,16 @@ function SettingRow({
               <CourierAllowedEditor
                 id={id}
                 value={structured as CourierAllowableReason[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "accountTypes" ? (
+              <AccountTypesEditor
+                id={id}
+                value={structured as CreditAccountType[]}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

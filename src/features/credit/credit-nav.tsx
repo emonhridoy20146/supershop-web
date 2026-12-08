@@ -1,10 +1,25 @@
 "use client";
 
-import { AlarmClock, ChartNoAxesColumn, HandCoins, ShieldHalf, WalletCards } from "lucide-react";
+import {
+  AlarmClock,
+  ChartNoAxesColumn,
+  HandCoins,
+  ReceiptText,
+  ScanSearch,
+  ShieldHalf,
+  WalletCards,
+} from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
-const OTHER = ["/credit/collections", "/credit/ageing", "/credit/overdue", "/credit/provisions"];
+const OTHER = [
+  "/credit/collections",
+  "/credit/ageing",
+  "/credit/overdue",
+  "/credit/provisions",
+  "/credit/limit-review",
+  "/credit/month-invoices",
+];
 
 const TABS: readonly SectionTab[] = [
   {
@@ -18,6 +33,8 @@ const TABS: readonly SectionTab[] = [
   { href: "/credit/collections", label: "Collections", icon: HandCoins },
   { href: "/credit/overdue", label: "Overdue", icon: AlarmClock },
   { href: "/credit/ageing", label: "Ageing", icon: ChartNoAxesColumn },
+  { href: "/credit/limit-review", label: "Limit review", icon: ScanSearch },
+  { href: "/credit/month-invoices", label: "Monthly invoices", icon: ReceiptText },
 ];
 
 export function CreditNav() {

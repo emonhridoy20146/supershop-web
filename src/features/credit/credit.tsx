@@ -81,6 +81,9 @@ import {
   type CreditScope,
 } from "./credit-scope";
 import { StatementPdfButton, WriteOffForm } from "./reports";
+import { AccountLimitReview } from "./limit-review";
+import { AccountMonthInvoices } from "./month-invoices";
+import { limitChangeReason } from "./limit-review-model";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 const creditKeys = {
@@ -535,19 +538,27 @@ export function CreditAccountsList() {
 
 type Editing = "terms" | "scope" | "limit" | "status" | "opening" | "adjust" | null;
 
+interface LimitPreset {
+  readonly limitPaisa: number;
+  readonly reason: string;
+}
+
 function AccountDialog({
   account,
   kind,
+  preset,
   onClose,
 }: {
   account: CreditAccountDto;
   kind: Exclude<Editing, null>;
+  /** CRD-21: a limit review suggestion being applied. */
+  preset?: LimitPreset | null;
   onClose: () => void;
 }) {
   const { can } = useSession();
   const mutation = useCreditMutation();
   const [id] = useState(() => uuidv7());
-  const [limit, setLimit] = useState<Paisa | null>(paisa(account.limitPaisa));
+  const [limit, setLimit] = useState<Paisa | null>(paisa(preset?.limitPaisa ?? account.limitPaisa));
   const [terms, setTerms] = useState(String(account.termsDays));
   const [grace, setGrace] = useState(String(account.graceDays));
   const [scope, setScope] = useState<CreditScope>(() => scopeOf(account));
@@ -558,7 +569,7 @@ function AccountDialog({
   const [direction, setDirection] = useState<"debit" | "credit">("debit");
   const [dueDate, setDueDate] = useState("");
   const [reference, setReference] = useState("");
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(preset?.reason ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const today = businessDateOf(new Date());
@@ -1099,6 +1110,7 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
   const [editing, setEditing] = useState<Editing>(null);
   const [shown, setShown] = useState<Exclude<Editing, null>>("limit");
   const [dialogKey, setDialogKey] = useState(0);
+  const [preset, setPreset] = useState<LimitPreset | null>(null);
   const [writingOff, setWritingOff] = useState(false);
   const account = useQuery({
     queryKey: creditKeys.account(customerId),
@@ -1111,7 +1123,8 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
     enabled: account.isError,
   });
   const crumbs = [{ label: "Credit", href: "/credit" }];
-  const open = (kind: Exclude<Editing, null>) => {
+  const open = (kind: Exclude<Editing, null>, limitPreset: LimitPreset | null = null) => {
+    setPreset(limitPreset);
     setShown(kind);
     setDialogKey((key) => key + 1);
     setEditing(kind);
@@ -1316,6 +1329,18 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                     Customer page
                   </Link>
                 </p>
+                <AccountLimitReview
+                  customerId={data.customer.id}
+                  onApply={
+                    can("credit.limit.update")
+                      ? (review) =>
+                          open("limit", {
+                            limitPaisa: review.suggestedLimitPaisa,
+                            reason: limitChangeReason(review),
+                          })
+                      : undefined
+                  }
+                />
                 <h2 className="text-base font-semibold">Limit history</h2>
                 <LimitHistory account={data} />
               </div>
@@ -1323,6 +1348,11 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
           },
           { value: "bills", label: "Bills", content: <OpenItems account={data} /> },
           { value: "statement", label: "Statement", content: <Statement account={data} /> },
+          {
+            value: "month-invoices",
+            label: "Monthly invoices",
+            content: <AccountMonthInvoices account={data} />,
+          },
         ]}
         timeline={{ entityType: "credit_account", entityId: data.customer.id }}
       />
@@ -1332,6 +1362,7 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
             key={dialogKey}
             account={data}
             kind={shown}
+            preset={preset}
             onClose={() => setEditing(null)}
           />
         </DialogContent>

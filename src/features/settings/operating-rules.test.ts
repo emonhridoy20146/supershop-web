@@ -15,6 +15,8 @@ describe("kindOf", () => {
     expect(kindOf("loyalty.enabled", false)).toBe("boolean");
     expect(kindOf("loyalty.consentRequired", true)).toBe("boolean");
     expect(kindOf("sms.guardianAge", 18)).toBe("number");
+    expect(kindOf("credit.monthInvoiceAccountTypes", ["institutional"])).toBe("accountTypes");
+    expect(kindOf("credit.limitReviewMonths", 6)).toBe("number");
     expect(kindOf("sales.cashRoundingStepPaisa", 100)).toBe("choice");
     expect(kindOf("pos.scaleBarcodeValue", "weight")).toBe("choice");
     expect(kindOf("inventory.replenishFromWarehouseId", "")).toBe("warehouse");

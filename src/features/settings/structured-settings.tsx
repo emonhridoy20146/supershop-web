@@ -1,6 +1,9 @@
 "use client";
 
 import {
+  CREDIT_ACCOUNT_TYPE_LABELS,
+  CREDIT_ACCOUNT_TYPES,
+  type CreditAccountType,
   PAYMENT_ACCOUNT_METHODS,
   PAYMENT_METHOD_LABELS,
   COUNTER_PAYMENT_METHODS,
@@ -52,6 +55,44 @@ import { CONFIG_FIELDS, configTexts, configValue, type ConfigKind } from "./conf
 import { SelectControl } from "./form-controls";
 
 /** ORG-07: which payment methods the counters take; cash always. */
+/** CRD-23: the credit account types given a monthly consolidated invoice; none is allowed. */
+export function AccountTypesEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: readonly CreditAccountType[];
+  onChange: (value: CreditAccountType[]) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <fieldset id={id} className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+      <legend className="sr-only">Account types given a monthly invoice</legend>
+      {CREDIT_ACCOUNT_TYPES.map((type) => (
+        <label
+          key={type}
+          className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent/50"
+        >
+          <Checkbox
+            checked={value.includes(type)}
+            disabled={disabled}
+            onCheckedChange={(next) =>
+              onChange(
+                next === true
+                  ? CREDIT_ACCOUNT_TYPES.filter((entry) => entry === type || value.includes(entry))
+                  : value.filter((entry) => entry !== type),
+              )
+            }
+          />
+          {CREDIT_ACCOUNT_TYPE_LABELS[type]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export function MethodsEditor({
   id,
   value,
