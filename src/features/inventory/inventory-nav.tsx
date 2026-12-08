@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   MapPin,
   PackageOpen,
+  Scale,
   SlidersHorizontal,
   Tags,
 } from "lucide-react";
@@ -42,6 +43,12 @@ const TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
   { href: "/inventory/locations", label: "Locations", icon: MapPin, anyOf: ["stock.view"] },
   { href: "/inventory/planogram", label: "Planogram", icon: LayoutGrid, anyOf: ["product.view"] },
   { href: "/inventory/shelf-labels", label: "Shelf labels", icon: Tags, anyOf: ["esl.manage"] },
+  {
+    href: "/inventory/label-scales",
+    label: "Label scales",
+    icon: Scale,
+    anyOf: ["label_scale.manage", "label_scale.sync"],
+  },
 ];
 
 export function InventoryNav() {

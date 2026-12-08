@@ -18,7 +18,17 @@ import {
   type ProductStatus,
   type VariantDto,
 } from "@supershop/shared";
-import { Barcode, Boxes, MoreHorizontal, Pencil, Plus, Star, Tags, Trash2 } from "lucide-react";
+import {
+  Barcode,
+  Boxes,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Scale,
+  Star,
+  Tags,
+  Trash2,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -44,6 +54,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useSession } from "@/features/auth/session";
+import { PluDetailsDialog } from "@/features/label-scales/plu-details-dialog";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { formatPercent } from "@/lib/format";
@@ -755,7 +767,7 @@ export function StatusDialog({
 
 // The tab ---------------------------------------------------------------------------------------
 type Open =
-  | { kind: "edit" | "barcode" | "pack" | "status"; variant: VariantDto }
+  | { kind: "edit" | "barcode" | "pack" | "status" | "scale-label"; variant: VariantDto }
   | { kind: "remove-barcode"; variant: VariantDto; barcode: BarcodeDto }
   | null;
 
@@ -801,6 +813,8 @@ export function VariantsTab({ product, canEdit }: { product: ProductDto; canEdit
   const mutation = useProductMutation(product.id);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<Open>(null);
+  const { can } = useSession();
+  const canScale = can("label_scale.manage");
   const unitCode = product.baseUnit.code;
   const variants = [...product.variants].sort(
     (left, right) =>
@@ -886,7 +900,7 @@ export function VariantsTab({ product, canEdit }: { product: ProductDto; canEdit
                     </div>
                   ) : null}
                 </dl>
-                {canEdit ? (
+                {canEdit || (canScale && variant.scaleCode) ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -898,11 +912,13 @@ export function VariantsTab({ product, canEdit }: { product: ProductDto; canEdit
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => setOpen({ kind: "edit", variant })}>
-                        <Pencil aria-hidden />
-                        Edit name, MRP, attributes
-                      </DropdownMenuItem>
-                      {variant.isDefault ? null : (
+                      {canEdit ? (
+                        <DropdownMenuItem onSelect={() => setOpen({ kind: "edit", variant })}>
+                          <Pencil aria-hidden />
+                          Edit name, MRP, attributes
+                        </DropdownMenuItem>
+                      ) : null}
+                      {!canEdit || variant.isDefault ? null : (
                         <DropdownMenuItem
                           onSelect={() =>
                             quick(
@@ -919,10 +935,20 @@ export function VariantsTab({ product, canEdit }: { product: ProductDto; canEdit
                           Make default
                         </DropdownMenuItem>
                       )}
-                      <DropdownMenuItem onSelect={() => setOpen({ kind: "status", variant })}>
-                        <Tags aria-hidden />
-                        Change status
-                      </DropdownMenuItem>
+                      {canEdit ? (
+                        <DropdownMenuItem onSelect={() => setOpen({ kind: "status", variant })}>
+                          <Tags aria-hidden />
+                          Change status
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canScale && variant.scaleCode ? (
+                        <DropdownMenuItem
+                          onSelect={() => setOpen({ kind: "scale-label", variant })}
+                        >
+                          <Scale aria-hidden />
+                          Scale label
+                        </DropdownMenuItem>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
@@ -1067,6 +1093,9 @@ export function VariantsTab({ product, canEdit }: { product: ProductDto; canEdit
       ) : null}
       {open?.kind === "pack" ? (
         <AddPackDialog product={product} variant={open.variant} onClose={() => setOpen(null)} />
+      ) : null}
+      {open?.kind === "scale-label" ? (
+        <PluDetailsDialog variant={open.variant} onClose={() => setOpen(null)} />
       ) : null}
       {open?.kind === "status" ? (
         <StatusDialog
