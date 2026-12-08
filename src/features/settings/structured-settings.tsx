@@ -1193,9 +1193,12 @@ const NEW_QR_MERCHANT: BanglaQrMerchant = {
   merchantName: "",
   city: "",
   callback: true,
+  subMerchantId: null,
 };
 
-type QrTextField = Exclude<keyof BanglaQrMerchant, "callback">;
+const SUB_MERCHANT_MAX = 25;
+
+type QrTextField = Exclude<keyof BanglaQrMerchant, "callback" | "subMerchantId">;
 
 const QR_FIELDS: readonly {
   key: QrTextField;
@@ -1279,6 +1282,24 @@ export function QrMerchantEditor({
                 <span className="text-xs text-muted-foreground">{field.hint}</span>
               </label>
             ))}
+            <label className="flex flex-col gap-1 text-sm">
+              Outlet (sub-merchant) id
+              <Input
+                value={value.subMerchantId ?? ""}
+                maxLength={SUB_MERCHANT_MAX}
+                autoComplete="off"
+                disabled={disabled}
+                className="font-mono"
+                onChange={(event) =>
+                  set({
+                    subMerchantId: event.target.value.trim() === "" ? null : event.target.value,
+                  })
+                }
+              />
+              <span className="text-xs text-muted-foreground">
+                From the acquirer, when this outlet shares the business&apos;s merchant account
+              </span>
+            </label>
           </div>
           <label className="flex min-h-11 items-start gap-3 text-sm">
             <Switch

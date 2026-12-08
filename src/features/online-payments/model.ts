@@ -273,8 +273,14 @@ export const LINE_MATCH_TONES: Readonly<Record<LineMatch, Tone>> = {
   unmatched: "destructive",
   amount_mismatch: "destructive",
   duplicate: "warning",
+  // PAY-11 (D-203): paid to another outlet's sub-merchant; a dispute's debit matched.
+  outlet_mismatch: "destructive",
+  dispute: "info",
 };
 
 /** A line the gateway paid that our records do not explain. */
 export const isException = (match: LineMatch): boolean =>
-  match === "unmatched" || match === "amount_mismatch" || match === "duplicate";
+  match === "unmatched" ||
+  match === "amount_mismatch" ||
+  match === "duplicate" ||
+  match === "outlet_mismatch";

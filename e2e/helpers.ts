@@ -379,3 +379,34 @@ export async function shopperSignIn(shopper: Page, phone: string) {
     timeout: SHOPPER_SIGN_IN_MS,
   });
 }
+
+const SMS_POLLS = 40;
+const SMS_POLL_MS = 250;
+
+/**
+ * The path of the newest link to `prefix` (e.g. "/st/") that the development SMS provider sent to
+ * a mobile after `from`. In "[dev SMS to +8801712345678] … http://localhost:3100/st/Ab_9-x …" the
+ * link is "/st/Ab_9-x".
+ */
+export async function smsLinkAfter(from: number, phone: string, prefix: string): Promise<string> {
+  const last10 = phone.replace(/\D/g, "").slice(-10);
+  const reads = Array.from({ length: SMS_POLLS }, (_, index) => index);
+  const found = await reads.reduce<Promise<string | null>>(async (earlier, index) => {
+    const known = await earlier;
+    if (known) return known;
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, SMS_POLL_MS));
+    const text = readFileSync(apiLog()).subarray(from).toString("utf8");
+    const links = text
+      .split("\n")
+      .filter((line) => line.startsWith("[dev SMS to ") && line.includes(last10))
+      .flatMap((line) =>
+        line
+          .split(/\s+/)
+          .filter((word) => word.includes(prefix))
+          .map((word) => new URL(word).pathname),
+      );
+    return links.at(-1) ?? null;
+  }, Promise.resolve(null));
+  if (!found) throw new Error(`No ${prefix} link for ${phone} in ${apiLog()}`);
+  return found;
+}

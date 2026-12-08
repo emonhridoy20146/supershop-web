@@ -92,8 +92,7 @@ test("a playlist is made in the back office, plays on the display, and is counte
   await page.getByLabel("Until day").fill(today());
   await page.getByRole("button", { name: "Create playlist" }).click();
   await page.waitForURL(
-    (url) =>
-      url.pathname.startsWith("/marketing/display-ads/") && !url.pathname.endsWith("/new"),
+    (url) => url.pathname.startsWith("/marketing/display-ads/") && !url.pathname.endsWith("/new"),
     { timeout: ROUND_TRIP_MS },
   );
   const playlistId = page.url().split("/").pop() ?? "";

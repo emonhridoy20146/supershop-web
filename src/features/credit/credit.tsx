@@ -31,6 +31,7 @@ import {
   Pencil,
   Plus,
   Scale,
+  Send,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -84,6 +85,7 @@ import { StatementPdfButton, WriteOffForm } from "./reports";
 import { AccountLimitReview } from "./limit-review";
 import { AccountMonthInvoices } from "./month-invoices";
 import { AccountMandates } from "./mandates";
+import { AccountOnlinePayments, SendStatementForm } from "./remote-history";
 import { AccountTransferClaims } from "./transfer-claims";
 import { limitChangeReason } from "./limit-review-model";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -1114,6 +1116,7 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
   const [dialogKey, setDialogKey] = useState(0);
   const [preset, setPreset] = useState<LimitPreset | null>(null);
   const [writingOff, setWritingOff] = useState(false);
+  const [sendingStatement, setSendingStatement] = useState(false);
   const account = useQuery({
     queryKey: creditKeys.account(customerId),
     queryFn: () => api.get<CreditAccountDto>(`/credit-accounts/${customerId}`),
@@ -1211,6 +1214,15 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                   icon: HandCoins,
                   onSelect: () =>
                     router.push(`/credit/collections/new?customer=${data.customer.id}`),
+                },
+              ]
+            : []),
+          ...(can("credit.collect")
+            ? [
+                {
+                  label: "Send statement link",
+                  icon: Send,
+                  onSelect: () => setSendingStatement(true),
                 },
               ]
             : []),
@@ -1365,6 +1377,15 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
             label: "Auto-debit",
             content: <AccountMandates customerId={data.customer.id} />,
           },
+          ...(can("payment_gateway.view")
+            ? [
+                {
+                  value: "online-payments",
+                  label: "Online payments",
+                  content: <AccountOnlinePayments customerId={data.customer.id} />,
+                },
+              ]
+            : []),
         ]}
         timeline={{ entityType: "credit_account", entityId: data.customer.id }}
       />
@@ -1377,6 +1398,16 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
             preset={preset}
             onClose={() => setEditing(null)}
           />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={sendingStatement} onOpenChange={setSendingStatement}>
+        <DialogContent>
+          {sendingStatement ? (
+            <SendStatementForm
+              customerId={data.customer.id}
+              onClose={() => setSendingStatement(false)}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
       <Dialog open={writingOff} onOpenChange={setWritingOff}>

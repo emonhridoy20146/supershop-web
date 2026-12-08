@@ -1,8 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type {
-  CampaignEffectivenessRowDto,
-  PromotionEffectivenessRowDto,
-} from "@supershop/shared";
+import type { CampaignEffectivenessRowDto, PromotionEffectivenessRowDto } from "@supershop/shared";
 import { apiOf, requirePassword, signIn } from "./helpers";
 import { FIRST_LOAD_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
@@ -38,7 +35,10 @@ test("the owner reads promotion and campaign results", async ({ page }) => {
   // The index card's link, whose name starts with its title then its description.
   // https://regex101.com/?regex=%5EPromotion%20results&testString=Promotion%20results%20What%20each%20promotion%20cost
   // "Promotion results What each…" matches; "Campaign results" does not.
-  await page.getByRole("link", { name: /^Promotion results/ }).last().click();
+  await page
+    .getByRole("link", { name: /^Promotion results/ })
+    .last()
+    .click();
   await expect(page.getByRole("heading", { name: "Promotion results" })).toBeVisible();
 
   const promotions = await api.get<PromotionEffectivenessRowDto[]>(

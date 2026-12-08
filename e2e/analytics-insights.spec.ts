@@ -41,7 +41,10 @@ test("the owner reads the insight reports", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Insights", exact: true })).toBeVisible({
     timeout: FIRST_LOAD_MS,
   });
-  await page.getByRole("link", { name: /^Loss prevention/ }).last().click();
+  await page
+    .getByRole("link", { name: /^Loss prevention/ })
+    .last()
+    .click();
 
   // Loss prevention per till, then one till's indicators.
   await expect(page.getByRole("heading", { name: "Loss prevention" })).toBeVisible();
@@ -56,7 +59,10 @@ test("the owner reads the insight reports", async ({ page }) => {
   );
   const till = loss.rows[0];
   if (!till) throw new Error("No till sold in the last 30 days");
-  await page.getByRole("button", { name: till.subject.name }).first().click({ timeout: ROUND_TRIP_MS });
+  await page
+    .getByRole("button", { name: till.subject.name })
+    .first()
+    .click({ timeout: ROUND_TRIP_MS });
   const detail = page.getByRole("dialog", { name: till.subject.name });
   await expect(detail.getByText("Bills voided after payment")).toBeVisible();
   await expect(detail.getByText(`${till.bills.toLocaleString("en-US")} bills`)).toBeVisible();
@@ -72,7 +78,9 @@ test("the owner reads the insight reports", async ({ page }) => {
   const lfl = await api.get<LikeForLikeDto>(
     `/analytics/like-for-like?from=${from}&to=${to}&compare=previous_period`,
   );
-  await page.goto(`/analytics/insights/like-for-like?from=${from}&to=${to}&compare=previous_period`);
+  await page.goto(
+    `/analytics/insights/like-for-like?from=${from}&to=${to}&compare=previous_period`,
+  );
   // The table's last row, "Total ৳1,234.00 …" (not a branch row).
   // https://regex101.com/?regex=%5ETotal&testString=Total%20%E0%A7%B31%2C234.00
   await expect(page.getByRole("row", { name: /^Total/ })).toContainText(
@@ -98,9 +106,9 @@ test("the owner reads the insight reports", async ({ page }) => {
   ).toBeVisible({ timeout: ROUND_TRIP_MS });
   await page.getByRole("link", { name: "Customer cohorts" }).click();
   await expect(
-    page.getByRole("table", { name: "Share of each cohort buying again, by month" }).or(
-      page.getByText("No customers yet"),
-    ),
+    page
+      .getByRole("table", { name: "Share of each cohort buying again, by month" })
+      .or(page.getByText("No customers yet")),
   ).toBeVisible({ timeout: ROUND_TRIP_MS });
   await page.getByRole("link", { name: "Customers at risk" }).click();
   await expect(page.getByRole("heading", { name: "Customers at risk" })).toBeVisible();

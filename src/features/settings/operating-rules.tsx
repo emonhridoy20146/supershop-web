@@ -387,6 +387,7 @@ const QR_FIELD_LABELS: Readonly<Record<string, string>> = {
   mcc: "Category code",
   merchantName: "Merchant name",
   city: "City",
+  subMerchantId: "Outlet (sub-merchant) id",
 };
 
 /** The value typed in the editor, as the setting stores it; an error message when it is not valid. */

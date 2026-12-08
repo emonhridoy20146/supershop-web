@@ -57,10 +57,9 @@ test("the owner reads the cash-flow statement and the cash forecast", async ({ p
     `/cash-flow/statement?from=${from}&to=${to}`,
   );
   await page.goto(`/accounting/cash-flow?from=${from}&to=${to}`);
-  await expect(figure(page, "Cash at the start")).toContainText(
-    shownTaka(statement.openingPaisa),
-    { timeout: ROUND_TRIP_MS },
-  );
+  await expect(figure(page, "Cash at the start")).toContainText(shownTaka(statement.openingPaisa), {
+    timeout: ROUND_TRIP_MS,
+  });
   await expect(figure(page, "Cash at the end")).toContainText(shownTaka(statement.closingPaisa));
   const operating = statement.sections.find((section) => section.activity === "operating");
   await expect(figure(page, "Operating activities")).toContainText(
@@ -85,9 +84,7 @@ test("the owner reads the cash-flow statement and the cash forecast", async ({ p
     timeout: ROUND_TRIP_MS,
   });
   await expect(figure(page, `In ${AHEAD} days`)).toContainText(shownTaka(forecast.closingPaisa));
-  await expect(figure(page, "Lowest point")).toContainText(
-    shownTaka(forecast.lowest.balancePaisa),
-  );
+  await expect(figure(page, "Lowest point")).toContainText(shownTaka(forecast.lowest.balancePaisa));
   // One row a day, plus the header row.
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(forecast.buckets.length + 1);
 });

@@ -118,9 +118,9 @@ test("the planner runs the forecast, plans an event and reads the classes", asyn
   // The address carries the threshold: "minLiftBp=30000", not "minLiftBp=20000".
   // https://regex101.com/?regex=minLiftBp%3D30000&testString=%3FminLiftBp%3D30000
   await expect(page).toHaveURL(/minLiftBp=30000/);
-  await expect(
-    page.getByRole("table").or(page.getByText("No pairs match")).first(),
-  ).toBeVisible({ timeout: ROUND_TRIP_MS });
+  await expect(page.getByRole("table").or(page.getByText("No pairs match")).first()).toBeVisible({
+    timeout: ROUND_TRIP_MS,
+  });
 });
 
 test("the ABC limits are changed on the rules page", async ({ page }) => {
@@ -140,15 +140,16 @@ test("the ABC limits are changed on the rules page", async ({ page }) => {
     await bShare.fill("50");
     await rules.getByRole("button", { name: "Save" }).click();
     await expect(
-      rules.getByText("4–52 weeks; A from 10 to 99 % with B above it; X from 5 to 200 % with Y above it"),
+      rules.getByText(
+        "4–52 weeks; A from 10 to 99 % with B above it; X from 5 to 200 % with Y above it",
+      ),
     ).toBeVisible();
     await bShare.fill("96");
     await rules.getByRole("button", { name: "Save" }).click();
     await expect
       .poll(async () => {
         const saved = await api.get<{ key: string; value: AssortmentRules }[]>("/settings");
-        return saved.find((setting) => setting.key === "inventory.assortmentRules")?.value
-          .bShareBp;
+        return saved.find((setting) => setting.key === "inventory.assortmentRules")?.value.bShareBp;
       })
       .toBe(B_SHARE_BP);
   } finally {

@@ -1,5 +1,14 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { apiOf, PIXEL_PNG, requirePassword, shopperSignIn, signIn, uuidv7 } from "./helpers";
+import {
+  apiLogMark,
+  apiOf,
+  PIXEL_PNG,
+  requirePassword,
+  shopperSignIn,
+  signIn,
+  smsLinkAfter,
+  uuidv7,
+} from "./helpers";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
@@ -8,6 +17,7 @@ import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flo
  * transfer claim with its receipt that staff verify; a claim staff reject; the public pages'
  * unknown states and the settings on the rules page. CRD-20 (D-202): bKash auto-debit set up
  * through the development fake agreement page, stopped by the customer and cancelled by staff.
+ * D-203: staff send the statement link now; the customer pays from it without signing in.
  */
 test.beforeEach(requirePassword);
 
@@ -266,4 +276,70 @@ test("bKash auto-debit: set up, stopped by the customer, cancelled by staff", as
     timeout: FIRST_LOAD_MS,
   });
   await shopper.close();
+});
+
+test("the statement link sent by staff: pay, transfer claim and auto-debit", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(LONG_TEST_MS);
+  const stamp = Date.now();
+  const name = `E2E link ${stamp}`;
+  const phone = `0161${String(stamp).slice(-(PHONE_DIGITS - 1))}`;
+  const customerId = await customerOwing(page, name, phone, DUES_PAISA);
+
+  // Staff send the link from the account page.
+  await page.goto(`/credit/${customerId}`);
+  await page.getByRole("button", { name: "Send statement link" }).click({ timeout: FIRST_LOAD_MS });
+  const send = page.getByRole("dialog");
+  await expect(send.getByLabel("To")).toHaveValue(dhakaDate(0));
+  const from = apiLogMark();
+  await send.getByRole("button", { name: "Send SMS" }).click();
+  await expect(page.getByText("Statement link sent to")).toBeVisible({ timeout: ROUND_TRIP_MS });
+  const link = await smsLinkAfter(from, phone, "/st/");
+
+  // The customer opens it without signing in.
+  const visitor = await browser.newContext();
+  const customer = await visitor.newPage();
+  await customer.goto(link);
+  await expect(customer.getByRole("heading", { name: "Your credit statement" })).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  await expect(customer.getByRole("heading", { name: "Pay your dues" })).toBeVisible();
+  await expect(customer.getByText("Attach the receipt")).toBeHidden();
+  await customer.getByLabel("Amount").fill("250");
+  await customer.getByRole("button", { name: "Pay ৳250.00" }).click();
+  await customer.waitForURL((url) => url.pathname === "/repay/result", {
+    timeout: ROUND_TRIP_MS,
+  });
+  await expect(customer.getByText("৳250.00 is taken off your dues.")).toBeVisible({
+    timeout: ROUND_TRIP_MS,
+  });
+
+  // Back on the link: the balance, a transfer claim (no receipt from a link) and auto-debit.
+  await customer.goto(link);
+  await expect(customer.getByText("৳1,750.00").first()).toBeVisible({ timeout: FIRST_LOAD_MS });
+  await customer.getByRole("button", { name: "I have sent a transfer" }).click();
+  const claim = customer.getByRole("dialog");
+  await expect(claim.getByText("Attach the receipt")).toBeHidden();
+  await claim.getByLabel("Sent from (bank)").fill("Islami Bank");
+  await claim.getByLabel("Transaction reference").fill(`LINK${stamp}`);
+  await claim.getByRole("button", { name: "Send" }).click();
+  await expect(
+    customer
+      .getByRole("region", { name: "Your recent payments" })
+      .getByText("Waiting for the shop to check"),
+  ).toBeVisible({ timeout: ROUND_TRIP_MS });
+  await customer.getByRole("button", { name: "Set up with bKash" }).click();
+  await customer.waitForURL((url) => url.pathname === "/repay/auto-debit", {
+    timeout: ROUND_TRIP_MS,
+  });
+  await expect(customer.getByText("Auto-debit is on")).toBeVisible({ timeout: ROUND_TRIP_MS });
+  await visitor.close();
+
+  // The staff sees the online payment on the account.
+  await page.goto(`/credit/${customerId}?tab=online-payments`);
+  await expect(
+    page.getByRole("list", { name: "Online payments" }).getByText("Paid", { exact: true }),
+  ).toBeVisible({ timeout: FIRST_LOAD_MS });
 });

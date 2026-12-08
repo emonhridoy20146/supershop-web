@@ -120,9 +120,11 @@ test("a funded offer shows the funder's share on the bill and takes it back on a
         response.url().endsWith("/api/v1/sales") && response.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Complete sale", exact: false }).click();
-    const sale = ((await (await saleResponse).json()) as {
-      data: { id: string; lines: { id: string }[] };
-    }).data;
+    const sale = (
+      (await (await saleResponse).json()) as {
+        data: { id: string; lines: { id: string }[] };
+      }
+    ).data;
 
     await page.goto(`/sales/${sale.id}`);
     await page.getByRole("tab", { name: "Payments" }).click({ timeout: FIRST_LOAD_MS });
@@ -171,7 +173,9 @@ test("a funder claim covers closed days and the books square per funder", async 
   await page.getByRole("option", { name }).click();
 
   // Today is still open: the claim must end yesterday at the latest.
-  await dialog.locator("#claim-to").fill(new Date(Date.now() + DHAKA_OFFSET_MS).toISOString().slice(0, DATE_LENGTH));
+  await dialog
+    .locator("#claim-to")
+    .fill(new Date(Date.now() + DHAKA_OFFSET_MS).toISOString().slice(0, DATE_LENGTH));
   await dialog.getByRole("button", { name: "Make claim" }).click();
   await expect(dialog.getByText("A claim covers closed days", { exact: false })).toBeVisible();
 
