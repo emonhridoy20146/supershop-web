@@ -32,6 +32,7 @@ import { ApiError, api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { AllocationPlanEditor } from "./allocation-editor";
 import { allocationKeys, useAllocationMutation } from "./allocations";
+import { lineUnit, qtyWithUnit } from "./proposal-model";
 import {
   ALLOCATION_PLANS,
   ALLOCATION_STATUS_STYLE,
@@ -95,7 +96,9 @@ function BranchesTab({ plan }: { plan: AllocationPlanDto }) {
                     {line.variant.sku}
                   </span>
                 </span>
-                <span className="shrink-0 tabular-nums">{qtyText(line.qtyMilli)}</span>
+                <span className="shrink-0 tabular-nums">
+                  {qtyWithUnit(line.qtyMilli, lineUnit(line.variant, line.qtyMilli))}
+                </span>
               </li>
             ))}
           </ul>
@@ -133,7 +136,7 @@ function SkusTab({ plan }: { plan: AllocationPlanDto }) {
               </TableCell>
             ))}
             <TableCell className="text-right font-medium tabular-nums">
-              {qtyText(skuTotal(sku))}
+              {qtyWithUnit(skuTotal(sku), lineUnit(sku.variant, skuTotal(sku)))}
             </TableCell>
           </TableRow>
         ))}

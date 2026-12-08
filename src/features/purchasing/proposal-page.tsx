@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  formatQty,
   milliQty,
   ORDER_PROPOSAL_EXCEPTION_LABELS,
   paisa,
@@ -45,16 +44,16 @@ import {
   dailyText,
   DECISION_STYLE,
   exceptionTone,
+  lineUnit,
   ORDER_PROPOSALS,
   ordersToMake,
   PROPOSAL_STATUS_STYLE,
+  qtyWithUnit,
   quantitySteps,
 } from "./proposal-model";
 import { proposalKeys, useProposalMutation } from "./proposals";
 
-const qty = (value: number) => formatQty(milliQty(value));
 const ORDERS = "/purchasing/orders";
-const MILLI_PER_UNIT = 1000;
 
 /** PUR-14 (D-193): one proposal — the flagged lines first, then convert to purchase orders. */
 export function OrderProposalPage({ id }: { id: string }) {
@@ -237,6 +236,8 @@ export function OrderProposalPage({ id }: { id: string }) {
 function ProposalLine({ line, onDecide }: { line: OrderProposalLineDto; onDecide?: () => void }) {
   const decision = DECISION_STYLE[line.decision];
   const changed = line.finalQtyMilli !== null && line.finalQtyMilli !== line.proposedQtyMilli;
+  const unit = lineUnit(line.variant, line.proposedQtyMilli);
+  const qty = (value: number) => qtyWithUnit(value, unit);
   return (
     <li className="flex flex-col gap-3 rounded-md border p-3 text-sm sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -350,6 +351,8 @@ function DecisionForm({
   onDone: () => void;
 }) {
   const mutation = useProposalMutation();
+  const unit = lineUnit(line.variant, line.proposedQtyMilli);
+  const qty = (value: number) => qtyWithUnit(value, unit);
   const [amount, setAmount] = useState<MilliQty | null>(
     milliQty(line.finalQtyMilli ?? line.proposedQtyMilli),
   );
@@ -409,8 +412,8 @@ function DecisionForm({
           id="decision-qty"
           value={amount}
           onChange={setAmount}
-          unit="units"
-          allowsFraction={line.proposedQtyMilli % MILLI_PER_UNIT !== 0}
+          unit={unit.unitCode}
+          allowsFraction={unit.allowsFraction}
         />
       </Field>
       <Field id="decision-note" label="Note" hint="Optional: why, for the next buyer">

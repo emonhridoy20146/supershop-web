@@ -198,6 +198,11 @@ export function StoreOrderPage({ id }: { id: string }) {
                     <span className="text-muted-foreground">
                       × {formatQty(milliQty(item.qtyMilli))}
                     </span>
+                    {item.substitute ? (
+                      <span className="block text-xs text-muted-foreground">
+                        Sent instead: {item.substitute.name}
+                      </span>
+                    ) : null}
                     {item.substitution && item.substitution !== data.substitutionPreference ? (
                       <span className="block text-xs text-muted-foreground">
                         If it runs out:{" "}

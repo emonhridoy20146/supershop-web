@@ -114,7 +114,14 @@ export const ALLOCATION_STATUS_STYLE: Readonly<
 };
 
 export interface PlanSku {
-  readonly variant: { readonly id: string; readonly sku: string; readonly name: string };
+  readonly variant: {
+    readonly id: string;
+    readonly sku: string;
+    readonly name: string;
+    /** The base unit and how it is sold, when the API sent them. */
+    readonly unitCode?: string;
+    readonly saleType?: string;
+  };
   /** Quantity per destination branch id. */
   readonly split: Readonly<Record<string, number>>;
 }

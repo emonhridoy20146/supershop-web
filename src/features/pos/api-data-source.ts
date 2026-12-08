@@ -189,10 +189,8 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
         const capture = await call(api.post<ReceiptCaptureDto>("/pos/receipt-captures", { id }));
         return {
           capture,
-          // The web serves the QR page at /rc/<token> (/c/ is the storefront's categories).
-          url: capture.token
-            ? new URL(`/rc/${capture.token}`, window.location.origin).toString()
-            : null,
+          // The page the display's QR opens, as the API names it (/rc/<token>).
+          url: capture.path ? new URL(capture.path, window.location.origin).toString() : null,
         };
       },
       getCapture: (id) => call(api.get<ReceiptCaptureDto>(`/pos/receipt-captures/${id}`)),

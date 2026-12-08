@@ -65,6 +65,15 @@ describe("reportableItems", () => {
   it("keeps delivered lines with units left", () => {
     expect(reportableItems(order).map((item) => item.id)).toEqual(["i1", "i2"]);
   });
+  it("names what was sent instead", () => {
+    const swapped = {
+      ...order,
+      items: items.map((item) =>
+        item.id === "i1" ? { ...item, substitute: { variantId: "v9", name: "Duck eggs" } } : item,
+      ),
+    };
+    expect(reportableItems(swapped)[0]?.name).toBe("Duck eggs (sent instead of Eggs)");
+  });
   it("is empty before delivery", () => {
     expect(reportableItems({ ...order, status: "out_for_delivery" })).toEqual([]);
   });

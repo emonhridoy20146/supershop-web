@@ -105,3 +105,32 @@ export function ordersToMake(
     lines.filter((line) => isOrdered(line) && line.supplier).map((line) => line.supplier?.id),
   ).size;
 }
+
+const MILLI_PER_UNIT = 1000;
+
+/** How a line's quantities are counted: its base unit, and whether fractions are allowed. */
+export interface LineUnit {
+  readonly unitCode: string;
+  readonly allowsFraction: boolean;
+}
+
+/**
+ * The unit of a proposal or allocation line's variant. Pieces are whole; weighed and measured
+ * goods take decimals (07 §2). Lines from before the API sent the unit read their quantity.
+ */
+export function lineUnit(
+  variant: { readonly unitCode?: string; readonly saleType?: string },
+  qtyMilli: number,
+): LineUnit {
+  return {
+    unitCode: variant.unitCode ?? "units",
+    allowsFraction: variant.saleType
+      ? variant.saleType !== "piece"
+      : qtyMilli % MILLI_PER_UNIT !== 0,
+  };
+}
+
+/** "12 pcs", "1.500 kg". */
+export function qtyWithUnit(qtyMilli: number, unit: LineUnit): string {
+  return `${formatQty(milliQty(qtyMilli))} ${unit.unitCode}`;
+}

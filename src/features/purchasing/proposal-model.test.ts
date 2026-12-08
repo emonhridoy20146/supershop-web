@@ -6,7 +6,9 @@ import {
   dailyText,
   exceptionTone,
   isOrdered,
+  lineUnit,
   ordersToMake,
+  qtyWithUnit,
   quantitySteps,
 } from "./proposal-model";
 
@@ -141,5 +143,27 @@ describe("convertBlocker and ordersToMake", () => {
         { decision: "rejected", supplier: null },
       ]),
     ).toBe("No accepted line with a supplier is left to order");
+  });
+});
+
+describe("lineUnit", () => {
+  const WHOLE = 12_000;
+  const PART = 1_500;
+  it("takes the variant's unit and sale type", () => {
+    expect(lineUnit({ unitCode: "kg", saleType: "weight" }, WHOLE)).toEqual({
+      unitCode: "kg",
+      allowsFraction: true,
+    });
+    expect(lineUnit({ unitCode: "pcs", saleType: "piece" }, WHOLE)).toEqual({
+      unitCode: "pcs",
+      allowsFraction: false,
+    });
+  });
+  it("reads the quantity when the unit is not sent", () => {
+    expect(lineUnit({}, PART)).toEqual({ unitCode: "units", allowsFraction: true });
+    expect(lineUnit({}, WHOLE).allowsFraction).toBe(false);
+  });
+  it("says the quantity with its unit", () => {
+    expect(qtyWithUnit(PART, { unitCode: "kg", allowsFraction: true })).toBe("1.500 kg");
   });
 });

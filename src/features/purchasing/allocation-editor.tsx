@@ -26,6 +26,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api } from "@/lib/api";
 import { useAllocationMutation } from "./allocations";
+import { lineUnit, type LineUnit } from "./proposal-model";
 import {
   ALLOCATION_PLANS,
   allocationHref,
@@ -38,23 +39,14 @@ import {
 
 /** PUR-15 (D-194): write or change a draft allocation plan. */
 
-const MILLI = 1000;
 /** Days of sales the suggested split looks back over. */
 const SUGGEST_DAYS = 30;
 
-interface Unit {
-  readonly unitCode: string;
-  readonly allowsFraction: boolean;
-}
-
-/** Saved lines carry no unit: whole quantities read as pieces, others as weighed goods. */
-function guessedUnit(qtyMilli: number): Unit {
-  return { unitCode: "units", allowsFraction: qtyMilli % MILLI !== 0 };
-}
+type Unit = LineUnit;
 
 function unitsOf(plan: AllocationPlanDto | null): Record<string, Unit> {
   return Object.fromEntries(
-    (plan?.lines ?? []).map((line) => [line.variant.id, guessedUnit(line.qtyMilli)]),
+    (plan?.lines ?? []).map((line) => [line.variant.id, lineUnit(line.variant, line.qtyMilli)]),
   );
 }
 
@@ -226,7 +218,7 @@ export function AllocationPlanEditor({
             <SkuCard
               key={sku.variant.id}
               sku={sku}
-              unit={units[sku.variant.id] ?? guessedUnit(skuTotal(sku))}
+              unit={units[sku.variant.id] ?? lineUnit(sku.variant, skuTotal(sku))}
               sourceBranchId={sourceBranchId}
               destinations={destinations}
               onChange={(next) => setSku(sku.variant.id, next)}
@@ -359,7 +351,9 @@ function SkuCard({
             <QtyInput
               id={`qty-${sku.variant.id}-${branch.id}`}
               value={sku.split[branch.id] === undefined ? null : milliQty(sku.split[branch.id])}
-              onChange={(qty) => onChange({ ...sku, split: { ...sku.split, [branch.id]: qty ?? 0 } })}
+              onChange={(qty) =>
+                onChange({ ...sku, split: { ...sku.split, [branch.id]: qty ?? 0 } })
+              }
               unit={unit.unitCode}
               allowsFraction={unit.allowsFraction}
             />

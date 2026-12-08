@@ -39,7 +39,9 @@ export function reportableItems(order: Pick<StoreOrderDto, "status" | "items">):
       ? [
           {
             id: item.id,
-            name: item.name,
+            name: item.substitute
+              ? `${item.substitute.name} (sent instead of ${item.name})`
+              : item.name,
             unitPricePaisa: item.unitPricePaisa,
             reportableQtyMilli: item.reportableQtyMilli ?? 0,
             fresh: item.fresh ?? false,
