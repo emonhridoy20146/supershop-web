@@ -1,6 +1,12 @@
 "use client";
 
-import type { ForecastDetailDto, ForecastEventDto, ForecastRunResultDto } from "@supershop/shared";
+import type {
+  ForecastCalendarDto,
+  ForecastDetailDto,
+  ForecastEventDto,
+  ForecastRunResultDto,
+  StandardForecastEventKey,
+} from "@supershop/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -61,6 +67,60 @@ export function useForecastEventMutation() {
     update: useMutation({
       mutationFn: ({ id, body }: { id: string; body: object }) =>
         api.patch<ForecastEventDto>(`${FORECASTING}/events/${encodeURIComponent(id)}`, body),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+/** BIZ-11/12 (D-214): the event calendar for a window, with the promotions in it. */
+export function useForecastCalendar(from: string, to: string, branchId: string, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["forecasting", "calendar", from, to, branchId] as const,
+    queryFn: () =>
+      api.get<ForecastCalendarDto>(`${FORECASTING}/calendar`, {
+        query: { from, to, ...(branchId ? { branchId } : {}) },
+      }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Confirm or remove one cycle's dates, add the standard calendar, set a promotion's lift. */
+export function useCalendarMutation() {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all(
+      [forecastKeys.all, ["promotions"]].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
+  const datesPath = (id: string, cycle: string) =>
+    `${FORECASTING}/events/${encodeURIComponent(id)}/dates/${encodeURIComponent(cycle)}`;
+  return {
+    confirm: useMutation({
+      mutationFn: (input: {
+        id: string;
+        cycle: string;
+        body: { startsOn: string; endsOn: string; note: string | null };
+      }) => api.put<ForecastEventDto>(datesPath(input.id, input.cycle), input.body),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (input: { id: string; cycle: string }) =>
+        api.delete<ForecastEventDto>(datesPath(input.id, input.cycle)),
+      onSuccess: refresh,
+    }),
+    standard: useMutation({
+      mutationFn: (body: { keys: readonly StandardForecastEventKey[]; activate: boolean }) =>
+        api.post<ForecastEventDto[]>(`${FORECASTING}/events/standard`, body),
+      onSuccess: refresh,
+    }),
+    lift: useMutation({
+      mutationFn: (input: { promotionId: string; upliftBp: number | null }) =>
+        api.put<unknown>(
+          `${FORECASTING}/promotions/${encodeURIComponent(input.promotionId)}/lift`,
+          { upliftBp: input.upliftBp },
+        ),
       onSuccess: refresh,
     }),
   };

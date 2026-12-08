@@ -5,7 +5,7 @@ import { formatPercentBp } from "@supershop/shared";
  * SRM-06 supplier score weights). Each field is typed as text — a whole number or a percentage —
  * or turned on and off; the editor keeps what was typed and the schema judges the whole object.
  */
-export type ConfigFieldKind = "int" | "percent" | "switch";
+export type ConfigFieldKind = "int" | "signedInt" | "percent" | "switch";
 
 export interface ConfigField {
   readonly key: string;
@@ -28,6 +28,16 @@ export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>>
     { key: "horizonDays", label: "Days ahead", kind: "int" },
     { key: "promotionUpliftBp", label: "Lift on promotion days (%)", kind: "percent" },
     { key: "feedReorder", label: "Reorder suggestions use the forecast", kind: "switch" },
+    {
+      key: "hijriAdjustDays",
+      label: "Hijri dates: days to add for the local moon sighting (−2 to 2)",
+      kind: "signedInt",
+    },
+    {
+      key: "spikeFactor",
+      label: "A one-off spike: a day above this many times a usual day",
+      kind: "int",
+    },
   ],
   assortmentRules: [
     { key: "windowWeeks", label: "Weeks of sales", kind: "int" },
@@ -47,12 +57,17 @@ export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>>
     { key: "acceptMinutes", label: "Waiting to be picked (minutes)", kind: "int" },
     { key: "pickMinutes", label: "Picking (minutes)", kind: "int" },
     { key: "handoverMinutes", label: "Waiting for a rider (minutes)", kind: "int" },
-    { key: "scheduledLeadMinutes", label: "Slot orders: clock starts before (minutes)", kind: "int" },
+    {
+      key: "scheduledLeadMinutes",
+      label: "Slot orders: clock starts before (minutes)",
+      kind: "int",
+    },
   ],
 };
 
 export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
-  forecasting: "2–52 weeks of history, 7–90 days ahead, and a promotion lift of 0–500 %",
+  forecasting:
+    "2–52 weeks of history, 7–90 days ahead, a promotion lift of 0–500 %, a Hijri shift of −2 to 2 days and a spike factor of 2–10",
   assortmentRules:
     "4–52 weeks; A from 10 to 99 % with B above it; X from 5 to 200 % with Y above it",
   scoreWeights: "Each weight from 0 to 100 %, together 100 %",
@@ -76,6 +91,12 @@ export function configTexts(kind: ConfigKind, value: ConfigValue): Record<string
 /** A typed whole number: "12" is 12, "12.5" or "x" is not a number. */
 // https://regex101.com/?regex=%5E%5Cd%2B%24&testString=12
 const WHOLE = /^\d+$/;
+/**
+ * A typed whole number that may be negative: "-1", "2" and "+1" match; "1.5", "--1" and "x" do not.
+ * https://regex101.com/?regex=%5E%5B-%2B%E2%88%92%5D%3F%5Cd%2B%24&testString=-1
+ */
+const SIGNED_WHOLE = /^[-+−]?\d+$/u;
+const MINUS_SIGN = "−";
 
 /**
  * A percentage up to two decimals, as typed: "30", "7.5" or "150%"; not "-5", "7.555" or "x".
@@ -98,6 +119,10 @@ export function readPercentBp(text: string): number {
 
 function readField(field: ConfigField, text: string): number {
   if (field.kind === "int") return WHOLE.test(text.trim()) ? Number(text) : Number.NaN;
+  if (field.kind === "signedInt")
+    return SIGNED_WHOLE.test(text.trim())
+      ? Number(text.trim().replace(MINUS_SIGN, "-"))
+      : Number.NaN;
   return readPercentBp(text);
 }
 
@@ -117,12 +142,19 @@ export function configValue(
   );
 }
 
+/** "Hijri dates as computed", "Hijri dates +1 day", "Hijri dates −2 days". */
+export function hijriShiftText(days: number): string {
+  if (days === 0) return "Hijri dates as computed";
+  const size = Math.abs(days);
+  return `Hijri dates ${days > 0 ? "+" : MINUS_SIGN}${size} day${size === 1 ? "" : "s"}`;
+}
+
 /** One line for the rules list, e.g. "8 weeks · 28 days ahead · +30% on promotion · feeds reorder". */
 export function configSummary(kind: ConfigKind, value: ConfigValue): string {
   const number = (key: string) => Number(value[key] ?? 0);
   const percent = (key: string) => `${formatPercentBp(number(key))}%`;
   if (kind === "forecasting")
-    return `${number("lookbackWeeks")} weeks of history · ${number("horizonDays")} days ahead · +${percent("promotionUpliftBp")} on promotion · ${value.feedReorder ? "feeds reorder" : "reorder uses the sales average"}`;
+    return `${number("lookbackWeeks")} weeks of history · ${number("horizonDays")} days ahead · +${percent("promotionUpliftBp")} on promotion · ${value.feedReorder ? "feeds reorder" : "reorder uses the sales average"} · ${hijriShiftText(number("hijriAdjustDays"))} · spikes above ${number("spikeFactor")}×`;
   if (kind === "assortmentRules")
     return `${number("windowWeeks")} weeks · A to ${percent("aShareBp")}, B to ${percent("bShareBp")} of sales · X under ${percent("xCvBp")}, Y to ${percent("yCvBp")} variation`;
   if (kind === "darkStoreSla")

@@ -52,6 +52,14 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { channelRows, moveChannel, toggleChannel } from "./channel-order";
 import { CONFIG_FIELDS, configTexts, configValue, type ConfigKind } from "./config-fields";
+
+/** A signed number needs the minus key, which the numeric pads lack. */
+const CONFIG_INPUT_MODES = {
+  int: "numeric",
+  signedInt: "text",
+  percent: "decimal",
+  switch: "none",
+} as const;
 import { SelectControl } from "./form-controls";
 
 /** ORG-07: which payment methods the counters take; cash always. */
@@ -1457,7 +1465,7 @@ export function ConfigFieldsEditor({
           <label key={field.key} className="flex flex-col gap-1 text-sm">
             {field.label}
             <Input
-              inputMode={field.kind === "int" ? "numeric" : "decimal"}
+              inputMode={CONFIG_INPUT_MODES[field.kind]}
               value={texts[field.key] ?? ""}
               disabled={disabled}
               onChange={(event) => {

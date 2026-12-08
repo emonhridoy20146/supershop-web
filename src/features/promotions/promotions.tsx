@@ -15,6 +15,7 @@ import {
   type PromotionStatus,
   type SupplierDto,
 } from "@supershop/shared";
+import { PromotionForecastLift } from "@/features/analytics/forecast-calendar";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, CheckCircle2, Pencil, Plus, StopCircle, Tag, TicketPercent } from "lucide-react";
@@ -734,6 +735,9 @@ export function PromotionPage({ id }: { id: string }) {
               </>
             ),
           },
+          ...(can("forecast.view") && data.status !== "ended"
+            ? [{ label: "Forecast lift", value: <PromotionForecastLift promotion={data} /> }]
+            : []),
         ]}
         primaryAction={
           manage && data.status !== "ended" ? (
