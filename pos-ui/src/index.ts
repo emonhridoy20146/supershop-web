@@ -19,3 +19,4 @@ export { QrSvg } from "./ui/qr-svg";
 export * from "./e-receipt-model";
 export * from "./display-ads";
 export * from "./change-credit-model";
+export * from "./guardian-model";

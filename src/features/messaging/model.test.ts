@@ -89,6 +89,7 @@ describe("consent form", () => {
       source: "paper_form",
       noticeVersion: null,
       note: null,
+      guardian: null,
     });
     const one = consentBody(
       { ...emptyConsentForm(), channel: "whatsapp", source: "counter", noticeVersion: " v3 " },
@@ -97,6 +98,10 @@ describe("consent form", () => {
     );
     expect(one.channel).toBe("whatsapp");
     expect(one.noticeVersion).toBe("v3");
+    const guardian = { name: "Rahima Begum", phone: "01712345678", relationship: "mother" } as const;
+    expect(consentBody(emptyConsentForm("loyalty"), CUSTOMER, RECORD, guardian).guardian).toBe(
+      guardian,
+    );
     expect(EVERY_CHANNEL).toBe("all");
   });
 });

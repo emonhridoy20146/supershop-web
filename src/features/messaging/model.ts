@@ -14,6 +14,7 @@ import {
   type ConsentPurpose,
   type ConsentSource,
   type ConsentStateDto,
+  type Guardian,
   type MessageChannel,
   type MessageLogDto,
   type MessagingChannelDto,
@@ -122,7 +123,12 @@ export function consentProblems(form: ConsentForm): Partial<Record<keyof Consent
 
 const textOrNull = (value: string): string | null => value.trim() || null;
 
-export function consentBody(form: ConsentForm, customerId: string, id: string): RecordConsentBody {
+export function consentBody(
+  form: ConsentForm,
+  customerId: string,
+  id: string,
+  guardian: Guardian | null = null,
+): RecordConsentBody {
   return {
     id,
     customerId,
@@ -132,6 +138,7 @@ export function consentBody(form: ConsentForm, customerId: string, id: string): 
     source: form.source || "staff",
     noticeVersion: textOrNull(form.noticeVersion),
     note: textOrNull(form.note),
+    guardian,
   };
 }
 

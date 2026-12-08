@@ -13,6 +13,8 @@ import { geofenceOf } from "./structured-settings";
 describe("kindOf", () => {
   it("picks the editor from the key and default value", () => {
     expect(kindOf("loyalty.enabled", false)).toBe("boolean");
+    expect(kindOf("loyalty.consentRequired", true)).toBe("boolean");
+    expect(kindOf("sms.guardianAge", 18)).toBe("number");
     expect(kindOf("sales.cashRoundingStepPaisa", 100)).toBe("choice");
     expect(kindOf("pos.scaleBarcodeValue", "weight")).toBe("choice");
     expect(kindOf("inventory.replenishFromWarehouseId", "")).toBe("warehouse");

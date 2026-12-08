@@ -12,12 +12,22 @@ import {
   type ConsentPurpose,
   type CustomerConsentsDto,
 } from "@supershop/shared";
+import {
+  emptyGuardian,
+  guardianNeeded,
+  guardianOf,
+  guardianProblems,
+  guardianText,
+  isGuardianRequired,
+  type GuardianForm,
+} from "@supershop/pos-ui";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Field, FormError } from "@/components/form/field";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,6 +50,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
+import { GuardianFields } from "@/features/customers/guardian-fields";
 import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
@@ -77,23 +88,39 @@ function ConsentDialog({
   customerId,
   customerName,
   initial,
+  minor,
   onClose,
 }: {
   customerId: string;
   customerName: string;
   initial: ConsentForm;
+  /** CUS-13: under the guardian age today. */
+  minor: boolean;
   onClose: () => void;
 }) {
   const mutation = useMessagingMutation<CustomerConsentsDto>();
   const [id] = useState(uuidv7);
   const [form, setForm] = useState<ConsentForm>(initial);
+  const [guardian, setGuardian] = useState<GuardianForm>(emptyGuardian);
+  const [serverAsks, setServerAsks] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [guardianErrors, setGuardianErrors] = useState<Partial<Record<keyof GuardianForm, string>>>(
+    {},
+  );
+  const askGuardian = guardianNeeded(minor || serverAsks, form.action, form.purpose);
   const set = (patch: Partial<ConsentForm>) => setForm((current) => ({ ...current, ...patch }));
   const submit = () => {
     const problems = consentProblems(form);
-    if (Object.keys(problems).length > 0) return setErrors(problems);
+    const missing = askGuardian ? guardianProblems(guardian) : {};
+    setGuardianErrors(missing);
+    if (Object.keys(problems).length > 0 || Object.keys(missing).length > 0)
+      return setErrors(problems);
+    setErrors({});
     mutation.mutate(
-      { path: "/consents", body: consentBody(form, customerId, id) },
+      {
+        path: "/consents",
+        body: consentBody(form, customerId, id, askGuardian ? guardianOf(guardian) : null),
+      },
       {
         onSuccess: () => {
           toast.success(
@@ -102,6 +129,10 @@ function ConsentDialog({
           onClose();
         },
         onError: (failure) => {
+          if (isGuardianRequired(failure)) {
+            setServerAsks(true);
+            return setErrors({ form: errorMessage(failure) });
+          }
           const fields = fieldErrorsOf(failure);
           setErrors(Object.keys(fields).length > 0 ? fields : { form: errorMessage(failure) });
         },
@@ -127,6 +158,12 @@ function ConsentDialog({
               the earlier for the same purpose and channel.
             </DialogDescription>
           </DialogHeader>
+          {minor ? (
+            <Alert tone="warning" title="Under the guardian age">
+              A parent or guardian must give any consent other than order and delivery messages.
+              The customer can withdraw on their own.
+            </Alert>
+          ) : null}
           <Field id="consent-action" label="The customer">
             <SelectControl
               id="consent-action"
@@ -187,6 +224,14 @@ function ConsentDialog({
               invalid={Boolean(error("source"))}
             />
           </Field>
+          {askGuardian ? (
+            <GuardianFields
+              idPrefix="consent"
+              value={guardian}
+              onChange={setGuardian}
+              errors={guardianErrors}
+            />
+          ) : null}
           <Field
             id="consent-notice"
             label="Privacy notice version"
@@ -245,8 +290,15 @@ export function CustomerConsents({
   if (consents.isError)
     return <ErrorState error={consents.error} onRetry={() => void consents.refetch()} />;
   const rows = consentRows(consents.data.states);
+  const minor = consents.data.minor ?? false;
   return (
     <div className="flex flex-col gap-6">
+      {minor ? (
+        <Alert tone="warning" title="Under the guardian age">
+          {customerName} is younger than the guardian age. A &ldquo;yes&rdquo; to offers, profiling
+          or loyalty counts only when a parent or guardian gave it.
+        </Alert>
+      ) : null}
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-1.5">
@@ -356,6 +408,9 @@ export function CustomerConsents({
                   {event.recordedBy ? ` · by ${event.recordedBy.name}` : ""}
                   {event.noticeVersion ? ` · notice ${event.noticeVersion}` : ""}
                 </span>
+                {event.guardian ? (
+                  <span className="text-sm">{guardianText(event.guardian)}</span>
+                ) : null}
                 {event.note ? <span className="text-sm">{event.note}</span> : null}
               </li>
             ))}
@@ -367,6 +422,7 @@ export function CustomerConsents({
           customerId={customerId}
           customerName={customerName}
           initial={editing}
+          minor={minor}
           onClose={() => setEditing(null)}
         />
       ) : null}

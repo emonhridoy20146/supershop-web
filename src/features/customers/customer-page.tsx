@@ -243,6 +243,10 @@ function Overview({ customer }: { customer: CustomerDto }) {
             ? "Agrees to offers by SMS and email"
             : "No marketing messages"}
         </dd>
+        <dt className="text-muted-foreground">Loyalty</dt>
+        <dd>
+          {customer.loyaltyConsent ? "In the loyalty programme" : "Not in the loyalty programme"}
+        </dd>
         {customer.notes ? (
           <>
             <dt className="text-muted-foreground">Notes</dt>

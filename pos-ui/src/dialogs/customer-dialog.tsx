@@ -29,6 +29,7 @@ function CustomerDialogBody({
   const [found, setFound] = useState<CustomerDto | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  const [loyalty, setLoyalty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const canCreate = pos.source.session.can("customer.create");
@@ -77,7 +78,12 @@ function CustomerDialogBody({
     setPending(true);
     setError(null);
     try {
-      const customer = await pos.source.createCustomer({ id: uuidv7(), name: name.trim(), phone });
+      const customer = await pos.source.createCustomer({
+        id: uuidv7(),
+        name: name.trim(),
+        phone,
+        loyaltyConsent: loyalty,
+      });
       await attach(customer);
     } catch (failure) {
       setError(errorText(failure));
@@ -145,21 +151,37 @@ function CustomerDialogBody({
           <PosAlert tone="info">No customer has this number or code.</PosAlert>
           {canCreate && normalisePhone(query) ? (
             creating ? (
-              <PosField id="pos-new-customer-name" label="Name">
-                <PosInput
-                  id="pos-new-customer-name"
-                  autoFocus
-                  value={name}
-                  maxLength={120}
-                  onChange={(event) => setName(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      void create();
-                    }
-                  }}
-                />
-              </PosField>
+              <div className="flex flex-col gap-3">
+                <PosField id="pos-new-customer-name" label="Name">
+                  <PosInput
+                    id="pos-new-customer-name"
+                    autoFocus
+                    value={name}
+                    maxLength={120}
+                    onChange={(event) => setName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void create();
+                      }
+                    }}
+                  />
+                </PosField>
+                <label className="flex items-start gap-3 rounded-md border p-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-5 accent-primary"
+                    checked={loyalty}
+                    onChange={(event) => setLoyalty(event.target.checked)}
+                  />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">Joins the loyalty programme</span>
+                    <span className="text-muted-foreground">
+                      Tick only if the customer says yes: they earn points from this bill on.
+                    </span>
+                  </span>
+                </label>
+              </div>
             ) : (
               <PosButton size="lg" onClick={() => setCreating(true)}>
                 <UserPlus aria-hidden />

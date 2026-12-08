@@ -7,6 +7,13 @@ import {
   uuidv7,
   type CustomerDto,
 } from "@supershop/shared";
+import {
+  emptyGuardian,
+  guardianOf,
+  guardianProblems,
+  isGuardianRequired,
+  type GuardianForm,
+} from "@supershop/pos-ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,6 +28,8 @@ import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { changedValues } from "@/features/settings/form-values";
 import { ApiError } from "@/lib/api";
 import { useAllCustomerGroups, useCustomer, useCustomerMutation } from "./api";
+import { asksGuardian } from "./customer-form-model";
+import { GuardianFields } from "./guardian-fields";
 
 /** CUS-01: a customer's contact details; addresses are kept on the customer page. */
 function CustomerForm({ customer }: { customer?: CustomerDto }) {
@@ -36,6 +45,12 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
   const [birthDate, setBirthDate] = useState(current?.birthDate ?? "");
   const [groupId, setGroupId] = useState(current?.group?.id ?? "");
   const [consent, setConsent] = useState(current?.marketingConsent ?? false);
+  const [loyalty, setLoyalty] = useState(current?.loyaltyConsent ?? false);
+  const [guardian, setGuardian] = useState<GuardianForm>(emptyGuardian);
+  const [guardianErrors, setGuardianErrors] = useState<Partial<Record<keyof GuardianForm, string>>>(
+    {},
+  );
+  const [serverAsks, setServerAsks] = useState(false);
   const [notes, setNotes] = useState(current?.notes ?? "");
   const [addressLine, setAddressLine] = useState("");
   const [area, setArea] = useState("");
@@ -44,6 +59,16 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
   const [touched, setTouched] = useState(false);
   const [saved, setSaved] = useState(false);
   const touch = () => setTouched(true);
+  const needsGuardian = asksGuardian({
+    birthDate,
+    today: businessDateOf(new Date()),
+    serverAsks,
+    before: {
+      marketing: current?.marketingConsent ?? false,
+      loyalty: current?.loyaltyConsent ?? false,
+    },
+    now: { marketing: consent, loyalty },
+  });
 
   const submit = () => {
     const problems: Record<string, string> = {};
@@ -53,8 +78,10 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
       problems.phone = "Enter a Bangladeshi mobile number, e.g. 01712 345678";
     if (birthDate && !birthDateSchema.safeParse(birthDate).success)
       problems.birthDate = "Enter a date of birth in the past";
+    const missing = needsGuardian ? guardianProblems(guardian) : {};
     setErrors(problems);
-    if (Object.keys(problems).length > 0) return;
+    setGuardianErrors(missing);
+    if (Object.keys(problems).length > 0 || Object.keys(missing).length > 0) return;
     setFormError(null);
     const body = {
       name: name.trim(),
@@ -63,14 +90,21 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
       birthDate: birthDate || null,
       groupId: groupId || null,
       marketingConsent: consent,
+      loyaltyConsent: loyalty,
       notes: notes.trim() || null,
     };
+    const guardianBody = needsGuardian ? { guardian: guardianOf(guardian) } : {};
     const request = current
       ? {
           method: "patch" as const,
           path: `/customers/${current.id}`,
           body: {
-            ...changedValues(body, { ...current, groupId: current.group?.id ?? null }),
+            ...changedValues(body, {
+              ...current,
+              groupId: current.group?.id ?? null,
+              loyaltyConsent: current.loyaltyConsent ?? false,
+            }),
+            ...guardianBody,
             ifUnmodifiedSince: current.updatedAt,
           },
         }
@@ -80,6 +114,7 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
           body: {
             id,
             ...body,
+            ...guardianBody,
             addresses: addressLine.trim()
               ? [
                   {
@@ -104,6 +139,11 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
         router.push(`/customers/${id}`);
       },
       onError: (error) => {
+        if (isGuardianRequired(error)) {
+          setServerAsks(true);
+          setFormError("This customer is under the guardian age: enter the parent or guardian.");
+          return;
+        }
         if (error instanceof ApiError)
           setErrors(
             Object.fromEntries(
@@ -226,6 +266,31 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
             }}
           />
         </div>
+        <div className="md:col-span-2">
+          <SwitchRow
+            id="customer-loyalty"
+            label="Joins the loyalty programme"
+            description="Earns points on purchases. With the consent rule on, points need this."
+            checked={loyalty}
+            onCheckedChange={(value) => {
+              touch();
+              setLoyalty(value);
+            }}
+          />
+        </div>
+        {needsGuardian ? (
+          <div className="md:col-span-2">
+            <GuardianFields
+              idPrefix="customer"
+              value={guardian}
+              onChange={(value) => {
+                touch();
+                setGuardian(value);
+              }}
+              errors={guardianErrors}
+            />
+          </div>
+        ) : null}
         <Field id="customer-notes" label="Notes" className="md:col-span-2">
           <Textarea
             id="customer-notes"
