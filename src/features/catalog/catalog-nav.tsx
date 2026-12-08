@@ -5,6 +5,7 @@ import {
   BadgePercent,
   FileSpreadsheet,
   FolderTree,
+  History,
   Gavel,
   Layers,
   ListOrdered,
@@ -23,6 +24,7 @@ const MASTER_PATHS = [
   "/products/price-groups",
   "/products/price-rules",
   "/products/price-list",
+  "/products/price-changes",
   "/products/markdowns",
   "/products/import",
   "/products/labels",
@@ -49,6 +51,12 @@ const TABS: readonly (SectionTab & { anyOf?: readonly Permission[] })[] = [
     anyOf: ["product.view", "promotion.view"],
   },
   { href: "/products/price-list", label: "Price list", icon: ListOrdered, anyOf: ["product.view"] },
+  {
+    href: "/products/price-changes",
+    label: "Price changes",
+    icon: History,
+    anyOf: ["product.view"],
+  },
   {
     href: "/products/markdowns",
     label: "Near-expiry markdowns",

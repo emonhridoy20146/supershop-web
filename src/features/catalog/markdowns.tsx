@@ -42,6 +42,7 @@ import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { savedMessage, statusOf } from "./price-change-model";
 
 /** "3 days left", "Expires today", "1 day left". */
 export function daysLeftText(daysLeft: number): string {
@@ -77,8 +78,13 @@ function ApplyForm({ row, onDone }: { row: MarkdownSuggestionDto; onDone: () => 
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       },
       {
-        onSuccess: () => {
-          toast.success(`${row.variant.name} now sells for less at ${row.branch.code}`);
+        onSuccess: (saved) => {
+          toast.success(
+            savedMessage(
+              statusOf(saved) ?? "applied",
+              `${row.variant.name} now sells for less at ${row.branch.code}`,
+            ).text,
+          );
           onDone();
         },
         onError: (failure) => setError(errorMessage(failure)),

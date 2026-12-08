@@ -10,7 +10,6 @@ import {
   type MilliQty,
   type Paisa,
   type PriceChangeDto,
-  type PriceChangeStatus,
   type ProductDto,
   type VariantDto,
 } from "@supershop/shared";
@@ -23,7 +22,6 @@ import {
   ImageIcon,
   Store,
   Trash2,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -36,7 +34,7 @@ import { Money, Qty } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import { QtyInput } from "@/components/qty-input";
 import { EmptyState, ErrorState } from "@/components/states";
-import { StatusBadge, type Status } from "@/components/status-badge";
+import { StatusBadge } from "@/components/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -65,6 +63,17 @@ import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useProductMutation, useVariantBranch } from "./api";
+import {
+  changeNote,
+  emptyPriceText,
+  PRICE_CHANGES,
+  PRICE_STATUS,
+  PRICE_STATUS_LABEL,
+  savedMessage,
+  statusOf,
+  whereOf,
+} from "./price-change-model";
+import { PriceChangeActions } from "./price-changes";
 import { useAllPriceGroups } from "./price-groups";
 
 /** Q-VAT13 (D-159): a price under the Mushak-4.3 declaration in force was refused. */
@@ -332,8 +341,9 @@ function BranchSettingsFields({
             ...(data.updatedAt ? { ifUnmodifiedSince: data.updatedAt } : {}),
           },
         });
+      let waiting = false;
       if (priceChanged) {
-        await mutation.mutateAsync({
+        const saved = await mutation.mutateAsync({
           method: "post",
           path: "/price-changes",
           body: {
@@ -344,8 +354,13 @@ function BranchSettingsFields({
             reason: override === null ? "Branch price removed" : "Branch price set",
           },
         });
+        waiting = statusOf(saved) === "pending_approval";
       }
-      toast.success("Branch settings saved");
+      toast.success(
+        waiting
+          ? "Branch settings saved. The branch price waits for someone else to approve it."
+          : "Branch settings saved",
+      );
     } catch (error) {
       setBelowDeclared(isBelowDeclared(error));
       setFormError(
@@ -524,26 +539,6 @@ export function BranchesTab({ product, canEdit }: { product: ProductDto; canEdit
 }
 
 // Prices (PRC-01, PRC-02) -----------------------------------------------------------------------
-const PRICE_STATUS: Readonly<Record<PriceChangeStatus, Status>> = {
-  scheduled: "pending",
-  applied: "posted",
-  cancelled: "cancelled",
-  failed: "rejected",
-};
-const PRICE_STATUS_LABEL: Readonly<Record<PriceChangeStatus, string>> = {
-  scheduled: "Scheduled",
-  applied: "Applied",
-  cancelled: "Cancelled",
-  failed: "Failed",
-};
-
-/** Where a price change applies: one branch, a price group, or the base price. */
-function whereOf(change: PriceChangeDto): string {
-  if (change.branch) return change.branch.code;
-  if (change.priceGroup) return `Group ${change.priceGroup.code}`;
-  return "All branches";
-}
-
 function ChangePriceDialog({
   product,
   open,
@@ -601,7 +596,7 @@ function ChangePriceDialog({
     if (Object.keys(problems).length > 0) return;
     setFormError(null);
     try {
-      await mutation.mutateAsync({
+      const saved = await mutation.mutateAsync({
         method: "post",
         path: "/price-changes",
         body: {
@@ -615,11 +610,14 @@ function ChangePriceDialog({
         },
       });
       toast.success(
-        effectiveAt
-          ? "Price change scheduled"
-          : removing
-            ? `${group?.code ?? ""} price removed`
-            : "Price changed",
+        savedMessage(
+          statusOf(saved) ?? "applied",
+          effectiveAt
+            ? "Price change scheduled"
+            : removing
+              ? `${group?.code ?? ""} price removed`
+              : "Price changed",
+        ).text,
       );
       close(false);
     } catch (error) {
@@ -767,9 +765,8 @@ function ChangePriceDialog({
 export function PricesTab({ product }: { product: ProductDto }) {
   const { can } = useSession();
   const canPrice = can("product.price.update");
-  const mutation = useProductMutation(product.id);
+  const canAct = canPrice || can("product.price.approve");
   const [changing, setChanging] = useState(false);
-  const [cancelling, setCancelling] = useState<PriceChangeDto | null>(null);
   const history = useQuery({
     queryKey: ["products", "detail", product.id, "price-changes"],
     queryFn: () =>
@@ -791,6 +788,14 @@ export function PricesTab({ product }: { product: ProductDto }) {
           </Button>
         ) : null}
       </div>
+      {history.data && history.data.data.some((change) => change.status === "pending_approval") ? (
+        <Alert tone="warning" title="A price change waits for approval">
+          The price moves only once someone other than the person who asked approves it.{" "}
+          <Link href={`${PRICE_CHANGES}?status=pending_approval`} className="underline">
+            See every change waiting
+          </Link>
+        </Alert>
+      ) : null}
       {history.isError ? (
         <div className="rounded-lg border">
           <ErrorState error={history.error} onRetry={() => void history.refetch()} />
@@ -818,7 +823,7 @@ export function PricesTab({ product }: { product: ProductDto }) {
                   <TableHead className="text-right">From</TableHead>
                   <TableHead className="text-right">To</TableHead>
                   <TableHead>Status</TableHead>
-                  {canPrice ? <TableHead className="sr-only">Actions</TableHead> : null}
+                  {canAct ? <TableHead className="sr-only">Actions</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -830,16 +835,13 @@ export function PricesTab({ product }: { product: ProductDto }) {
                     <TableCell>
                       <div className="flex flex-col">
                         <span>{change.variant.name}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {change.reason ?? change.failureReason ?? ""}
-                          {change.createdBy ? ` · ${change.createdBy.name}` : ""}
-                        </span>
+                        <span className="text-xs text-muted-foreground">{changeNote(change)}</span>
                       </div>
                     </TableCell>
                     <TableCell>{whereOf(change)}</TableCell>
                     <TableCell className="text-right">
                       {change.oldPricePaisa === null ? (
-                        "Base"
+                        emptyPriceText(change)
                       ) : (
                         <Money value={paisa(change.oldPricePaisa)} />
                       )}
@@ -857,14 +859,9 @@ export function PricesTab({ product }: { product: ProductDto }) {
                         label={PRICE_STATUS_LABEL[change.status]}
                       />
                     </TableCell>
-                    {canPrice ? (
+                    {canAct ? (
                       <TableCell className="text-right">
-                        {change.status === "scheduled" ? (
-                          <Button variant="ghost" size="sm" onClick={() => setCancelling(change)}>
-                            <X aria-hidden />
-                            Cancel
-                          </Button>
-                        ) : null}
+                        <PriceChangeActions change={change} compact />
                       </TableCell>
                     ) : null}
                   </TableRow>
@@ -886,16 +883,15 @@ export function PricesTab({ product }: { product: ProductDto }) {
                 <span className="text-sm text-muted-foreground">
                   {formatDateTime(change.effectiveAt)} · {whereOf(change)}
                 </span>
+                {changeNote(change) ? (
+                  <span className="text-sm text-muted-foreground">{changeNote(change)}</span>
+                ) : null}
                 <div className="flex items-center justify-between gap-2">
                   <StatusBadge
                     status={PRICE_STATUS[change.status]}
                     label={PRICE_STATUS_LABEL[change.status]}
                   />
-                  {canPrice && change.status === "scheduled" ? (
-                    <Button variant="ghost" size="sm" onClick={() => setCancelling(change)}>
-                      Cancel
-                    </Button>
-                  ) : null}
+                  <PriceChangeActions change={change} compact />
                 </div>
               </li>
             ))}
@@ -908,29 +904,6 @@ export function PricesTab({ product }: { product: ProductDto }) {
         </Alert>
       ) : null}
       <ChangePriceDialog product={product} open={changing} onOpenChange={setChanging} />
-      <ConfirmDialog
-        open={cancelling !== null}
-        onOpenChange={(open) => !open && setCancelling(null)}
-        title="Cancel this scheduled price change?"
-        description="The current price stays. The cancelled change remains in the history."
-        confirmLabel="Cancel price change"
-        destructive
-        pending={mutation.isPending}
-        onConfirm={() => {
-          if (!cancelling) return;
-          mutation.mutate(
-            { method: "post", path: `/price-changes/${cancelling.id}/cancel` },
-            {
-              onSuccess: () => {
-                toast.success("Price change cancelled");
-                setCancelling(null);
-                void history.refetch();
-              },
-              onError: (error) => toast.error(errorMessage(error)),
-            },
-          );
-        }}
-      />
     </div>
   );
 }

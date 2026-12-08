@@ -53,6 +53,7 @@ import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
 import { useAllCategories } from "./api";
 import { categoryOptions } from "./categories";
+import { canCancel, savedPricesText } from "./price-change-model";
 
 const PAGE_SIZE = 25;
 
@@ -337,7 +338,7 @@ export function BulkEditGrid() {
         setFormError(`Prices saved. Stock levels not saved for ${failures.join("; ")}`);
       else
         toast.success(
-          `Saved ${priceLines.length} price${priceLines.length === 1 ? "" : "s"} and ${levelRows.length} stock level row${levelRows.length === 1 ? "" : "s"}`,
+          `${saved.length > 0 ? savedPricesText(saved) : "Saved 0 prices"} and ${levelRows.length} stock level row${levelRows.length === 1 ? "" : "s"}`,
         );
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Nothing was saved. Try again.");
@@ -351,18 +352,27 @@ export function BulkEditGrid() {
     if (!lastSaved) return;
     setSaving(true);
     try {
-      await api.post("/price-changes/bulk", {
-        changes: lastSaved.map((change) => ({
-          id: uuidv7(),
-          variantId: change.variant.id,
-          branchId: change.branch?.id ?? null,
-          newPricePaisa: change.oldPricePaisa,
-        })),
-        reason: "Undo of a bulk price edit",
-      });
+      // A change still waiting for approval never moved the price: withdraw it instead.
+      const waiting = lastSaved.filter(
+        (change) => canCancel(change) && change.status !== "applied",
+      );
+      const applied = lastSaved.filter((change) => change.status === "applied");
+      for (const change of waiting) await api.post(`/price-changes/${change.id}/cancel`);
+      if (applied.length > 0)
+        await api.post("/price-changes/bulk", {
+          changes: applied.map((change) => ({
+            id: uuidv7(),
+            variantId: change.variant.id,
+            branchId: change.branch?.id ?? null,
+            newPricePaisa: change.oldPricePaisa,
+          })),
+          reason: "Undo of a bulk price edit",
+        });
       setLastSaved(null);
       await refresh();
-      toast.success("The previous prices are back");
+      toast.success(
+        applied.length > 0 ? "The previous prices are back" : "The price requests are withdrawn",
+      );
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "The undo failed. Try again.");
     } finally {
