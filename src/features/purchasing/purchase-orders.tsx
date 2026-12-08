@@ -70,6 +70,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { approvedText, DocumentApprovalPanel } from "@/features/workflow/approvals";
 import { stillAwaiting } from "@/features/workflow/model";
 import { useSession } from "@/features/auth/session";
+import { useAllCategories } from "@/features/catalog/api";
 import { useFractionUnits } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/stock-list";
 import { errorMessage, isStale } from "@/features/settings/common";
@@ -78,6 +79,15 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { ApiError, api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { downloadFile, purchasingKeys, usePurchaseOrder, usePurchasingMutation } from "./api";
+import {
+  breachText,
+  budgetScope,
+  mayOverride,
+  OTB_BUDGETS,
+  otbHoldOf,
+  periodLabel,
+  type OtbHold,
+} from "./otb-model";
 import {
   OrderLinesEditor,
   orderLineBody,
@@ -628,11 +638,16 @@ function ApproveDialog({
   const mutation = usePurchasingMutation();
   const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** PUR-15 (D-194): the budgets the last try broke, and whether the approver goes past them. */
+  const [hold, setHold] = useState<OtbHold | null>(null);
+  const [overBudget, setOverBudget] = useState(false);
   const warned = order.warnings.length > 0;
   const close = (next: boolean) => {
     if (!next) {
       setAcknowledged(false);
       setError(null);
+      setHold(null);
+      setOverBudget(false);
     }
     onOpenChange(next);
   };
@@ -647,11 +662,18 @@ function ApproveDialog({
               setError("Confirm the lines that break the supplier's terms");
               return;
             }
+            if (hold && !mayOverride(hold)) return;
+            if (hold && !overBudget) {
+              setError("Confirm approving past the budget");
+              return;
+            }
             mutation.mutate(
               {
                 method: "post",
                 path: `/purchase-orders/${order.id}/approve`,
-                body: { acknowledgeWarnings: warned && acknowledged },
+                body: {
+                  acknowledgeWarnings: (warned && acknowledged) || (hold !== null && overBudget),
+                },
               },
               {
                 onSuccess: (result) => {
@@ -663,7 +685,12 @@ function ApproveDialog({
                   );
                   close(false);
                 },
-                onError: (failure) => setError(errorMessage(failure)),
+                onError: (failure) => {
+                  const held =
+                    failure instanceof ApiError ? otbHoldOf(failure.rule, failure.details) : null;
+                  setHold(held);
+                  setError(held ? null : errorMessage(failure));
+                },
               },
             );
           }}
@@ -700,6 +727,16 @@ function ApproveDialog({
                 order these quantities.
               </Label>
             </div>
+          ) : null}
+          {hold ? (
+            <OtbHoldPanel
+              hold={hold}
+              overBudget={overBudget}
+              onOverBudget={(value) => {
+                setError(null);
+                setOverBudget(value);
+              }}
+            />
           ) : null}
           {error ? (
             <p role="alert" className="text-sm font-medium text-destructive-strong">
@@ -1279,5 +1316,59 @@ export function PurchaseOrderPage({ id }: { id: string }) {
         onConfirm={(reason) => run(kind, reason)}
       />
     </>
+  );
+}
+
+/** PUR-15 (D-194): why approving was held, and the override when this person may give it. */
+function OtbHoldPanel({
+  hold,
+  overBudget,
+  onOverBudget,
+}: {
+  hold: OtbHold;
+  overBudget: boolean;
+  onOverBudget: (value: boolean) => void;
+}) {
+  const { me } = useSession();
+  const categories = useAllCategories("all");
+  const scopeOf = (breach: OtbHold["breaches"][number]) =>
+    budgetScope({
+      branch: me.branches.find((branch) => branch.id === breach.branchId) ?? null,
+      category: categories.data?.find((category) => category.id === breach.categoryId) ?? null,
+    });
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive-soft p-3 text-sm">
+      <p className="font-medium text-destructive-strong">Held by the open-to-buy budget</p>
+      <ul className="flex flex-col gap-1">
+        {hold.breaches.map((breach) => (
+          <li key={breach.budgetId}>
+            <span className="font-medium">
+              {periodLabel(breach.period)}, {scopeOf(breach)}:
+            </span>{" "}
+            {breachText(breach)}
+          </li>
+        ))}
+      </ul>
+      {mayOverride(hold) ? (
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id="po-over-budget"
+            checked={overBudget}
+            onCheckedChange={(value) => onOverBudget(value === true)}
+          />
+          <Label htmlFor="po-over-budget" className="text-sm leading-snug font-normal">
+            Approve it past the budget. This is recorded with my name.
+          </Label>
+        </div>
+      ) : (
+        <p>
+          Only someone allowed to override open-to-buy can approve it, or raise the budget in{" "}
+          <Link href={OTB_BUDGETS} className="underline">
+            Open to buy
+          </Link>
+          .
+        </p>
+      )}
+    </div>
   );
 }

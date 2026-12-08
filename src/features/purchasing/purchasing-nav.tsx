@@ -11,6 +11,8 @@ import {
   FileText,
   FileWarning,
   Percent,
+  PiggyBank,
+  Split,
   ListChecks,
   Tags,
   Truck,
@@ -48,6 +50,18 @@ export const PURCHASING_TABS: readonly (SectionTab & { anyOf: readonly string[] 
     href: "/purchasing/proposals",
     label: "Buyer workbench",
     icon: Sparkles,
+    anyOf: ["po.view"],
+  },
+  {
+    href: "/purchasing/otb",
+    label: "Open to buy",
+    icon: PiggyBank,
+    anyOf: ["po.view"],
+  },
+  {
+    href: "/purchasing/allocations",
+    label: "Allocation plans",
+    icon: Split,
     anyOf: ["po.view"],
   },
   {
