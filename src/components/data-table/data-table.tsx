@@ -375,14 +375,20 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 ))
               : (rows ?? []).map((row) => (
                   <li key={getRowId(row)}>
-                    <button
-                      type="button"
-                      className="w-full rounded-lg border bg-card p-4 text-left hover:bg-muted/50"
-                      onClick={() => onOpen?.(row)}
-                      disabled={!onOpen}
-                    >
-                      {props.renderCard(row)}
-                    </button>
+                    {onOpen ? (
+                      <button
+                        type="button"
+                        className="w-full rounded-lg border bg-card p-4 text-left hover:bg-muted/50"
+                        onClick={() => onOpen(row)}
+                      >
+                        {props.renderCard(row)}
+                      </button>
+                    ) : (
+                      // Cards without onOpen hold their own links and buttons; a button may not nest them.
+                      <div className="w-full rounded-lg border bg-card p-4 text-left">
+                        {props.renderCard(row)}
+                      </div>
+                    )}
                   </li>
                 ))}
             {!loading && rows?.length === 0 ? (

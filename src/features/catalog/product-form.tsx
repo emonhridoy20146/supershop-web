@@ -45,6 +45,8 @@ import { useBusiness } from "@/features/settings/api";
 import { isStale, ViewOnlyNotice } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { blankToNull, changedValues, wholeNumber } from "@/features/settings/form-values";
+import { useVatApprovalOn } from "@/features/vat-rates/api";
+import { ProductVatRequest } from "@/features/vat-rates/product-vat-request";
 import { ApiError } from "@/lib/api";
 import { formatPercent } from "@/lib/format";
 import {
@@ -380,6 +382,9 @@ export function ProductForm({
   const update = useProductMutation(product?.id);
   const current = product ?? null;
   const canEdit = current ? can("product.update") : can("product.create");
+  // AUTH-16 (D-189): an existing product's VAT changes only through an approved request.
+  const vatApproval = useVatApprovalOn();
+  const vatLocked = current !== null && vatApproval;
   const [id] = useState(() => uuidv7());
   const [variantId] = useState(() => uuidv7());
   const [saved, setSaved] = useState(false);
@@ -672,10 +677,20 @@ export function ProductForm({
           id="product-vatRate"
           label="VAT rate (%)"
           required
-          hint={`The business standard is ${formatPercent(business.data?.defaultVatRateBp ?? 1500)}.`}
+          hint={
+            vatLocked
+              ? "Changed through a VAT change request (below)."
+              : `The business standard is ${formatPercent(business.data?.defaultVatRateBp ?? 1500)}.`
+          }
           error={errors.vatRate?.message}
         >
-          <Input {...text("vatRate", { inputMode: "decimal", className: "tabular-nums" })} />
+          <Input
+            {...text("vatRate", {
+              inputMode: "decimal",
+              className: "tabular-nums",
+              ...(vatLocked ? { readOnly: true } : {}),
+            })}
+          />
         </Field>
         <Field
           id="product-hsCode"
@@ -695,10 +710,22 @@ export function ProductForm({
               description="Exempt from VAT by law (VAT-17), not just 0 %: no VAT is charged and its sales are kept apart for the VAT return."
               checked={field.value}
               onCheckedChange={field.onChange}
-              disabled={!canEdit}
+              disabled={!canEdit || vatLocked}
             />
           )}
         />
+        {current && vatLocked ? (
+          <div className="sm:col-span-2">
+            <ProductVatRequest
+              product={{
+                id: current.id,
+                name: current.name,
+                vatRateBp: current.vatRateBp,
+                vatExempt: current.vatExempt ?? false,
+              }}
+            />
+          </div>
+        ) : null}
       </FormSection>
 
       <FormSection

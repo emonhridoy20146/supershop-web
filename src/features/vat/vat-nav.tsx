@@ -8,6 +8,7 @@ import {
   FileStack,
   FileText,
   ListChecks,
+  Percent,
   ReceiptText,
   Scale,
   ShieldCheck,
@@ -33,6 +34,7 @@ const TABS: readonly SectionTab[] = [
   { href: "/vat/adjustments", label: "Adjustments", icon: Scale },
   { href: "/vat/notes", label: "Credit and debit notes", icon: FileText },
   { href: "/vat/coefficients", label: "Mushak 4.3", icon: Factory },
+  { href: "/vat/rate-changes", label: "VAT rate changes", icon: Percent },
   { href: "/vat/fiscal/receipts", label: "Fiscal receipts", icon: ReceiptText },
 ];
 

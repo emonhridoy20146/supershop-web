@@ -795,6 +795,8 @@ export const NAVIGATION: readonly NavSection[] = [
           "9.1",
           "6.1",
           "6.2",
+          "rate change",
+          "vat rate",
           "credit note",
           "debit note",
           "asn",
