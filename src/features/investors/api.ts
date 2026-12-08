@@ -4,6 +4,8 @@ import type {
   InvestorChargeDto,
   InvestorDto,
   InvestorLedgerDto,
+  InvestorSettlementDetailDto,
+  InvestorSettlementDto,
   InvestorStoreDto,
   InvestorStorePnlDto,
 } from "@supershop/shared";
@@ -28,6 +30,8 @@ export const investorKeys = {
     [...ROOT, "stores", id, "pnl", query] as const,
   charges: [...ROOT, "charges"] as const,
   charge: (id: string) => [...ROOT, "charges", id] as const,
+  settlements: [...ROOT, "settlements"] as const,
+  settlement: (id: string) => [...ROOT, "settlements", id] as const,
 };
 
 export const useInvestor = (id: string | null) =>
@@ -66,6 +70,27 @@ export const useStorePnl = (id: string, query: Record<string, string> | null) =>
         query: query ?? {},
       }),
     enabled: query !== null,
+  });
+
+export const useInvestorSettlement = (id: string) =>
+  useQuery({
+    queryKey: investorKeys.settlement(id),
+    queryFn: () =>
+      api.get<InvestorSettlementDetailDto>(`/investor-settlements/${id}`, EVERY_BRANCH),
+  });
+
+/** One agreement's settlements (all of them: an agreement has one a month at most). */
+export const useStoreSettlements = (storeId: string | null) =>
+  useQuery({
+    queryKey: [...investorKeys.settlements, "store", storeId],
+    queryFn: async () =>
+      (
+        await api.list<InvestorSettlementDto>("/investor-settlements", {
+          ...EVERY_BRANCH,
+          query: { investorStoreId: storeId ?? "", pageSize: "100", sort: "-periodTo" },
+        })
+      ).data,
+    enabled: storeId !== null && storeId !== "",
   });
 
 /** Every investor-store write. A charge moves the account and the P&L, so all is read again. */

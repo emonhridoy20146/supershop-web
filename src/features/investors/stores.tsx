@@ -12,7 +12,15 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Building2, CalendarX, FileBarChart, Pencil, Plus, ReceiptText } from "lucide-react";
+import {
+  Building2,
+  CalendarX,
+  FileBarChart,
+  Handshake,
+  Pencil,
+  Plus,
+  ReceiptText,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -91,7 +99,8 @@ import {
   shareText,
   useInvestorPeriod,
 } from "./investor-ui";
-import { INVESTOR_CHARGES, INVESTOR_STORES, INVESTORS } from "./nav";
+import { INVESTOR_CHARGES, INVESTOR_SETTLEMENTS, INVESTOR_STORES, INVESTORS } from "./nav";
+import { DraftDialog, SettlementsTable } from "./settlements";
 
 /**
  * FRN-01, 02 (D-220): an investor store's agreement — which branch, the money put in, the share
@@ -533,7 +542,7 @@ export function InvestorStorePage({ id }: { id: string }) {
   return <StoreDocument store={query.data} />;
 }
 
-type StoreDialog = "charge" | "edit" | "end" | null;
+type StoreDialog = "charge" | "settle" | "edit" | "end" | null;
 
 function StoreDocument({ store }: { store: InvestorStoreDto }) {
   const router = useRouter();
@@ -593,6 +602,15 @@ function StoreDocument({ store }: { store: InvestorStoreDto }) {
                 },
               ]
             : []),
+          ...(can("investor.settle")
+            ? [
+                {
+                  label: "Draft a settlement",
+                  icon: Handshake,
+                  onSelect: () => setDialog("settle"),
+                },
+              ]
+            : []),
           ...(manage
             ? [{ label: "Change rent or papers", icon: Pencil, onSelect: () => setDialog("edit") }]
             : []),
@@ -607,6 +625,11 @@ function StoreDocument({ store }: { store: InvestorStoreDto }) {
             content: <RecentPnl store={store} today={today} />,
           },
           { value: "charges", label: "Charges", content: <StoreCharges store={store} /> },
+          {
+            value: "settlements",
+            label: "Settlements",
+            content: <SettlementsTable query={{ investorStoreId: store.id }} />,
+          },
           { value: "agreement", label: "Agreement", content: <AgreementDetails store={store} /> },
         ]}
         timeline={{ entityType: "investor_store", entityId: store.id }}
@@ -619,6 +642,15 @@ function StoreDocument({ store }: { store: InvestorStoreDto }) {
               onDone={(created) => {
                 close();
                 if (created) router.push(`${INVESTOR_CHARGES}/${created.id}`);
+              }}
+            />
+          ) : null}
+          {dialog === "settle" ? (
+            <DraftDialog
+              store={store}
+              onDone={(created) => {
+                close();
+                if (created) router.push(`${INVESTOR_SETTLEMENTS}/${created.id}`);
               }}
             />
           ) : null}

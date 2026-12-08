@@ -63,7 +63,7 @@ import {
   storeLabel,
   useAgreements,
 } from "./investor-ui";
-import { INVESTOR_CHARGES, INVESTOR_STORES, INVESTORS } from "./nav";
+import { INVESTOR_CHARGES, INVESTOR_SETTLEMENTS, INVESTOR_STORES, INVESTORS } from "./nav";
 
 /**
  * FRN-04 (D-220): rent, electricity, maintenance and other costs charged to an investor's
@@ -483,7 +483,12 @@ function ChargeDetails({ charge }: { charge: InvestorChargeDto }) {
       ) : null}
       {state === "settled" ? (
         <Alert tone="success" title="Settled">
-          It was taken into a profit-share settlement and cannot be cancelled now.
+          It was taken into a profit-share settlement and cannot be cancelled now.{" "}
+          {charge.settlementId ? (
+            <Link href={`${INVESTOR_SETTLEMENTS}/${charge.settlementId}`} className="underline">
+              Open the settlement
+            </Link>
+          ) : null}
         </Alert>
       ) : null}
       <Card>

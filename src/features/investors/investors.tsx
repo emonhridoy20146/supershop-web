@@ -13,7 +13,7 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Building2, FileText, HandCoins, Pencil, Plus, ReceiptText } from "lucide-react";
+import { Building2, FileText, HandCoins, Handshake, Pencil, Plus, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -74,7 +74,8 @@ import {
   ChargeStateBadge,
   useInvestorPeriod,
 } from "./investor-ui";
-import { INVESTOR_CHARGES, INVESTOR_STORES, INVESTORS } from "./nav";
+import { INVESTOR_CHARGES, INVESTOR_SETTLEMENTS, INVESTOR_STORES, INVESTORS } from "./nav";
+import { DraftDialog, SettlementsTable } from "./settlements";
 
 /**
  * FRN-01 (D-220): the people who fund investor stores — their contact and bank details, the
@@ -590,7 +591,8 @@ export function InvestorPage({ id }: { id: string }) {
 function InvestorDocument({ investor }: { investor: InvestorDto }) {
   const router = useRouter();
   const { can } = useSession();
-  const [charging, setCharging] = useState(false);
+  const [dialog, setDialog] = useState<"charge" | "settle" | null>(null);
+  const close = () => setDialog(null);
   const page = `${INVESTORS}/${investor.id}`;
   return (
     <>
@@ -627,7 +629,16 @@ function InvestorDocument({ investor }: { investor: InvestorDto }) {
                 {
                   label: "Charge the investor",
                   icon: ReceiptText,
-                  onSelect: () => setCharging(true),
+                  onSelect: () => setDialog("charge"),
+                },
+              ]
+            : []),
+          ...(can("investor.settle")
+            ? [
+                {
+                  label: "Draft a settlement",
+                  icon: Handshake,
+                  onSelect: () => setDialog("settle"),
                 },
               ]
             : []),
@@ -646,14 +657,26 @@ function InvestorDocument({ investor }: { investor: InvestorDto }) {
             label: "Charges",
             content: <InvestorCharges investor={investor} />,
           },
+          {
+            value: "settlements",
+            label: "Settlements",
+            content: <SettlementsTable query={{ investorId: investor.id }} />,
+          },
           { value: "details", label: "Details", content: <InvestorDetails investor={investor} /> },
         ]}
         timeline={{ entityType: "investor", entityId: investor.id }}
       />
-      <Dialog open={charging} onOpenChange={setCharging}>
+      <Dialog open={dialog !== null} onOpenChange={(next) => (next ? undefined : close())}>
         <DialogContent className="sm:max-w-lg">
-          {charging ? (
-            <ChargeDialog investorId={investor.id} onDone={() => setCharging(false)} />
+          {dialog === "charge" ? <ChargeDialog investorId={investor.id} onDone={close} /> : null}
+          {dialog === "settle" ? (
+            <DraftDialog
+              investorId={investor.id}
+              onDone={(created) => {
+                close();
+                if (created) router.push(`${INVESTOR_SETTLEMENTS}/${created.id}`);
+              }}
+            />
           ) : null}
         </DialogContent>
       </Dialog>
