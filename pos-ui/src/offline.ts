@@ -8,6 +8,7 @@ import type {
   SaleBuyer,
   SaleDto,
 } from "@supershop/shared";
+import { paisa, subtractPaisa } from "@supershop/shared";
 import { PosDataError, type PosCustomer, type PosSession, type ReceiptHeader } from "./data-source";
 
 /**
@@ -179,8 +180,25 @@ export interface PaidBill {
   readonly pointsEarned: number;
   readonly customerName: string | null;
   readonly cashPaid: boolean;
+  /** POS-27: change kept for the customer (part of `changePaisa`); null when all was handed back. */
+  readonly changeCredit: {
+    readonly to: "wallet" | "points";
+    readonly amountPaisa: number;
+    readonly points: number | null;
+  } | null;
   /** An offline bill's provisional receipt (online bills fetch theirs from the server). */
   readonly receipt: ReceiptDto | null;
+}
+
+/** POS-27: "kept in the wallet", "kept as 5 points". */
+export function changeKeptText(credit: NonNullable<PaidBill["changeCredit"]>): string {
+  if (credit.to === "wallet") return "kept in the wallet";
+  return `kept as ${credit.points ?? 0} points`;
+}
+
+/** The cash handed back: the change less what was kept for the customer. */
+export function handBackOf(bill: Pick<PaidBill, "changePaisa" | "changeCredit">): number {
+  return subtractPaisa(paisa(bill.changePaisa), paisa(bill.changeCredit?.amountPaisa ?? 0));
 }
 
 export function paidBillOfSale(sale: SaleDto): PaidBill {
@@ -194,6 +212,7 @@ export function paidBillOfSale(sale: SaleDto): PaidBill {
     pointsEarned: sale.points.earned,
     customerName: sale.customer?.name ?? null,
     cashPaid: sale.payments.some((payment) => payment.method === "cash"),
+    changeCredit: sale.changeCredit ?? null,
     receipt: null,
   };
 }
@@ -209,6 +228,7 @@ export function paidBillOfReceipt(id: string, receipt: ReceiptDto): PaidBill {
     pointsEarned: receipt.points?.earned ?? 0,
     customerName: receipt.customer?.name ?? null,
     cashPaid: receipt.payments.some((payment) => payment.method === "cash"),
+    changeCredit: null,
     receipt,
   };
 }

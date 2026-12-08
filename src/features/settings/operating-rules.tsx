@@ -5,10 +5,12 @@ import {
   formatQty,
   milliQty,
   paisa,
+  E_RECEIPT_CHANNEL_LABELS,
   PAYMENT_METHOD_LABELS,
   COURIER_BLOCK_REASON_LABELS,
   type CourierAllowableReason,
   type PaymentAccount,
+  type EReceiptChannel,
   type PaymentMethod,
   parsePercentBp,
   parseQty,
@@ -64,6 +66,7 @@ import {
   MatchToleranceEditor,
   RailLimitsEditor,
   ImagesEditor,
+  ChannelsEditor,
   MethodsEditor,
   CourierAllowedEditor,
   type Geofence,
@@ -182,6 +185,7 @@ type Kind =
   | "couriers"
   | "courierAllowed"
   | "district"
+  | "channels"
   | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
@@ -244,6 +248,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "online.coldDispatchCheck") return "coldDispatch";
   if (key === "inventory.productionPlanning") return "productionPlanning";
   if (key === "sales.ticketSlaHours") return "ticketSla";
+  if (key === "receipt.eReceiptChannels") return "channels";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -294,6 +299,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "couriers",
   "courierAllowed",
   "district",
+  "channels",
   "forecasting",
   "assortmentRules",
   "scoreWeights",
@@ -479,6 +485,10 @@ export function settingLabel(text: string): string {
 function show(setting: SettingDto, value: unknown) {
   const kind = kindOf(setting.key, setting.defaultValue);
   if (kind === "boolean") return value ? "On" : "Off";
+  if (kind === "channels")
+    return (value as EReceiptChannel[])
+      .map((channel) => E_RECEIPT_CHANNEL_LABELS[channel])
+      .join(" → ");
   if (kind === "methods")
     return (value as PaymentMethod[]).map((method) => PAYMENT_METHOD_LABELS[method]).join(", ");
   if (kind === "accounts") {
@@ -678,6 +688,16 @@ function SettingRow({
               <CourierAllowedEditor
                 id={id}
                 value={structured as CourierAllowableReason[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "channels" ? (
+              <ChannelsEditor
+                id={id}
+                value={structured as EReceiptChannel[]}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

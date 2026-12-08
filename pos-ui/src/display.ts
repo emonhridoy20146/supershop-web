@@ -67,6 +67,14 @@ export type DisplayState =
       readonly pointsEarned: number;
       readonly invoiceNo: string;
       readonly customerName: string | null;
+      /** POS-27: change kept for the customer instead of handed back. */
+      readonly changeKept?: {
+        readonly to: "wallet" | "points";
+        readonly amountPaisa: number;
+        readonly points: number | null;
+      } | null;
+      /** POS-33: the page where the customer leaves a number or e-mail for the e-receipt. */
+      readonly receiptQrUrl?: string | null;
     };
 
 /** Where the customer pays with a wallet, card or bank (CFD-04). */

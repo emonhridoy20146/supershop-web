@@ -9,6 +9,7 @@ import {
   normalizeBdPhone,
   PAYMENT_METHOD_LABELS,
   paisa,
+  subtractPaisa,
   voidRule,
   type ReceiptDto,
   type ReceiptLinkDto,
@@ -16,7 +17,7 @@ import {
   type SalePriceSource,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Copy, Link2, Printer, ReceiptText, ShieldCheck, Undo2 } from "lucide-react";
+import { Ban, Copy, Link2, Printer, ReceiptText, Send, ShieldCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -57,6 +58,7 @@ import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { saleKeys, useMoneyMutation, useSale } from "./api";
 import { FiscalStampNotice, FiscalStampValue } from "@/features/fiscal/fiscal-stamp";
 import { ApprovalDialog } from "./approval";
+import { EReceiptDialog } from "./e-receipt-dialog";
 import {
   RECEIPT_WIDTHS,
   ReceiptPaper,
@@ -296,8 +298,18 @@ function Totals({ sale }: { sale: SaleDto }) {
               <Money value={paisa(totals.paidPaisa)} />
             </Row>
             {totals.changePaisa > 0 ? (
-              <Row label="Change given">
-                <Money value={paisa(totals.changePaisa)} />
+              <Row label={sale.changeCredit ? "Change handed back" : "Change given"}>
+                <Money
+                  value={subtractPaisa(
+                    paisa(totals.changePaisa),
+                    paisa(sale.changeCredit?.amountPaisa ?? 0),
+                  )}
+                />
+              </Row>
+            ) : null}
+            {sale.changeCredit ? (
+              <Row label={changeCreditLabel(sale.changeCredit)}>
+                <Money value={paisa(sale.changeCredit.amountPaisa)} />
               </Row>
             ) : null}
             {totals.creditPaisa > 0 ? (
@@ -429,6 +441,13 @@ export function smsNumberProblem(phone: string): string | null {
     : "Enter a Bangladeshi mobile number, such as 01712-345678";
 }
 
+/** POS-27: "Change kept in the wallet", "Change kept as 5 points". */
+export function changeCreditLabel(credit: NonNullable<SaleDto["changeCredit"]>): string {
+  return credit.to === "wallet"
+    ? "Change kept in the wallet"
+    : `Change kept as ${credit.points ?? 0} points`;
+}
+
 function ReceiptLinkDialog({ sale, onClose }: { sale: SaleDto; onClose: () => void }) {
   const [days, setDays] = useState("30");
   const [phone, setPhone] = useState("");
@@ -546,6 +565,7 @@ export function SalePage({ id }: { id: string }) {
   const [chosenWidth, setWidth] = useState<ReceiptWidth | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkKey, setLinkKey] = useState(0);
+  const [eReceiptOpen, setEReceiptOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
   const printer = usePrinter();
   const voidSale = useMoneyMutation<SaleDto>();
@@ -595,6 +615,11 @@ export function SalePage({ id }: { id: string }) {
   const actions = [
     ...(can("sale.reprint") || can("pos.access")
       ? [
+          {
+            label: "Send e-receipt",
+            icon: Send,
+            onSelect: () => setEReceiptOpen(true),
+          },
           {
             label: "Receipt link",
             icon: Link2,
@@ -808,6 +833,13 @@ export function SalePage({ id }: { id: string }) {
         ]}
         timeline={{ entityType: "sale", entityId: data.id }}
       />
+      <Dialog open={eReceiptOpen} onOpenChange={setEReceiptOpen}>
+        <DialogContent>
+          {eReceiptOpen ? (
+            <EReceiptDialog sale={data} onClose={() => setEReceiptOpen(false)} />
+          ) : null}
+        </DialogContent>
+      </Dialog>
       <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
         <DialogContent>
           <ReceiptLinkDialog key={linkKey} sale={data} onClose={() => setLinkOpen(false)} />

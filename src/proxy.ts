@@ -39,10 +39,10 @@ export function signInFor(pathname: string): string {
   );
 }
 /**
- * Public by prefix (06 §3): receipt and statement links (`/r/`, `/st/`; the unguessable token is
+ * Public by prefix (06 §3): receipt, receipt-capture and statement links (`/r/`, `/rc/`, `/st/`; the unguessable token is
  * the credential) and the storefront's category and product pages (`/c/`, `/p/`).
  */
-const PUBLIC_PREFIXES = ["/r/", "/st/", "/c/", "/p/", "/f/", "/u/", "/pay/", "/track/"];
+const PUBLIC_PREFIXES = ["/r/", "/rc/", "/st/", "/c/", "/p/", "/f/", "/u/", "/pay/", "/track/"];
 const isDevelopment = process.env.NODE_ENV === "development";
 
 function contentSecurityPolicy(nonce: string): string {

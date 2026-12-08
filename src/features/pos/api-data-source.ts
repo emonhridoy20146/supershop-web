@@ -18,6 +18,8 @@ import type {
   PricingCoupon,
   PricingCustomer,
   ReceiptDto,
+  EReceiptDto,
+  ReceiptCaptureDto,
   ReceiptLinkDto,
   SaleDto,
   SaleReturnDto,
@@ -176,6 +178,22 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
     reprint: (saleId) => call(api.post<ReceiptDto>(`/sales/${saleId}/reprint`)).then(remember),
     receiptLink: (saleId, smsTo) =>
       call(api.post<ReceiptLinkDto>(`/sales/${saleId}/receipt-link`, smsTo ? { smsTo } : {})),
+
+    eReceipts: {
+      send: (saleId, request) =>
+        call(api.post<EReceiptDto>(`/sales/${saleId}/e-receipt`, request)),
+      createCapture: async (id) => {
+        const capture = await call(api.post<ReceiptCaptureDto>("/pos/receipt-captures", { id }));
+        return {
+          capture,
+          // The web serves the QR page at /rc/<token> (/c/ is the storefront's categories).
+          url: capture.token
+            ? new URL(`/rc/${capture.token}`, window.location.origin).toString()
+            : null,
+        };
+      },
+      getCapture: (id) => call(api.get<ReceiptCaptureDto>(`/pos/receipt-captures/${id}`)),
+    },
 
     listHeld: () => call(api.get<HeldCartDto[]>("/held-carts")),
     hold: (body) => call(api.post<HeldCartDto>("/held-carts", body)),

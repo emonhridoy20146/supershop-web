@@ -44,16 +44,17 @@ test("create product → receive stock → sell at the POS → Z report", async 
   await page.getByRole("button", { name: /Complete sale/ }).click();
   await expect(page.getByText(SALE_COMPLETE)).toBeVisible();
 
-  // POS-08: the receipt link by SMS (the dev gateway logs it; a spent budget skips it).
-  await page.getByRole("button", { name: "Send by SMS" }).click();
-  const sms = page.getByRole("dialog", { name: "Send the receipt by SMS" });
+  // POS-08, POS-33: the receipt link, here by SMS (the dev gateway logs it; a spent budget skips it).
+  await page.getByRole("button", { name: "Send receipt" }).click();
+  const sms = page.getByRole("dialog", { name: "Send the receipt" });
+  await sms.getByLabel("Send by").selectOption("sms");
   await sms.getByLabel("Mobile number").fill("12345");
   await sms.getByRole("button", { name: "Send" }).click();
   await expect(sms.getByText(/Bangladeshi mobile number/)).toBeVisible();
   await sms.getByLabel("Mobile number").fill("01712-345678");
   await sms.getByRole("button", { name: "Send" }).click();
   await expect(
-    page.getByText("Receipt link sent by SMS").or(sms.getByText(/SMS budget is used up/)),
+    page.getByText("Receipt link sent by SMS").or(sms.getByText(/Not sent \(SMS/)),
   ).toBeVisible();
   if (await sms.isVisible()) await sms.getByRole("button", { name: "Cancel" }).click();
 

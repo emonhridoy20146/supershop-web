@@ -68,8 +68,32 @@ export function CustomerDisplay({ channel }: { channel: string }) {
             <PosMoney value={state.change} className="text-6xl font-bold text-primary" />
           </div>
         </div>
+        {state.changeKept ? (
+          <p className="text-2xl">
+            <PosMoney value={state.changeKept.amountPaisa} className="font-bold" />{" "}
+            {state.changeKept.to === "wallet"
+              ? "of your change is kept in your wallet"
+              : `of your change is kept as ${state.changeKept.points ?? 0} points`}
+          </p>
+        ) : null}
         {state.pointsEarned > 0 ? (
           <p className="text-2xl text-muted-foreground">You earned {state.pointsEarned} points</p>
+        ) : null}
+        {state.receiptQrUrl ? (
+          <div className="flex items-center gap-6 rounded-xl border border-border p-6 text-left">
+            <QrSvg
+              text={state.receiptQrUrl}
+              label="QR code for your e-receipt"
+              className="size-48 rounded-md bg-paper p-2"
+            />
+            <div className="flex max-w-sm flex-col gap-2">
+              <p className="text-3xl font-semibold">Get your receipt on your phone</p>
+              <p className="text-xl text-muted-foreground">
+                Scan the code and leave your number or e-mail: we send the receipt by WhatsApp,
+                e-mail or SMS.
+              </p>
+            </div>
+          </div>
         ) : null}
         <p className="font-mono text-lg text-muted-foreground">{state.invoiceNo}</p>
       </div>

@@ -12,7 +12,7 @@ import {
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Lock, Printer, ShieldAlert, Timer, Wallet } from "lucide-react";
+import { Coins, Lock, Printer, ShieldAlert, Timer, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -185,6 +185,11 @@ export function ShiftsList() {
                   label: "Counter signals",
                   icon: ShieldAlert,
                   onSelect: () => router.push("/shifts/signals"),
+                },
+                {
+                  label: "Rounding and change kept",
+                  icon: Coins,
+                  onSelect: () => router.push("/shifts/rounding"),
                 },
               ]
             : []

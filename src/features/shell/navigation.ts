@@ -624,7 +624,16 @@ export const NAVIGATION: readonly NavSection[] = [
         label: "Shifts",
         icon: Timer,
         anyOf: ["shift.view", "shift.operate"],
-        keywords: ["cash", "drawer", "x report", "z report", "float", "counter"],
+        keywords: [
+          "cash",
+          "drawer",
+          "x report",
+          "z report",
+          "float",
+          "counter",
+          "rounding",
+          "change kept",
+        ],
       },
       {
         href: "/reports",

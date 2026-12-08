@@ -38,7 +38,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { sellsInFractions, searchCatalog, type ScaleSetup } from "./cart/catalog";
 import type { PosDataSource } from "./data-source";
 import { beep, type PosDevices } from "./devices";
-import type { PaidBill } from "./offline";
+import { changeKeptText, handBackOf, type PaidBill } from "./offline";
 import { displayChannelName, openDisplayChannel, type DisplayState, type PayTo } from "./display";
 import { ApprovalDialog } from "./dialogs/approval-dialog";
 import {
@@ -62,6 +62,7 @@ import {
   OpenShiftScreen,
   XReportDialog,
 } from "./dialogs/shift-dialogs";
+import { EReceiptDialog } from "./dialogs/e-receipt-dialog";
 import { SmsReceiptDialog } from "./dialogs/sms-receipt-dialog";
 import { errorText, usePos, type PendingApproval, type PosController } from "./use-pos";
 import { PosButton, Kbd } from "./ui/button";
@@ -87,6 +88,7 @@ type DialogName =
   | "x"
   | "offline"
   | "sms"
+  | "e-receipt"
   | "close";
 
 const MUTE_KEY = "supershop.pos.muted";
@@ -647,6 +649,7 @@ function displayStateOf(
     change: number;
     payTo: PayTo | null;
   } | null,
+  receiptQrUrl: string | null = null,
 ): DisplayState {
   if (lastSale && pos.cart.lines.length === 0) {
     return {
@@ -654,11 +657,14 @@ function displayStateOf(
       shopName,
       total: lastSale.totalPaisa,
       paid: lastSale.paidPaisa,
-      change: lastSale.changePaisa,
+      // The cash handed back; what was kept for the customer shows on its own line.
+      change: handBackOf(lastSale),
       savings: 0,
       pointsEarned: lastSale.pointsEarned,
       invoiceNo: lastSale.invoiceNo,
       customerName: lastSale.customerName ? maskName(lastSale.customerName) : null,
+      changeKept: lastSale.changeCredit,
+      receiptQrUrl,
     };
   }
   if (pos.cart.lines.length === 0 || !pos.result) {
@@ -735,6 +741,8 @@ function Counter({
   const [muted, setMuted] = useState(readMuted);
   const [flashId, setFlashId] = useState<string | null>(null);
   const [lastPaid, setLastPaid] = useState<PaidBill | null>(null);
+  /** POS-33: the e-receipt QR page shown on the customer display, while the dialog waits. */
+  const [receiptQrUrl, setReceiptQrUrl] = useState<string | null>(null);
   const [paying, setPaying] = useState<{
     paid: number;
     change: number;
@@ -753,6 +761,7 @@ function Counter({
     lastPaid,
     session.branch.name,
     dialog === "pay" ? paying : null,
+    receiptQrUrl,
   );
   const displayJson = JSON.stringify(displayState);
 
@@ -991,15 +1000,28 @@ function Counter({
                   {lastPaid.changePaisa > 0 ? (
                     <>
                       {" "}
-                      · change{" "}
-                      <PosMoney value={lastPaid.changePaisa} className="text-lg font-bold" />
+                      · hand back{" "}
+                      <PosMoney
+                        value={handBackOf(lastPaid)}
+                        className="text-lg font-bold"
+                      />
+                      {lastPaid.changeCredit ? (
+                        <>
+                          {" "}
+                          (<PosMoney value={lastPaid.changeCredit.amountPaisa} />{" "}
+                          {changeKeptText(lastPaid.changeCredit)})
+                        </>
+                      ) : null}
                     </>
                   ) : null}
                 </span>
                 <span className="flex flex-wrap gap-2">
                   {lastPaid.offline ? null : (
-                    <PosButton size="sm" onClick={() => open("sms")}>
-                      Send by SMS
+                    <PosButton
+                      size="sm"
+                      onClick={() => open(pos.source.eReceipts ? "e-receipt" : "sms")}
+                    >
+                      {pos.source.eReceipts ? "Send receipt" : "Send by SMS"}
                     </PosButton>
                   )}
                   <PosButton size="sm" onClick={() => void reprint()}>
@@ -1270,6 +1292,17 @@ function Counter({
         onOpenChange={closeDialog}
       />
       <XReportDialog pos={pos} shift={shift} open={dialog === "x"} onOpenChange={closeDialog} />
+      {lastPaid && !lastPaid.offline && pos.source.eReceipts ? (
+        <EReceiptDialog
+          pos={pos}
+          eReceipts={pos.source.eReceipts}
+          bill={lastPaid}
+          hasCustomer={lastPaid.customerName !== null}
+          open={dialog === "e-receipt"}
+          onOpenChange={closeDialog}
+          onDisplayQr={setReceiptQrUrl}
+        />
+      ) : null}
       {lastPaid && !lastPaid.offline ? (
         <SmsReceiptDialog
           pos={pos}

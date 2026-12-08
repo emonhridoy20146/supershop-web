@@ -7,6 +7,7 @@ import type {
   CreateSaleBody,
   CreateSaleReturnBody,
   CustomerDto,
+  EReceiptDto,
   GiftCardBalanceDto,
   HeldCartDto,
   HoldCartBody,
@@ -17,6 +18,7 @@ import type {
   PosCatalogDto,
   PricingCoupon,
   PricingCustomer,
+  ReceiptCaptureDto,
   RecordPosEventsBody,
   ReceiptDto,
   ReceiptLinkDto,
@@ -105,6 +107,13 @@ export interface PosDataSource {
   /** A link to the online receipt; with `smsTo` also sent to that mobile by SMS (POS-08). */
   receiptLink(saleId: string, smsTo?: string): Promise<ReceiptLinkDto>;
 
+  /**
+   * POS-33 (D-195): the receipt link by WhatsApp, e-mail or SMS, and the customer display's QR
+   * where the customer leaves a number or address. Only while the server can be reached; the
+   * desktop POS leaves it out and keeps the SMS link (`receiptLink`).
+   */
+  readonly eReceipts?: PosEReceipts;
+
   listHeld(): Promise<HeldCartDto[]>;
   hold(body: HoldCartBody): Promise<HeldCartDto>;
   /** Takes the bill off the held list and returns it. */
@@ -131,6 +140,22 @@ export interface PosDataSource {
    * them when it can. The desktop POS has its own local store and leaves this out.
    */
   readonly offline?: PosOfflineQueue;
+}
+
+/** POS-33: what `POST /sales/:id/e-receipt` takes. */
+export interface EReceiptRequest {
+  readonly channels?: readonly ("whatsapp" | "email" | "sms")[];
+  readonly phone?: string;
+  readonly email?: string;
+  readonly captureId?: string;
+}
+
+export interface PosEReceipts {
+  send(saleId: string, request: EReceiptRequest): Promise<EReceiptDto>;
+  /** A new display QR (a retried request with the same id returns the same capture, no token). */
+  createCapture(id: string): Promise<{ capture: ReceiptCaptureDto; url: string | null }>;
+  /** Asked every few seconds while the customer fills in the QR page. */
+  getCapture(id: string): Promise<ReceiptCaptureDto>;
 }
 
 /** A QR of an amount for one counter: a retried request (same id) returns the same QR. */

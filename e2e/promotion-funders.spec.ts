@@ -72,6 +72,8 @@ test("a bank funder is registered and pays half of a promotion", async ({ page }
   await expect(
     page.getByText(`${name} (bank), 50% of each discount; up to ৳50,000.00 in all`),
   ).toBeVisible({ timeout: FIRST_LOAD_MS });
+  // The offer covers every item: end it so other specs price their bills without it.
+  await api.post(`/promotions/${promotion.id}/end`, { reason: "E2E: test offer ends" });
 });
 
 test("a funder claim covers closed days and the books square per funder", async ({ page }) => {

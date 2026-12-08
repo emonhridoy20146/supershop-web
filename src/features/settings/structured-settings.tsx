@@ -31,9 +31,11 @@ import {
   type CourierProvider,
   type BanglaQrMerchant,
   type PaymentGateway,
+  E_RECEIPT_CHANNEL_LABELS,
+  type EReceiptChannel,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ImageIcon, MapPin, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import { ImageUploadButton } from "@/components/image-upload";
@@ -45,6 +47,7 @@ import { Switch } from "@/components/ui/switch";
 import { parseTemperature, temperatureText } from "@/features/cold-chain/model";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { channelRows, moveChannel, toggleChannel } from "./channel-order";
 import { CONFIG_FIELDS, configTexts, configValue, type ConfigKind } from "./config-fields";
 import { SelectControl } from "./form-controls";
 
@@ -90,6 +93,65 @@ export function MethodsEditor({
           </label>
         );
       })}
+    </fieldset>
+  );
+}
+
+/** POS-33 (D-195): the e-receipt channels, tried in this order until one sends. */
+export function ChannelsEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: readonly EReceiptChannel[];
+  onChange: (value: EReceiptChannel[]) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <fieldset id={id} className="flex w-full flex-col gap-1">
+      <legend className="sr-only">E-receipt channels, in the order tried</legend>
+      {channelRows(value).map((row, index) => (
+        <div
+          key={row.channel}
+          className="flex min-h-11 items-center justify-between gap-2 rounded-md px-2 text-sm hover:bg-accent/50"
+        >
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={row.used}
+              disabled={disabled || (row.used && value.length === 1)}
+              onCheckedChange={(next) => onChange(toggleChannel(value, row.channel, next === true))}
+            />
+            {row.used ? `${index + 1}. ` : ""}
+            {E_RECEIPT_CHANNEL_LABELS[row.channel]}
+          </label>
+          {row.used ? (
+            <span className="flex gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Try ${E_RECEIPT_CHANNEL_LABELS[row.channel]} earlier`}
+                disabled={disabled || index === 0}
+                onClick={() => onChange(moveChannel(value, row.channel, -1))}
+              >
+                <ArrowUp aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Try ${E_RECEIPT_CHANNEL_LABELS[row.channel]} later`}
+                disabled={disabled || index === value.length - 1}
+                onClick={() => onChange(moveChannel(value, row.channel, 1))}
+              >
+                <ArrowDown aria-hidden />
+              </Button>
+            </span>
+          ) : null}
+        </div>
+      ))}
     </fieldset>
   );
 }
