@@ -70,6 +70,7 @@ import { bookingActions, distanceText } from "@/features/couriers/model";
 import { BookCourierDialog, ParcelPanel } from "@/features/couriers/parcel";
 import { BookingStatus } from "@/features/couriers/shared-ui";
 import { searchResultName } from "@/features/inventory/line-items";
+import { mapLink, pointText } from "@/features/maps/geo";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { Textarea } from "@/components/ui/textarea";
@@ -931,6 +932,17 @@ function MapReading({ order }: { order: OrderDto }) {
             <span className="block text-xs text-muted-foreground">
               {geocodedNote(order.geocoded)}
             </span>
+            {order.geocoded.location ? (
+              <a
+                href={mapLink(order.geocoded.location)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`The point read, ${pointText(order.geocoded.location)}, on a map (opens in a new tab)`}
+                className="block text-xs text-primary underline-offset-4 hover:underline"
+              >
+                {pointText(order.geocoded.location)}
+              </a>
+            ) : null}
           </>
         ) : (
           <span className="text-muted-foreground">Not read by the map service</span>

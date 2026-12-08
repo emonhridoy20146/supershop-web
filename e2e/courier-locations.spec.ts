@@ -158,6 +158,11 @@ test("eCourier: list fetched and imported, a place mapped from the booking, phon
     await expect(
       page.getByText("Read by the test map service · 90% sure · down to the area"),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", {
+        name: "The point read, 23.8069, 90.3687, on a map (opens in a new tab)",
+      }),
+    ).toBeVisible();
 
     // The place is listed among those not mapped.
     await page.goto("/couriers/locations/gaps?courier=ecourier");
