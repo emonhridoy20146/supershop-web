@@ -3,6 +3,7 @@ import {
   priceCart,
   uuidv7,
   type CartPayment,
+  type ChangeCreditTarget,
   type HeldCartDto,
   type ManualDiscount,
   type OverrideDto,
@@ -465,7 +466,14 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
   const pay = useCallback(
     async (
       payments: readonly CartPayment[],
-      options: { readonly buyer?: SaleBuyer | null } = {},
+      options: {
+        readonly buyer?: SaleBuyer | null;
+        /** POS-27: part of the change kept on the customer's account. */
+        readonly changeCredit?: {
+          readonly to: ChangeCreditTarget;
+          readonly amountPaisa: number;
+        } | null;
+      } = {},
     ): Promise<PaidBill> => {
       const priced = quote(payments);
       if (!priced) throw new PosDataError("The price list is still loading");
@@ -485,7 +493,10 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
       if (!prescriptionCheck.ok)
         throw new PosDataError(prescriptionCheck.message, prescriptionCheck.rule);
       setPaying(true);
-      const body = toSaleBody(withPayments, priced.totals.totalPaisa);
+      const body = {
+        ...toSaleBody(withPayments, priced.totals.totalPaisa),
+        changeCredit: options.changeCredit ?? null,
+      };
       const soldAt = new Date().toISOString();
       try {
         const bill = paidBillOfSale(await source.createSale(body));
@@ -500,6 +511,14 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
         if (!queue || !isUnreachable(error) || !shift) throw error;
         const problem = offlinePaymentProblem(payments);
         if (problem) throw new PosDataError(problem, null, null, 0);
+        // The customer's account cannot be credited without the server: all change goes back.
+        if (body.changeCredit)
+          throw new PosDataError(
+            "The server cannot be reached: hand back all the change in cash, then complete the sale",
+            null,
+            null,
+            0,
+          );
         const receipt = offlineReceipt({
           id: body.id,
           soldAt,

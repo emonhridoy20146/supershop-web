@@ -1,5 +1,6 @@
 import {
   formatBDT,
+  formatTakaPlain,
   giftCardCodeSchema,
   paisa,
   PAYMENT_METHOD_LABELS,
@@ -12,6 +13,16 @@ import { Banknote, CreditCard, Gift, QrCode, Smartphone, Trash2, Wallet } from "
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PayTo } from "../display";
 import { buyerThresholdOf } from "../buyer-model";
+import {
+  changeCreditOf,
+  defaultKeep,
+  handBackText,
+  keepChoices,
+  keepProblem,
+  keptPointsText,
+  type KeepChoice,
+  type KeepRules,
+} from "../change-credit-model";
 import { qrIntentOf } from "../cart/cart";
 import type { PaidBill } from "../offline";
 import {
@@ -87,6 +98,9 @@ function PaymentDialogBody({
   const [spareQrs, setSpareQrs] = useState<CartPayment[]>([]);
   /** Asked once before leaving a payment screen that holds a paid QR. */
   const [leaving, setLeaving] = useState(false);
+  /** POS-27: what happens to the change — handed back, or part kept on the customer's account. */
+  const [keep, setKeep] = useState<KeepChoice>("cash");
+  const [keepText, setKeepText] = useState("");
   const qrPaid = useCallback(
     (intent: Parameters<typeof qrPayment>[0]) =>
       setPayments((current) => [...current, qrPayment(intent)]),
@@ -212,7 +226,10 @@ function PaymentDialogBody({
   const complete = async (list: CartPayment[], buyer?: SaleBuyer) => {
     setError(null);
     try {
-      const sale = await pos.pay(list, buyer ? { buyer } : {});
+      const sale = await pos.pay(list, {
+        ...(buyer ? { buyer } : {}),
+        changeCredit: keepOffered ? changeCreditOf(keep, keptPaisa) : null,
+      });
       onPaid(sale);
     } catch (failure) {
       if (failure instanceof PosDataError && failure.rule === "BUYER_DETAILS_REQUIRED") {
@@ -232,9 +249,30 @@ function PaymentDialogBody({
     }
   };
 
-  const paidEnough = Boolean(quote?.status.fullyPaid) && payments.length > 0;
   const paidSoFar = totals?.paidPaisa ?? 0;
   const changeDue = totals?.changePaisa ?? 0;
+  const keepRules: KeepRules = {
+    settings: pos.catalogDto?.changeCredit,
+    redeemValuePaisa: rules?.loyalty?.redeemValuePaisa ?? null,
+  };
+  const choices = keepChoices(keepRules, changeDue);
+  const keepOffered = choices.includes(keep) && keep !== "cash";
+  const keptPaisa = keepOffered ? takaOf(keepText) : null;
+  const keepIssue = keepOffered
+    ? keepProblem({
+        choice: keep,
+        amountPaisa: keptPaisa,
+        changePaisa: changeDue,
+        hasCustomer: pos.cart.customer !== null,
+        rules: keepRules,
+      })
+    : null;
+  const paidEnough = Boolean(quote?.status.fullyPaid) && payments.length > 0 && keepIssue === null;
+  const chooseKeep = (choice: KeepChoice) => {
+    setKeep(choice);
+    const amount = defaultKeep(choice, keepRules, changeDue);
+    setKeepText(amount > 0 ? formatTakaPlain(paisa(amount)) : "");
+  };
   const account =
     (pos.catalogDto?.payments?.accounts ?? []).find((entry) => entry.method === method) ?? null;
   const qrImage = dynamicQr
@@ -560,6 +598,20 @@ function PaymentDialogBody({
                 <PosMoney value={totals.changePaisa} className="block text-4xl font-bold" />
               </div>
             ) : null}
+            {choices.length > 0 ? (
+              <KeepChange
+                choices={choices}
+                choice={keepOffered ? keep : "cash"}
+                onChoose={chooseKeep}
+                text={keepText}
+                onText={setKeepText}
+                changePaisa={changeDue}
+                keptPaisa={keptPaisa}
+                problem={keepIssue}
+                pointsText={keep === "points" ? keptPointsText(keptPaisa, keepRules) : null}
+                hasCustomer={pos.cart.customer !== null}
+              />
+            ) : null}
             {totals && totals.creditPaisa > 0 ? (
               <p className="text-sm">
                 On credit <PosMoney value={totals.creditPaisa} className="font-medium" />
@@ -597,6 +649,86 @@ function PaymentDialogBody({
         onSaved={(buyer) => void complete(payments, buyer)}
       />
     </>
+  );
+}
+
+const KEEP_LABELS: Readonly<Record<KeepChoice, string>> = {
+  cash: "All in cash",
+  wallet: "Keep in wallet",
+  points: "Keep as points",
+};
+
+/** POS-27 (D-195): hand the change back, or keep part of it on the customer's account. */
+function KeepChange({
+  choices,
+  choice,
+  onChoose,
+  text,
+  onText,
+  changePaisa,
+  keptPaisa,
+  problem,
+  pointsText,
+  hasCustomer,
+}: {
+  choices: readonly KeepChoice[];
+  choice: KeepChoice;
+  onChoose: (choice: KeepChoice) => void;
+  text: string;
+  onText: (text: string) => void;
+  changePaisa: number;
+  keptPaisa: number | null;
+  problem: string | null;
+  pointsText: string | null;
+  hasCustomer: boolean;
+}) {
+  if (!hasCustomer)
+    return (
+      <p className="text-sm text-muted-foreground">
+        Attach the customer to keep small change in their wallet or as points.
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex gap-2" role="radiogroup" aria-label="The change">
+        {choices.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={choice === value}
+            onClick={() => onChoose(value)}
+            className={cn(
+              "h-11 flex-1 rounded-md border px-2 text-sm font-medium",
+              choice === value ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent",
+            )}
+          >
+            {KEEP_LABELS[value]}
+          </button>
+        ))}
+      </div>
+      {choice === "cash" ? null : (
+        <>
+          <PosField id="pos-keep-amount" label="Amount kept" hint={pointsText ?? undefined}>
+            <PosInput
+              id="pos-keep-amount"
+              inputMode="decimal"
+              autoComplete="off"
+              value={text}
+              aria-invalid={problem ? true : undefined}
+              onChange={(event) => onText(event.target.value)}
+            />
+          </PosField>
+          {problem ? (
+            <p role="alert" className="text-sm font-medium text-destructive-strong">
+              {problem}
+            </p>
+          ) : (
+            <p className="text-sm font-medium">{handBackText(changePaisa, keptPaisa ?? 0)}</p>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

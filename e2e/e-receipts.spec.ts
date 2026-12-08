@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openCounter, productWithStock, requirePassword, signIn } from "./helpers";
+import { openCounter, productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
 
 /**
  * POS-33, POS-27 (D-195): the e-receipt from the counter through the customer display's QR page,
@@ -11,6 +11,11 @@ const FIRST_LOAD_MS = 60_000;
 const TEST_MS = 240_000;
 /** Length of a capture token (32 random bytes, base64url). */
 const TOKEN_LENGTH = 43;
+/** Most change a branch lets the counter keep in this test: ৳5.00. */
+const KEEP_MAX_PAISA = 500;
+/** Customer phones: 017 and eight digits. */
+const PHONE_DIGITS = 8;
+const PHONE_RANGE = 100_000_000;
 /** A well-formed capture token that was never issued. */
 const UNKNOWN_TOKEN = "A".repeat(TOKEN_LENGTH);
 
@@ -125,4 +130,62 @@ test("an unknown QR link does not open, and the rounding ledger lists by kind", 
   await expect(page.getByRole("table", { name: "Rounding ledger" })).toBeVisible({
     timeout: ROUND_TRIP_MS,
   });
+});
+
+test("part of the change is kept in the customer's wallet and shows on the bill and the ledger", async ({
+  page,
+}) => {
+  test.setTimeout(TEST_MS);
+  await signIn(page);
+  const { api, barcode, branchId } = await productWithStock(page);
+  if (!branchId) throw new Error("The owner has no branch");
+  await api.put("/settings/pos.changeCreditEnabled", { value: true, branchId });
+  await api.put("/settings/pos.changeCreditMaxPaisa", { value: KEEP_MAX_PAISA, branchId });
+  const phone = `017${String(Math.floor(Math.random() * PHONE_RANGE)).padStart(PHONE_DIGITS, "0")}`;
+  await api.post("/customers", { id: uuidv7(), name: `E2E change ${Date.now()}`, phone });
+
+  const scan = await openCounter(page);
+  await scan.fill(barcode);
+  await scan.press("Enter");
+  await page.keyboard.press("F12");
+  // Without a customer the counter says where the change could go.
+  await page.locator("#pos-pay-amount").fill("70");
+  await page.getByRole("button", { name: "Add payment" }).click();
+  await expect(page.getByText("Attach the customer to keep small change")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Attach the customer to keep small change")).toBeHidden();
+
+  await page.keyboard.press("F3");
+  await page.getByLabel("Mobile number or customer code").fill(phone);
+  await page.getByRole("button", { name: "Find" }).click();
+  await expect(page.getByText("is on the bill", { exact: false })).toBeVisible();
+  await page.keyboard.press("F12");
+  await page.locator("#pos-pay-amount").fill("70");
+  await page.getByRole("button", { name: "Add payment" }).click();
+  await page.getByRole("radio", { name: "Keep in wallet" }).click();
+  // ৳10.00 change; at most ৳5.00 may be kept.
+  await expect(page.getByLabel("Amount kept")).toHaveValue("5.00");
+  await page.getByLabel("Amount kept").fill("6");
+  await expect(page.getByText("At most ৳5.00 may be kept", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Complete sale", exact: false })).toBeDisabled();
+  await page.getByLabel("Amount kept").fill("5");
+  await expect(page.getByText("Hand back ৳5.00 in cash")).toBeVisible();
+  const saleResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/sales") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Complete sale", exact: false }).click();
+  const sale = ((await (await saleResponse).json()) as { data: { id: string } }).data;
+  await expect(page.getByText("complete", { exact: false }).first()).toBeVisible();
+
+  await page.goto(`/sales/${sale.id}`);
+  await page.getByRole("tab", { name: "Payments" }).click({ timeout: FIRST_LOAD_MS });
+  await expect(page.getByText("Change kept in the wallet")).toBeVisible();
+  await expect(page.getByText("Change handed back")).toBeVisible();
+
+  await page.goto("/shifts/rounding?kind=change_to_wallet");
+  await expect(page.getByRole("table", { name: "Rounding ledger" })).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  await expect(page.getByRole("table", { name: "Rounding ledger" })).toContainText("৳5.00");
 });
