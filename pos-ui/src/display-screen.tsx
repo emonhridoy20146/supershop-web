@@ -1,6 +1,8 @@
+import { uuidv7 } from "@supershop/shared";
 import { ShoppingBasket } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { openDisplayChannel, type DisplayState } from "./display";
+import { itemMs, playOf, type DisplayPlay, type ShownPlaylist } from "./display-ads";
 import { cn } from "./ui/cn";
 import { PosMoney } from "./ui/money";
 import { QrSvg } from "./ui/qr-svg";
@@ -11,14 +13,18 @@ import { QrSvg } from "./ui/qr-svg";
  */
 export function CustomerDisplay({ channel }: { channel: string }) {
   const [state, setState] = useState<DisplayState | null>(null);
+  const displayRef = useRef<ReturnType<typeof openDisplayChannel> | null>(null);
   useEffect(() => {
     const display = openDisplayChannel(channel);
+    displayRef.current = display;
     const stop = display.subscribe(setState);
     return () => {
       stop();
+      displayRef.current = null;
       display.close();
     };
   }, [channel]);
+  const sendPlay = (play: DisplayPlay) => displayRef.current?.sendPlay(play);
 
   const shell = "flex h-dvh flex-col bg-background text-foreground";
   if (!state || state.phase === "idle") {
@@ -27,19 +33,7 @@ export function CustomerDisplay({ channel }: { channel: string }) {
         data-theme="dark"
         className={cn(shell, "items-center justify-center gap-6 p-10 text-center")}
       >
-        {state && state.images.length > 0 ? (
-          <IdleSlides images={state.images} seconds={state.imageSeconds} logoUrl={state.logoUrl} />
-        ) : (
-          <>
-            {state?.logoUrl ? (
-              <Picture src={state.logoUrl} alt={state.shopName} className="max-h-48 max-w-[60vw]" />
-            ) : (
-              <ShoppingBasket className="size-24 text-primary" aria-hidden />
-            )}
-            <p className="text-5xl font-semibold">{state?.shopName ?? "Welcome"}</p>
-            <p className="text-2xl text-muted-foreground">Welcome — your items will appear here.</p>
-          </>
-        )}
+        <IdleBody state={state} onPlay={sendPlay} />
       </div>
     );
   }
@@ -277,6 +271,95 @@ function IdleSlides({
   return (
     <div className="relative flex size-full items-center justify-center">
       {src ? <Picture src={src} alt="" className="max-h-full max-w-full" /> : null}
+      {logoUrl ? (
+        <Picture src={logoUrl} alt="" className="absolute top-0 left-0 max-h-20 max-w-48" />
+      ) : null}
+    </div>
+  );
+}
+
+/** Between bills: the live ad playlist (CFD-09), else the idle pictures, else a welcome (CFD-02). */
+function IdleBody({
+  state,
+  onPlay,
+}: {
+  state: (DisplayState & { phase: "idle" }) | null;
+  onPlay: (play: DisplayPlay) => void;
+}) {
+  if (state?.playlist && state.playlist.items.length > 0)
+    return <PlaylistSlides playlist={state.playlist} logoUrl={state.logoUrl} onPlay={onPlay} />;
+  if (state && state.images.length > 0)
+    return (
+      <IdleSlides images={state.images} seconds={state.imageSeconds} logoUrl={state.logoUrl} />
+    );
+  return (
+    <>
+      {state?.logoUrl ? (
+        <Picture src={state.logoUrl} alt={state.shopName} className="max-h-48 max-w-[60vw]" />
+      ) : (
+        <ShoppingBasket className="size-24 text-primary" aria-hidden />
+      )}
+      <p className="text-5xl font-semibold">{state?.shopName ?? "Welcome"}</p>
+      <p className="text-2xl text-muted-foreground">Welcome — your items will appear here.</p>
+    </>
+  );
+}
+
+/**
+ * CFD-09 (D-196): the live ad playlist, each picture for its seconds. Every picture shown is
+ * reported as a play; one cut short (a bill starts, the playlist changes) is reported as not
+ * completed, and one up for less than a second not at all.
+ */
+function PlaylistSlides({
+  playlist,
+  logoUrl,
+  onPlay,
+}: {
+  playlist: ShownPlaylist;
+  logoUrl: string | null;
+  onPlay: (play: DisplayPlay) => void;
+}) {
+  const [step, setStep] = useState(0);
+  const item = playlist.items[step % playlist.items.length];
+  // The latest reporter in a ref, so a new callback does not restart the picture.
+  const report = useRef(onPlay);
+  useEffect(() => {
+    report.current = onPlay;
+  });
+  const playlistId = playlist.id;
+  // The counter re-sends its state as new objects: follow the picture by id, not identity.
+  const itemId = item?.id ?? null;
+  const showMs = item ? itemMs(item) : 0;
+  useEffect(() => {
+    if (!itemId) return;
+    const startedAtMs = Date.now();
+    let done = false;
+    const finish = (completed: boolean) => {
+      done = true;
+      const play = playOf({
+        id: uuidv7(),
+        playlistId,
+        itemId,
+        startedAtMs,
+        endedAtMs: Date.now(),
+        completed,
+      });
+      if (play) report.current(play);
+    };
+    const timer = window.setTimeout(() => {
+      finish(true);
+      setStep((current) => current + 1);
+    }, showMs);
+    return () => {
+      window.clearTimeout(timer);
+      if (!done) finish(false);
+    };
+  }, [itemId, showMs, playlistId, step]);
+  return (
+    <div className="relative flex size-full items-center justify-center" data-playlist={playlistId}>
+      {item ? (
+        <Picture src={item.url} alt={item.title ?? ""} className="max-h-full max-w-full" />
+      ) : null}
       {logoUrl ? (
         <Picture src={logoUrl} alt="" className="absolute top-0 left-0 max-h-20 max-w-48" />
       ) : null}

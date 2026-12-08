@@ -1,3 +1,5 @@
+import type { DisplayPlay, ShownPlaylist } from "./display-ads";
+
 /**
  * The customer display (CFD-01…05) follows the counter in another window of the same browser
  * through a BroadcastChannel; nothing goes over the network.
@@ -37,6 +39,8 @@ export type DisplayState =
       readonly logoUrl: string | null;
       readonly images: readonly string[];
       readonly imageSeconds: number;
+      /** CFD-09: the scheduled ad playlist live now; it plays instead of the idle pictures. */
+      readonly playlist?: ShownPlaylist | null;
     }
   | {
       readonly phase: "cart";
@@ -93,22 +97,36 @@ export function displayChannelName(branchId: string, terminal: string): string {
   return `supershop-pos-display:${branchId}:${terminal}`;
 }
 
-/** Sends the counter's state; the display keeps only the latest. */
+/**
+ * Sends the counter's state; the display keeps only the latest. The display sends back each ad
+ * play (CFD-09), which the counter keeps and uploads.
+ */
 export function openDisplayChannel(name: string): {
   publish: (state: DisplayState) => void;
   subscribe: (listener: (state: DisplayState) => void) => () => void;
+  sendPlay: (play: DisplayPlay) => void;
+  onPlay: (listener: (play: DisplayPlay) => void) => () => void;
   close: () => void;
 } {
   if (typeof BroadcastChannel === "undefined") {
-    return { publish: () => undefined, subscribe: () => () => undefined, close: () => undefined };
+    return {
+      publish: () => undefined,
+      subscribe: () => () => undefined,
+      sendPlay: () => undefined,
+      onPlay: () => () => undefined,
+      close: () => undefined,
+    };
   }
   const channel = new BroadcastChannel(name);
   let last: DisplayState | null = null;
   const listeners = new Set<(state: DisplayState) => void>();
+  const playListeners = new Set<(play: DisplayPlay) => void>();
   channel.onmessage = (event: MessageEvent) => {
-    const data = event.data as { kind?: string; state?: DisplayState };
+    const data = event.data as { kind?: string; state?: DisplayState; play?: DisplayPlay };
     if (data.kind === "state" && data.state)
       listeners.forEach((listener) => listener(data.state as DisplayState));
+    if (data.kind === "play" && data.play)
+      playListeners.forEach((listener) => listener(data.play as DisplayPlay));
     // A display that opens later asks for the current state.
     if (data.kind === "hello" && last) channel.postMessage({ kind: "state", state: last });
   };
@@ -121,6 +139,11 @@ export function openDisplayChannel(name: string): {
       listeners.add(listener);
       channel.postMessage({ kind: "hello" });
       return () => listeners.delete(listener);
+    },
+    sendPlay: (play) => channel.postMessage({ kind: "play", play }),
+    onPlay: (listener) => {
+      playListeners.add(listener);
+      return () => playListeners.delete(listener);
     },
     close: () => channel.close(),
   };

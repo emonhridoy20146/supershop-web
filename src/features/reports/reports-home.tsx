@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Coins,
   Landmark,
+  MonitorPlay,
   Search,
   ShoppingCart,
   Timer,
@@ -48,6 +49,20 @@ const GROUP_ICONS: Readonly<Record<ReportGroup, LucideIcon>> = {
   accounting: Landmark,
 };
 
+/** Screen-built reports that sit with a server-run group. */
+const GROUP_EXTRAS: Readonly<Partial<Record<ReportGroup, readonly ReportLink[]>>> = {
+  sales: [
+    {
+      href: "/marketing/display-plays",
+      title: "Proof of play",
+      description:
+        "How often each screen ad was shown on the customer displays, by picture, branch or day.",
+      icon: MonitorPlay,
+      allOf: ["report.sales"],
+    },
+  ],
+};
+
 /** The report centre's areas: the server-run reports by group, then credit and VAT. */
 export const REPORT_AREAS: readonly {
   readonly title: string;
@@ -55,17 +70,20 @@ export const REPORT_AREAS: readonly {
 }[] = [
   ...REPORT_GROUPS.map((group) => ({
     title: REPORT_GROUP_LABELS[group],
-    reports: REPORTS.filter((report) => report.group === group).map((report) => ({
-      href: `/reports/${report.key}`,
-      title: report.title,
-      description: report.description,
-      icon: GROUP_ICONS[group],
-      // A report may need more than its group's permission (consolidation, FIN-06).
-      allOf: [
-        REPORT_GROUP_PERMISSIONS[group],
-        ...("permission" in report && report.permission ? [report.permission] : []),
-      ],
-    })),
+    reports: [
+      ...REPORTS.filter((report) => report.group === group).map((report) => ({
+        href: `/reports/${report.key}`,
+        title: report.title,
+        description: report.description,
+        icon: GROUP_ICONS[group],
+        // A report may need more than its group's permission (consolidation, FIN-06).
+        allOf: [
+          REPORT_GROUP_PERMISSIONS[group],
+          ...("permission" in report && report.permission ? [report.permission] : []),
+        ],
+      })),
+      ...(GROUP_EXTRAS[group] ?? []),
+    ],
   })),
   {
     title: "Cash",

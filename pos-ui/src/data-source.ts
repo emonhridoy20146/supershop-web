@@ -7,6 +7,7 @@ import type {
   CreateSaleBody,
   CreateSaleReturnBody,
   CustomerDto,
+  DisplayScheduleDto,
   EReceiptDto,
   GiftCardBalanceDto,
   HeldCartDto,
@@ -22,12 +23,14 @@ import type {
   RecordPosEventsBody,
   ReceiptDto,
   ReceiptLinkDto,
+  RecordDisplayPlaysResultDto,
   SaleDto,
   SaleReturnDto,
   ShiftDto,
   ShiftReportDto,
   VoidSaleBody,
 } from "@supershop/shared";
+import type { DisplayPlay } from "./display-ads";
 import type { PosPrescription } from "./pharmacy-model";
 
 /** Who is selling, where. */
@@ -114,6 +117,12 @@ export interface PosDataSource {
    */
   readonly eReceipts?: PosEReceipts;
 
+  /**
+   * CFD-09 (D-196): the branch's customer-display ad playlists, and the proof-of-play upload.
+   * Left out where the counter has no ads.
+   */
+  readonly displayAds?: PosDisplayAds;
+
   listHeld(): Promise<HeldCartDto[]>;
   hold(body: HoldCartBody): Promise<HeldCartDto>;
   /** Takes the bill off the held list and returns it. */
@@ -140,6 +149,14 @@ export interface PosDataSource {
    * them when it can. The desktop POS has its own local store and leaves this out.
    */
   readonly offline?: PosOfflineQueue;
+}
+
+/** CFD-09: the counter's side of the screen ads. */
+export interface PosDisplayAds {
+  /** `GET /pos/display-schedule`: every playlist that can play at this branch. */
+  schedule(): Promise<DisplayScheduleDto>;
+  /** `POST /pos/display-plays`: at most 200 plays; a play sent before is counted once. */
+  recordPlays(plays: readonly DisplayPlay[]): Promise<RecordDisplayPlaysResultDto>;
 }
 
 /** POS-33: what `POST /sales/:id/e-receipt` takes. */

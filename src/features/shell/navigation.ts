@@ -575,8 +575,12 @@ export const NAVIGATION: readonly NavSection[] = [
         href: "/marketing",
         label: "Marketing",
         icon: Megaphone,
-        anyOf: ["campaign.view", "feedback.view", "referral.manage"],
+        anyOf: ["campaign.view", "feedback.view", "referral.manage", "display.manage"],
         keywords: [
+          "screen ads",
+          "customer display ads",
+          "playlist",
+          "proof of play",
           "campaigns",
           "sms blast",
           "automations",

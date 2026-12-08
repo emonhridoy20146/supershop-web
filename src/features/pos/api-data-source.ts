@@ -10,6 +10,7 @@ import {
 import type {
   CashMovementDto,
   CustomerDto,
+  DisplayScheduleDto,
   GiftCardDto,
   HeldCartDto,
   OverrideDto,
@@ -21,6 +22,7 @@ import type {
   EReceiptDto,
   ReceiptCaptureDto,
   ReceiptLinkDto,
+  RecordDisplayPlaysResultDto,
   SaleDto,
   SaleReturnDto,
   ShiftDto,
@@ -180,8 +182,7 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
       call(api.post<ReceiptLinkDto>(`/sales/${saleId}/receipt-link`, smsTo ? { smsTo } : {})),
 
     eReceipts: {
-      send: (saleId, request) =>
-        call(api.post<EReceiptDto>(`/sales/${saleId}/e-receipt`, request)),
+      send: (saleId, request) => call(api.post<EReceiptDto>(`/sales/${saleId}/e-receipt`, request)),
       createCapture: async (id) => {
         const capture = await call(api.post<ReceiptCaptureDto>("/pos/receipt-captures", { id }));
         return {
@@ -193,6 +194,12 @@ export function createApiDataSource(session: PosSession, outbox?: OfflineOutbox)
         };
       },
       getCapture: (id) => call(api.get<ReceiptCaptureDto>(`/pos/receipt-captures/${id}`)),
+    },
+
+    displayAds: {
+      schedule: () => call(api.get<DisplayScheduleDto>("/pos/display-schedule")),
+      recordPlays: (plays) =>
+        call(api.post<RecordDisplayPlaysResultDto>("/pos/display-plays", { plays })),
     },
 
     listHeld: () => call(api.get<HeldCartDto[]>("/held-carts")),

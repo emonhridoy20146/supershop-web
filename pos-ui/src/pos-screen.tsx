@@ -40,6 +40,8 @@ import type { PosDataSource } from "./data-source";
 import { beep, type PosDevices } from "./devices";
 import { changeKeptText, handBackOf, type PaidBill } from "./offline";
 import { displayChannelName, openDisplayChannel, type DisplayState, type PayTo } from "./display";
+import type { ShownPlaylist } from "./display-ads";
+import { useDisplayAds } from "./use-display-ads";
 import { ApprovalDialog } from "./dialogs/approval-dialog";
 import {
   CouponDialog,
@@ -650,6 +652,7 @@ function displayStateOf(
     payTo: PayTo | null;
   } | null,
   receiptQrUrl: string | null = null,
+  playlist: ShownPlaylist | null = null,
 ): DisplayState {
   if (lastSale && pos.cart.lines.length === 0) {
     return {
@@ -675,6 +678,7 @@ function displayStateOf(
       logoUrl: display?.logo?.url ?? null,
       images: (display?.idleImages ?? []).map((image) => image.url),
       imageSeconds: display?.idleImageSeconds ?? 8,
+      playlist,
     };
   }
   const lines = pos.result.lines.map((line) => {
@@ -756,12 +760,14 @@ function Counter({
   const selectedItem = selected ? (pos.catalog?.byVariant.get(selected.variantId) ?? null) : null;
   const channelName = shift ? displayChannelName(session.branch.id, shift.terminal.code) : null;
   const channelRef = useRef<ReturnType<typeof openDisplayChannel> | null>(null);
+  const playlist = useDisplayAds(pos.source.displayAds, session.branch.id, channelName);
   const displayState = displayStateOf(
     pos,
     lastPaid,
     session.branch.name,
     dialog === "pay" ? paying : null,
     receiptQrUrl,
+    playlist,
   );
   const displayJson = JSON.stringify(displayState);
 
@@ -1001,10 +1007,7 @@ function Counter({
                     <>
                       {" "}
                       · hand back{" "}
-                      <PosMoney
-                        value={handBackOf(lastPaid)}
-                        className="text-lg font-bold"
-                      />
+                      <PosMoney value={handBackOf(lastPaid)} className="text-lg font-bold" />
                       {lastPaid.changeCredit ? (
                         <>
                           {" "}

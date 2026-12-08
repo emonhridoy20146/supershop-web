@@ -1,6 +1,13 @@
 "use client";
 
-import { Gift, Megaphone, MessageSquareHeart, Workflow } from "lucide-react";
+import {
+  BarChart3,
+  Gift,
+  Megaphone,
+  MessageSquareHeart,
+  MonitorPlay,
+  Workflow,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
@@ -22,6 +29,18 @@ export const MARKETING_TABS: readonly (SectionTab & { anyOf: readonly string[] }
     anyOf: ["feedback.view"],
   },
   { href: "/marketing/referrals", label: "Referrals", icon: Gift, anyOf: ["referral.manage"] },
+  {
+    href: "/marketing/display-ads",
+    label: "Screen ads",
+    icon: MonitorPlay,
+    anyOf: ["display.manage"],
+  },
+  {
+    href: "/marketing/display-plays",
+    label: "Proof of play",
+    icon: BarChart3,
+    anyOf: ["display.manage", "report.sales"],
+  },
 ];
 
 /** The tabs this person may open, in order. */
@@ -29,7 +48,7 @@ export function marketingTabsFor(has: (permission: string) => boolean) {
   return MARKETING_TABS.filter((tab) => tab.anyOf.some((permission) => has(permission)));
 }
 
-/** Marketing's sections (MKT-03…10). */
+/** Marketing's sections (MKT-03…10, CFD-09 screen ads). */
 export function MarketingNav() {
   const { permissions } = useSession();
   return (

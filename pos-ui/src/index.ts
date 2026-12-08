@@ -17,3 +17,4 @@ export * from "./fiscal";
 export { qrModules } from "./qr";
 export { QrSvg } from "./ui/qr-svg";
 export * from "./e-receipt-model";
+export * from "./display-ads";
