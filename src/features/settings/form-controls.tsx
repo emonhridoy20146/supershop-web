@@ -42,7 +42,8 @@ export function SelectControl({
 }) {
   return (
     <Select
-      value={value === "" ? (noneLabel ? NONE : undefined) : value}
+      // Always controlled: "" shows the placeholder, so clearing the value clears the select.
+      value={value === "" && noneLabel ? NONE : value}
       onValueChange={(next) => onChange(next === NONE ? "" : next)}
       disabled={disabled}
     >
