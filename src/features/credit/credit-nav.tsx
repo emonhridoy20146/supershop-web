@@ -4,6 +4,7 @@ import {
   AlarmClock,
   ChartNoAxesColumn,
   HandCoins,
+  Repeat,
   Landmark,
   ReceiptText,
   ScanSearch,
@@ -21,6 +22,7 @@ const OTHER = [
   "/credit/limit-review",
   "/credit/month-invoices",
   "/credit/transfer-claims",
+  "/credit/auto-debit",
 ];
 
 const TABS: readonly SectionTab[] = [
@@ -38,6 +40,7 @@ const TABS: readonly SectionTab[] = [
   { href: "/credit/limit-review", label: "Limit review", icon: ScanSearch },
   { href: "/credit/month-invoices", label: "Monthly invoices", icon: ReceiptText },
   { href: "/credit/transfer-claims", label: "Transfer claims", icon: Landmark },
+  { href: "/credit/auto-debit", label: "Auto-debit", icon: Repeat },
 ];
 
 export function CreditNav() {

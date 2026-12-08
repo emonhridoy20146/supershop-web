@@ -6,7 +6,8 @@ import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flo
  * Task 7.E8 web part (CRD-19, D-201): a credit customer pays dues from their online account — part
  * by bKash (the development fake pays at once and sends them to /repay/result), the rest by a bank
  * transfer claim with its receipt that staff verify; a claim staff reject; the public pages'
- * unknown states and the settings on the rules page.
+ * unknown states and the settings on the rules page. CRD-20 (D-202): bKash auto-debit set up
+ * through the development fake agreement page, stopped by the customer and cancelled by staff.
  */
 test.beforeEach(requirePassword);
 
@@ -192,4 +193,77 @@ test("a rejected claim, the public pages and the settings", async ({ page, brows
   });
   await expect(page.getByText("Customers can pay dues online", { exact: true })).toBeVisible();
   await expect(page.getByText("Least online repayment", { exact: true })).toBeVisible();
+});
+
+/** Sets up auto-debit on the 10th; the fake bKash agrees at once and sends the customer back. */
+async function setUpAutoDebit(shopper: Page) {
+  await shopper.getByRole("combobox", { name: "Day of the month" }).click();
+  await shopper.getByRole("option", { name: "10th", exact: true }).click();
+  await shopper.getByRole("button", { name: "Set up with bKash" }).click();
+  await shopper.waitForURL((url) => url.pathname === "/repay/auto-debit", {
+    timeout: ROUND_TRIP_MS,
+  });
+  await expect(shopper.getByText("Auto-debit is on")).toBeVisible({ timeout: ROUND_TRIP_MS });
+  await shopper.goto("/my-account/dues");
+}
+
+test("bKash auto-debit: set up, stopped by the customer, cancelled by staff", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(LONG_TEST_MS);
+  const stamp = Date.now();
+  const name = `E2E auto ${stamp}`;
+  const phone = `0199${String(stamp).slice(-(PHONE_DIGITS - 1))}`;
+  const customerId = await customerOwing(page, name, phone, SMALL_DUES_PAISA);
+  await page.goto("/settings/rules");
+  await expect(
+    page.getByText("Customers can set up bKash auto-debit", { exact: true }),
+  ).toBeVisible({ timeout: FIRST_LOAD_MS });
+
+  const shopper = await openDues(browser, phone);
+  const terms = "Up to ৳1,000.00 on the 10th of each month";
+  await setUpAutoDebit(shopper);
+  await expect(shopper.getByText(terms)).toBeVisible({ timeout: FIRST_LOAD_MS });
+  await expect(shopper.getByText("Not charged yet")).toBeVisible();
+
+  // The customer stops it.
+  await shopper.getByRole("button", { name: "Stop auto-debit" }).click();
+  await shopper.getByRole("dialog").getByRole("button", { name: "Stop auto-debit" }).click();
+  await expect(shopper.getByText("Auto-debit is off. Nothing more will be taken.")).toBeVisible({
+    timeout: ROUND_TRIP_MS,
+  });
+  await expect(shopper.getByRole("button", { name: "Set up with bKash" })).toBeVisible();
+
+  // Set up again; the staff cancels it with a reason.
+  await setUpAutoDebit(shopper);
+  await expect(shopper.getByText(terms)).toBeVisible({ timeout: FIRST_LOAD_MS });
+  await page.goto("/credit/auto-debit");
+  await expect(page.getByRole("heading", { name: "bKash auto-debit" })).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  await page.goto(`/credit/${customerId}?tab=auto-debit`);
+  const agreements = page.getByRole("list", { name: "Auto-debit agreements" });
+  await expect(agreements.getByText("Active")).toBeVisible({ timeout: FIRST_LOAD_MS });
+  // The first one, stopped by the customer themselves.
+  await expect(agreements.getByText(`by ${name}`)).toBeVisible();
+  await agreements.getByRole("button", { name: "Cancel" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Cancel auto-debit" }).click();
+  await expect(dialog.getByText("Say why it is cancelled")).toBeVisible();
+  await dialog.getByLabel("Reason").fill("The customer asked at the counter");
+  await dialog.getByRole("button", { name: "Cancel auto-debit" }).click();
+  await expect(agreements.getByText("Reason: The customer asked at the counter")).toBeVisible({
+    timeout: ROUND_TRIP_MS,
+  });
+
+  await shopper.reload();
+  await expect(shopper.getByRole("button", { name: "Set up with bKash" })).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  await shopper.goto("/repay/auto-debit?ref=P0000000000000");
+  await expect(shopper.getByText("This auto-debit is not known")).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  await shopper.close();
 });

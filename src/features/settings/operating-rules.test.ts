@@ -20,6 +20,8 @@ describe("kindOf", () => {
     expect(kindOf("credit.repaymentBankAccount", null)).toBe("bankAccount");
     expect(kindOf("credit.repaymentMinPaisa", 10_000)).toBe("money");
     expect(kindOf("credit.remoteRepayment", true)).toBe("boolean");
+    expect(kindOf("credit.autoDebit", true)).toBe("boolean");
+    expect(kindOf("credit.autoDebitRetries", 3)).toBe("number");
     expect(kindOf("sales.cashRoundingStepPaisa", 100)).toBe("choice");
     expect(kindOf("pos.scaleBarcodeValue", "weight")).toBe("choice");
     expect(kindOf("inventory.replenishFromWarehouseId", "")).toBe("warehouse");

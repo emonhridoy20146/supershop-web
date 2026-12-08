@@ -56,6 +56,7 @@ export function statementRepayEndpoints(token: string) {
     page: `${base}/repayment`,
     pay: `${base}/repayment`,
     claim: `${base}/transfer-claims`,
+    autoDebit: `${base}/auto-debit`,
   };
 }
 

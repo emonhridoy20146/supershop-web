@@ -22,6 +22,8 @@ const PUBLIC_PATHS = new Set([
   "/gift-card-balance",
   // Back from a gateway after paying credit dues (CRD-19, D-201); the random reference is the key.
   "/repay/result",
+  // Back from bKash after an auto-debit agreement (CRD-20, D-202); the random reference is the key.
+  "/repay/auto-debit",
 ]);
 /** The storefront's own pages: signing in to them is the customer's SMS code (AUTH-04). */
 export const CUSTOMER_PATHS = ["/my-account", "/checkout", "/orders"];

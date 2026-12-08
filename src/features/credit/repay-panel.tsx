@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";
+import { AutoDebitSection } from "./auto-debit-section";
 import { formatDate, formatDateTime } from "@/lib/format";
 import {
   amountProblem,
@@ -61,6 +62,8 @@ export interface RepayEndpoints {
   readonly page: string;
   readonly pay: string;
   readonly claim: string;
+  /** CRD-20: setting up bKash auto-debit (`…/:id/cancel` stops it). */
+  readonly autoDebit: string;
 }
 
 const NO_BRANCH = { branchId: null } as const;
@@ -148,6 +151,7 @@ export function RepayPanel({
       {page.balancePaisa > 0 && page.providers.length > 0 ? (
         <PayForm page={page} endpoint={endpoints.pay} onPage={setPage} />
       ) : null}
+      <AutoDebitSection page={page} endpoint={endpoints.autoDebit} queryKey={queryKey} />
       {page.balancePaisa > 0 && page.bankAccount ? (
         <BankTransfer page={page} endpoint={endpoints.claim} slips={slips} onPage={setPage} />
       ) : null}

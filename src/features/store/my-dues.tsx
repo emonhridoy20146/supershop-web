@@ -8,6 +8,7 @@ import { Money } from "@/components/money";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { isLive } from "@/features/credit/auto-debit-model";
 import { RepayPanel } from "@/features/credit/repay-panel";
 import { useCustomerGate } from "@/features/schedules/customer";
 import { api } from "@/lib/api";
@@ -19,6 +20,7 @@ const APP_ENDPOINTS = {
   page: "/store/credit",
   pay: "/store/credit/pay",
   claim: "/store/credit/transfer-claims",
+  autoDebit: "/store/credit/auto-debit",
 } as const;
 
 /** The account page's card: what is owed on credit, shown only to credit customers. */
@@ -29,7 +31,13 @@ export function DuesLink() {
   });
   const data = dues.data;
   // Nothing owed and nothing sent: not a credit customer's concern here.
-  if (!data || (data.balancePaisa <= 0 && data.attempts.length === 0 && data.claims.length === 0))
+  if (
+    !data ||
+    (data.balancePaisa <= 0 &&
+      data.attempts.length === 0 &&
+      data.claims.length === 0 &&
+      !isLive(data.autoDebit.mandate))
+  )
     return null;
   return (
     <Card>
