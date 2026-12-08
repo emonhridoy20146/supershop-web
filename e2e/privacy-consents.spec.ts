@@ -1,13 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import {
-  apiLogMark,
-  apiOf,
-  openCounter,
-  requirePassword,
-  signIn,
-  smsCodeAfter,
-  uuidv7,
-} from "./helpers";
+import { expect, test } from "@playwright/test";
+import { apiOf, openCounter, requirePassword, shopperSignIn, signIn, uuidv7 } from "./helpers";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
@@ -157,18 +149,6 @@ test("the counter enrols a customer, with a guardian for a minor", async ({ page
     page.getByText(`E2E counter child ${stamp} joined the loyalty programme`),
   ).toBeVisible();
 });
-
-/** Signs a new shopper in with the code from the development SMS log. */
-async function shopperSignIn(shopper: Page, phone: string) {
-  await shopper.goto("/sign-in?next=%2Fmy-account");
-  await shopper.getByLabel("Mobile number").fill(phone);
-  const from = apiLogMark();
-  await shopper.getByRole("button", { name: "Send me a code" }).click();
-  await expect(shopper.getByRole("heading", { name: "Enter the code" })).toBeVisible();
-  await shopper.getByLabel("Code").fill(await smsCodeAfter(from, phone));
-  await shopper.getByRole("button", { name: "Sign in" }).click();
-  await shopper.waitForURL((url) => url.pathname === "/my-account", { timeout: ROUND_TRIP_MS });
-}
 
 test("a shopper gives and withdraws their own consents online", async ({ browser }) => {
   test.setTimeout(LONG_TEST_MS);

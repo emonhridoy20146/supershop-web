@@ -363,3 +363,19 @@ export const PIXEL_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   "base64",
 );
+
+const SHOPPER_SIGN_IN_MS = 30_000;
+
+/** Signs a shopper in (a new one, or the customer with that mobile) with the code from the development SMS log; lands on /my-account. */
+export async function shopperSignIn(shopper: Page, phone: string) {
+  await shopper.goto("/sign-in?next=%2Fmy-account");
+  await shopper.getByLabel("Mobile number").fill(phone);
+  const from = apiLogMark();
+  await shopper.getByRole("button", { name: "Send me a code" }).click();
+  await expect(shopper.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+  await shopper.getByLabel("Code").fill(await smsCodeAfter(from, phone));
+  await shopper.getByRole("button", { name: "Sign in" }).click();
+  await shopper.waitForURL((url) => url.pathname === "/my-account", {
+    timeout: SHOPPER_SIGN_IN_MS,
+  });
+}

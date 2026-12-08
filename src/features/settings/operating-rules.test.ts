@@ -17,6 +17,9 @@ describe("kindOf", () => {
     expect(kindOf("sms.guardianAge", 18)).toBe("number");
     expect(kindOf("credit.monthInvoiceAccountTypes", ["institutional"])).toBe("accountTypes");
     expect(kindOf("credit.limitReviewMonths", 6)).toBe("number");
+    expect(kindOf("credit.repaymentBankAccount", null)).toBe("bankAccount");
+    expect(kindOf("credit.repaymentMinPaisa", 10_000)).toBe("money");
+    expect(kindOf("credit.remoteRepayment", true)).toBe("boolean");
     expect(kindOf("sales.cashRoundingStepPaisa", 100)).toBe("choice");
     expect(kindOf("pos.scaleBarcodeValue", "weight")).toBe("choice");
     expect(kindOf("inventory.replenishFromWarehouseId", "")).toBe("warehouse");
@@ -43,6 +46,25 @@ describe("parseSettingInput", () => {
 
   it("stores a quantity as milli-units", () => {
     expect(parseSettingInput("online.stockBufferMilli", "qty", "2", null)).toEqual({ value: 2000 });
+    const account = {
+      bankName: "City Bank",
+      branchName: "Gulshan",
+      accountName: "SuperShop Ltd",
+      accountNumber: "1234567890",
+      routingNumber: null,
+    };
+    expect(
+      parseSettingInput("credit.repaymentBankAccount", "bankAccount", "", null, account),
+    ).toEqual({ value: account });
+    expect(
+      parseSettingInput("credit.repaymentBankAccount", "bankAccount", "", null, {
+        ...account,
+        accountNumber: "",
+      }).error,
+    ).toBe("Account number: fill it in");
+    expect(parseSettingInput("credit.repaymentBankAccount", "bankAccount", "", null, null)).toEqual(
+      { value: null },
+    );
     expect(parseSettingInput("online.lowStockMilli", "qty", "0.5", null)).toEqual({ value: 500 });
     expect(parseSettingInput("online.stockBufferMilli", "qty", "a lot", null).error).toBe(
       "Write a quantity, e.g. 1 or 0.5",

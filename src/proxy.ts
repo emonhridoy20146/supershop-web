@@ -20,6 +20,8 @@ const PUBLIC_PATHS = new Set([
   "/m/offline",
   // A card holder's own balance check (MKT-05); the card number is what they type.
   "/gift-card-balance",
+  // Back from a gateway after paying credit dues (CRD-19, D-201); the random reference is the key.
+  "/repay/result",
 ]);
 /** The storefront's own pages: signing in to them is the customer's SMS code (AUTH-04). */
 export const CUSTOMER_PATHS = ["/my-account", "/checkout", "/orders"];

@@ -23,6 +23,7 @@ import { ApiError } from "@/lib/api";
 import { MySchedules } from "@/features/schedules/customer";
 import { MyTickets } from "@/features/service/customer";
 import { MembershipCard } from "./membership";
+import { DuesLink } from "./my-dues";
 import { PrivacyLink } from "./my-consents";
 
 /** AUTH-04: the signed-in customer's own details, and signing out. */
@@ -81,6 +82,7 @@ export function MyAccount() {
         </CardContent>
       </Card>
       <Balances />
+      <DuesLink />
       <MyOrders />
       <MySchedules />
       <MyTickets />

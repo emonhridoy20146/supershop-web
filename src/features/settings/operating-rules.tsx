@@ -31,6 +31,7 @@ import {
   type RailLimits,
   PAYMENT_GATEWAY_LABELS,
   type BanglaQrMerchant,
+  type RepaymentBankAccount,
   type PaymentGateway,
   COURIER_PROVIDER_LABELS,
   type CourierProvider,
@@ -78,6 +79,8 @@ import {
   DistrictSelect,
   GatewaysEditor,
   QrMerchantEditor,
+  BankAccountEditor,
+  BANK_ACCOUNT_FIELD_LABELS,
   ConfigFieldsEditor,
   AccountTypesEditor,
 } from "./structured-settings";
@@ -190,6 +193,7 @@ type Kind =
   | "district"
   | "channels"
   | "accountTypes"
+  | "bankAccount"
   | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
@@ -254,6 +258,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "sales.ticketSlaHours") return "ticketSla";
   if (key === "receipt.eReceiptChannels") return "channels";
   if (key === "credit.monthInvoiceAccountTypes") return "accountTypes";
+  if (key === "credit.repaymentBankAccount") return "bankAccount";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -306,6 +311,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "district",
   "channels",
   "accountTypes",
+  "bankAccount",
   "forecasting",
   "assortmentRules",
   "scoreWeights",
@@ -433,6 +439,12 @@ export function parseSettingInput(
       };
     if (kind === "grades") return { error: "Write each grade as a percentage from 0 to 200" };
     if (kind === "railLimits") return { error: "Enter all three amounts" };
+    if (kind === "bankAccount") {
+      const field = String(issue?.path[0] ?? "") as keyof RepaymentBankAccount;
+      return {
+        error: `${BANK_ACCOUNT_FIELD_LABELS[field] ?? "Bank account"}: fill it in`,
+      };
+    }
     if (kind === "qrMerchant") {
       const field = String(issue?.path[0] ?? "");
       return {
@@ -566,6 +578,12 @@ function show(setting: SettingDto, value: unknown) {
       : allowed.map((reason) => COURIER_BLOCK_REASON_LABELS[reason]).join(", ");
   }
   if (kind === "district") return typeof value === "string" ? value : "Not set";
+  if (kind === "bankAccount") {
+    const account = value as RepaymentBankAccount | null;
+    return account
+      ? `${account.bankName} · ${account.accountNumber}`
+      : "Off: bank transfers are not offered";
+  }
   if (kind === "qrMerchant") {
     const merchant = value as BanglaQrMerchant | null;
     return merchant
@@ -911,6 +929,16 @@ function SettingRow({
                   disabled={!editable}
                 />
               </div>
+            ) : kind === "bankAccount" ? (
+              <BankAccountEditor
+                id={id}
+                value={structured as RepaymentBankAccount | null}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
             ) : kind === "qrMerchant" ? (
               <QrMerchantEditor
                 id={id}

@@ -33,6 +33,7 @@ import {
   PAYMENT_GATEWAYS,
   type CourierProvider,
   type BanglaQrMerchant,
+  type RepaymentBankAccount,
   type PaymentGateway,
   E_RECEIPT_CHANNEL_LABELS,
   type EReceiptChannel,
@@ -1296,6 +1297,89 @@ export function QrMerchantEditor({
             </span>
           </label>
         </>
+      ) : null}
+    </div>
+  );
+}
+
+const NEW_BANK_ACCOUNT: RepaymentBankAccount = {
+  bankName: "",
+  branchName: "",
+  accountName: "",
+  accountNumber: "",
+  routingNumber: null,
+};
+
+const BANK_FIELD_MAX = 80;
+
+/** The bank account fields and their labels (also used for the save error). */
+export const BANK_ACCOUNT_FIELD_LABELS: Readonly<Record<keyof RepaymentBankAccount, string>> = {
+  bankName: "Bank",
+  branchName: "Branch",
+  accountName: "Account name",
+  accountNumber: "Account number",
+  routingNumber: "Routing number",
+};
+
+const BANK_FIELDS: readonly (keyof RepaymentBankAccount)[] = [
+  "bankName",
+  "branchName",
+  "accountName",
+  "accountNumber",
+  "routingNumber",
+];
+const MONO_BANK_FIELDS: ReadonlySet<keyof RepaymentBankAccount> = new Set([
+  "accountNumber",
+  "routingNumber",
+]);
+
+/**
+ * CRD-19 (D-201): the account credit customers may transfer their dues to. Off, bank transfers
+ * are not offered; they pay by bKash, Nagad, card or Bangla QR, or at the shop.
+ */
+export function BankAccountEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: RepaymentBankAccount | null;
+  onChange: (value: RepaymentBankAccount | null) => void;
+  disabled?: boolean;
+}) {
+  const set = (key: keyof RepaymentBankAccount, text: string) =>
+    onChange({
+      ...(value ?? NEW_BANK_ACCOUNT),
+      [key]: key === "routingNumber" && text.trim() === "" ? null : text,
+    });
+  return (
+    <div id={id} className="flex w-full flex-col gap-3">
+      <label className="flex min-h-11 items-center gap-3 text-sm">
+        <Switch
+          checked={value !== null}
+          disabled={disabled}
+          onCheckedChange={(checked) => onChange(checked ? (value ?? NEW_BANK_ACCOUNT) : null)}
+        />
+        Customers can pay their dues by bank transfer
+      </label>
+      {value ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {BANK_FIELDS.map((key) => (
+            <label key={key} className="flex flex-col gap-1 text-sm">
+              {BANK_ACCOUNT_FIELD_LABELS[key]}
+              {key === "routingNumber" ? " (optional)" : ""}
+              <Input
+                value={value[key] ?? ""}
+                maxLength={BANK_FIELD_MAX}
+                autoComplete="off"
+                disabled={disabled}
+                className={cn(MONO_BANK_FIELDS.has(key) && "font-mono")}
+                onChange={(event) => set(key, event.target.value)}
+              />
+            </label>
+          ))}
+        </div>
       ) : null}
     </div>
   );

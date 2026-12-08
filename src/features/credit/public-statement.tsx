@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 import { formatDate } from "@/lib/format";
+import { RepayPanel } from "./repay-panel";
 
 /** How each ledger entry reads to the customer (not the shop's own words). */
 export const PUBLIC_LEDGER_LABELS: Readonly<Record<CustomerLedgerType, string>> = {
@@ -43,7 +44,20 @@ export function ageingRows(ageing: CustomerStatementDto["ageing"]) {
   }));
 }
 
-const keys = { statement: (token: string) => ["public-statement", token] as const };
+const keys = {
+  statement: (token: string) => ["public-statement", token] as const,
+  repayment: (token: string) => ["public-statement", token, "repayment"] as const,
+};
+
+/** CRD-19 (D-201): paying the dues from the statement link (PUBLIC, the token is the credential). */
+export function statementRepayEndpoints(token: string) {
+  const base = `/public/statements/${encodeURIComponent(token)}`;
+  return {
+    page: `${base}/repayment`,
+    pay: `${base}/repayment`,
+    claim: `${base}/transfer-claims`,
+  };
+}
 
 /** CRD-17: the monthly statement a credit customer opens from the SMS link (PUBLIC, D-125). */
 export function PublicStatement({ token }: { token: string }) {
@@ -81,11 +95,20 @@ export function PublicStatement({ token }: { token: string }) {
             <ErrorState error={statement.error} onRetry={() => void statement.refetch()} />
           )
         ) : (
-          <StatementBody
-            data={statement.data}
-            onPdf={() => pdf.mutate()}
-            pdfPending={pdf.isPending}
-          />
+          <>
+            <StatementBody
+              data={statement.data}
+              onPdf={() => pdf.mutate()}
+              pdfPending={pdf.isPending}
+            />
+            <div className="rounded-lg border bg-background p-4">
+              <RepayPanel
+                endpoints={statementRepayEndpoints(token)}
+                queryKey={keys.repayment(token)}
+                slips={false}
+              />
+            </div>
+          </>
         )}
       </div>
     </main>
