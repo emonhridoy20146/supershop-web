@@ -75,3 +75,26 @@ export function useEdiMutation<T>() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ROOT }),
   });
 }
+
+const SOURCE_SEARCH_SIZE = 100;
+
+/**
+ * The inbound message that created a document (a shipping notice, a supplier invoice), found among
+ * the messages narrowed by `query` (its order, or its supplier and document type). Null when the
+ * document did not come by EDI or the viewer may not see EDI.
+ */
+export const useEdiSourceMessage = (
+  entityId: string,
+  query: Record<string, string>,
+  enabled: boolean,
+) =>
+  useQuery({
+    queryKey: [...ediKeys.messages, "source", entityId, query],
+    queryFn: async () =>
+      (
+        await api.list<EdiMessageDto>("/edi/messages", {
+          query: { ...query, direction: "in", pageSize: SOURCE_SEARCH_SIZE, sort: "-createdAt" },
+        })
+      ).data.find((message) => message.entity?.id === entityId) ?? null,
+    enabled,
+  });

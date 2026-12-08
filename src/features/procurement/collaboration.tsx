@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EdiSourceLink } from "@/features/edi/messages";
 import { useSession } from "@/features/auth/session";
 import { itemName } from "@/features/inventory/stock-list";
 import { errorMessage } from "@/features/settings/common";
@@ -391,6 +392,16 @@ export function AsnPage({ id }: { id: string }) {
     },
     { label: "Branch", value: data.branch.code },
     ...(data.expectedAt ? [{ label: "Arrives", value: formatDateTime(data.expectedAt) }] : []),
+    {
+      label: "Came",
+      value: (
+        <EdiSourceLink
+          entityId={data.id}
+          query={{ purchaseOrderId: data.purchaseOrder.id, documentType: "asn" }}
+          fallback="From the portal"
+        />
+      ),
+    },
   ];
   return (
     <>

@@ -43,6 +43,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { EdiSourceLink } from "@/features/edi/messages";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -506,7 +507,16 @@ export function SupplierInvoicePage({ id }: { id: string }) {
           { label: "Mushak-6.3", value: data.mushakNo ?? "—" },
           {
             label: "Came",
-            value: INVOICE_SOURCE_LABELS[data.source],
+            value:
+              data.source === "edi" ? (
+                <EdiSourceLink
+                  entityId={data.id}
+                  query={{ supplierId: data.supplier.id, documentType: "invoice" }}
+                  fallback={INVOICE_SOURCE_LABELS.edi}
+                />
+              ) : (
+                INVOICE_SOURCE_LABELS[data.source]
+              ),
           },
         ]}
         primaryAction={

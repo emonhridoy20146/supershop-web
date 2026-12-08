@@ -28,12 +28,18 @@ const PHONE_DIGITS = 6;
 const BASE36 = 36;
 const UNAUTHORISED = 401;
 const PARTNER = "/api/v1/edi-partner";
+/**
+ * The despatch advice message's heading: "Despatch advice / ASN (DESADV) · A-…" matches,
+ * "Order response (ORDRSP) · R-…" does not.
+ * https://regex101.com/?regex=%5EDespatch%20advice&testString=Despatch%20advice%20%2F%20ASN%20(DESADV)
+ */
+const DESPATCH_HEADING = /^Despatch advice/u;
 
 interface Outbox {
   data: { id: string; documentType: string; payload: string }[];
 }
 interface Inbound {
-  data: { results: { status: string; error: string | null }[] };
+  data: { results: { status: string; error: string | null; entity: { id: string } | null }[] };
 }
 
 /** The supplier's own system: no shop cookies, only its EDI key. */
@@ -135,6 +141,20 @@ test("supplier EDI: connect, order out, documents in, resend, new key, switch of
     })
   ).json()) as Inbound;
   expect(answer.data.results[0]?.status).toBe("accepted");
+  const despatch = (await (
+    await system.post(`${PARTNER}/inbox`, {
+      data: {
+        type: "asn",
+        ref: `A-${stamp}`,
+        despatchNo: `D-${stamp}`,
+        orderNumber: approved.number,
+        lines: [{ lineNo: 1, qtyMilli: ORDER_QTY_MILLI }],
+      },
+    })
+  ).json()) as Inbound;
+  const asnId = despatch.data.results[0]?.entity?.id;
+  expect(despatch.data.results[0]?.error ?? null).toBeNull();
+  if (!asnId) throw new Error("The despatch advice made no shipping notice");
   const wrong = (await (
     await system.post(`${PARTNER}/inbox`, {
       data: {
@@ -146,6 +166,13 @@ test("supplier EDI: connect, order out, documents in, resend, new key, switch of
     })
   ).json()) as Inbound;
   expect(wrong.data.results[0]?.status).toBe("rejected");
+
+  // The shipping notice it made says it came by EDI and links the message.
+  await page.goto(`/purchasing/asns/${asnId}`);
+  await page.getByRole("link", { name: `By EDI · D-${stamp}` }).click({ timeout: FIRST_LOAD_MS });
+  await expect(page.getByRole("heading", { name: DESPATCH_HEADING })).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
 
   // The log: the refused response says why; the order, now delivered, is sent again.
   await page.goto(connectionUrl);
