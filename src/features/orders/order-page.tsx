@@ -4,7 +4,6 @@ import {
   COURIER_PROVIDER_LABELS,
   ORDER_ONLINE_PAYMENT_STATUS_LABELS,
   type OrderOnlinePaymentDto,
-  formatBdPhone,
   formatQty,
   milliQty,
   ORDER_RETURN_REASON_LABELS,
@@ -90,6 +89,8 @@ import {
 } from "./api";
 import { OrderStatusBadge, orderKind } from "./board";
 import { DeliveryProofCard, ProofFields } from "./delivery-proof";
+import { CustomerPhone, DoorQrPanel, OrderCalls } from "./door";
+import { cashPart } from "./door-model";
 import { OrderProblemsCard } from "./problems";
 import {
   codeAttemptsLeft,
@@ -427,6 +428,7 @@ export function StaffOrderPage({ id }: { id: string }) {
               <div className="flex flex-col gap-4">
                 <DeliveryProofCard order={data} />
                 <CustomerCard order={data} />
+                {data.fulfilment === "delivery" ? <OrderCalls orderId={data.id} /> : null}
               </div>
             ),
           },
@@ -899,10 +901,7 @@ function CustomerCard({ order }: { order: OrderDto }) {
           <div className="flex flex-col gap-0.5">
             <dt className="text-muted-foreground">Contact</dt>
             <dd>
-              {order.contactName} ·{" "}
-              <a href={`tel:${order.contactPhone}`} className="hover:underline">
-                {formatBdPhone(order.contactPhone)}
-              </a>
+              {order.contactName} · <CustomerPhone order={order} />
             </dd>
           </div>
           <div className="flex flex-col gap-0.5">
@@ -965,6 +964,12 @@ function CustomerCard({ order }: { order: OrderDto }) {
               <dt className="text-muted-foreground">Cash collected</dt>
               <dd>
                 <Money value={paisa(order.codCollectedPaisa)} />
+                {order.codQrPaisa ? (
+                  <>
+                    {" "}
+                    and <Money value={paisa(order.codQrPaisa)} /> by Bangla QR
+                  </>
+                ) : null}
                 {order.codSettledAt
                   ? ` · handed in ${formatDateTime(order.codSettledAt)}`
                   : " · not yet handed in to a drawer"}
@@ -1110,9 +1115,16 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
   const [refused, setRefused] = useState<Record<string, RefusedLine>>({});
   // The API works the cash out again with refused goods; it says the new amount when it differs.
   const [newDue, setNewDue] = useState<number | null>(null);
+  // ONL-30: part or all of the cash due paid by Bangla QR at the door.
+  const [byQr, setByQr] = useState(false);
+  const [qrPaid, setQrPaid] = useState<{ id: string; amountPaisa: number } | null>(null);
   const rejected = refusing ? rejectedBody(order.items, refused) : [];
   const due = newDue ?? order.codDuePaisa;
-  const wrong = cod && rejected.length === 0 && amount !== order.codDuePaisa;
+  const cashDue = cashPart(due, qrPaid?.amountPaisa ?? 0);
+  const wrong =
+    cod &&
+    rejected.length === 0 &&
+    amount !== cashPart(order.codDuePaisa, qrPaid?.amountPaisa ?? 0);
   const items = order.items.filter((item) => item.status !== "removed");
   const setLine = (itemId: string, patch: Partial<RefusedLine>) =>
     setRefused((current) => {
@@ -1132,6 +1144,7 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
             step: "deliver",
             body: {
               codCollectedPaisa: amount,
+              ...(qrPaid ? { codQrIntentId: qrPaid.id } : {}),
               ...(rejected.length > 0 ? { rejected } : {}),
               ...(atDoor ? proofBody(proof) : {}),
             },
@@ -1152,7 +1165,7 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
               const recalculated = codDueFromError(error);
               if (recalculated !== null && rejected.length > 0) {
                 setNewDue(recalculated);
-                setAmount(paisa(recalculated));
+                setAmount(cashPart(recalculated, qrPaid?.amountPaisa ?? 0));
               }
             },
           },
@@ -1166,7 +1179,13 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
         <DialogDescription>
           {cod ? (
             <>
-              Collect <Money value={paisa(due)} /> in cash
+              Collect <Money value={cashDue} /> in cash
+              {qrPaid ? (
+                <>
+                  {" "}
+                  (<Money value={paisa(qrPaid.amountPaisa)} /> paid by Bangla QR)
+                </>
+              ) : null}
               {newDue !== null ? " now that some goods came back" : ""}.
             </>
           ) : (
@@ -1180,7 +1199,7 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
           onCheckedChange={(value) => {
             setRefusing(value === true);
             setNewDue(null);
-            if (cod) setAmount(paisa(order.codDuePaisa));
+            if (cod) setAmount(cashPart(order.codDuePaisa, qrPaid?.amountPaisa ?? 0));
           }}
         />
         The customer did not take everything
@@ -1232,6 +1251,22 @@ export function DeliverForm({ order, onDone }: { order: OrderDto; onDone: () => 
       ) : null}
       {atDoor ? (
         <ProofFields order={order} value={proof} onChange={setProof} error={codeError} />
+      ) : null}
+      {cod && order.status === "out_for_delivery" && due > 0 && !qrPaid ? (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={byQr} onCheckedChange={(value) => setByQr(value === true)} />
+          The customer pays by Bangla QR
+        </label>
+      ) : null}
+      {byQr && !qrPaid ? (
+        <DoorQrPanel
+          orderId={order.id}
+          due={due}
+          onPaid={(intent) => {
+            setQrPaid(intent);
+            setAmount(cashPart(due, intent.amountPaisa));
+          }}
+        />
       ) : null}
       {cod ? (
         <Field

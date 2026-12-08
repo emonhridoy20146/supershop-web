@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { phoneOrder } from "./delivered-order";
-import { requirePassword, signIn, uuidv7 } from "./helpers";
+import { requirePassword, signIn, staffMember, uuidv7 } from "./helpers";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
@@ -105,12 +105,17 @@ test("dark store: board, pick slot, pick path and handover bay", async ({ page }
   await expect(packed.getByRole("button", { name: "Bay B-03" })).toBeVisible();
 });
 
-test("rider trip: plan, scan every bag, hand over, rider sees it", async ({ page }) => {
+test("rider trip: plan, scan every bag, hand over, rider sees it", async ({ page, browser }) => {
   test.setTimeout(LONG_TEST_MS);
   await signIn(page);
   const first = await phoneOrder(page, QTY_MILLI, "packed");
   const second = await phoneOrder(page, QTY_MILLI, "packed");
-  const me = await first.api.get<{ user: { name: string } }>("/auth/me");
+  // A rider of their own, so the trip leaves nothing on the owner's route.
+  const rider = await staffMember(browser, page, first.branchId, {
+    roleKey: "e2e-trip-rider",
+    permissions: ["order.view", "order.deliver"],
+    label: "Trip rider",
+  });
 
   await page.goto("/online-orders/trips");
   await expect(page.getByRole("heading", { name: "Rider trips" })).toBeVisible({
@@ -124,7 +129,7 @@ test("rider trip: plan, scan every bag, hand over, rider sees it", async ({ page
   await expect(page.getByText("Choose the rider", { exact: true })).toBeVisible();
   await expect(page.getByText("Tick the orders for this trip")).toBeVisible();
   await page.getByRole("combobox", { name: "Rider" }).click();
-  await page.getByRole("option", { name: me.user.name }).click();
+  await page.getByRole("option", { name: rider.name }).click();
   await page.getByRole("checkbox", { name: `Add ${first.placed.number}` }).check();
   await page.getByRole("checkbox", { name: `Add ${second.placed.number}` }).check();
   await page.getByRole("button", { name: "Plan the trip" }).click();
@@ -153,8 +158,8 @@ test("rider trip: plan, scan every bag, hand over, rider sees it", async ({ page
   await expect(page.getByText("Handed over")).toBeVisible();
 
   // The rider's phone: the trip with its stops.
-  await page.goto("/m/delivery");
-  const mine = page.getByRole("region", { name: "My trips" });
+  await rider.page.goto("/m/delivery");
+  const mine = rider.page.getByRole("region", { name: "My trips" });
   await expect(mine).toContainText(first.placed.number, { timeout: FIRST_LOAD_MS });
   await expect(mine).toContainText(second.placed.number);
 });

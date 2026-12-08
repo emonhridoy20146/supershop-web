@@ -2,7 +2,6 @@
 
 import {
   addPaisa,
-  formatBdPhone,
   formatBDT,
   ORDER_RETURN_REASON_LABELS,
   paisa,
@@ -23,7 +22,6 @@ import {
   HandCoins,
   MapPin,
   Navigation,
-  Phone,
   Truck,
   Undo2,
   Wallet,
@@ -45,6 +43,7 @@ import { useSession } from "@/features/auth/session";
 import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
 import { errorMessage } from "@/features/settings/common";
 import { MyTrips } from "@/features/trips/trips";
+import { CustomerPhone } from "./door";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { addressText, isLate, orderKeys, useOrderStep, whenText } from "./api";
@@ -273,13 +272,7 @@ function DeliveryCard({
           </div>
           <div className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{order.contactName}</span>
-            <a
-              href={`tel:${order.contactPhone}`}
-              className="flex items-center gap-2 text-primary hover:underline"
-            >
-              <Phone className="size-4" aria-hidden />
-              {formatBdPhone(order.contactPhone)}
-            </a>
+            <CustomerPhone order={order} />
             {address ? (
               <span className="flex items-start gap-2">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />

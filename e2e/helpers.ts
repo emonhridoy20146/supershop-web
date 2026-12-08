@@ -234,7 +234,13 @@ export async function staffMember(
   browser: Browser,
   page: Page,
   branchId: string,
-  options: { roleKey: string; permissions: readonly string[]; label: string },
+  options: {
+    roleKey: string;
+    permissions: readonly string[];
+    label: string;
+    /** Their own mobile number (riders calling customers through the shop need one). */
+    phone?: string;
+  },
 ) {
   const owner = apiOf(page, () => null);
   const roles = await owner.get<{ id: string; key: string; name: string }[]>("/roles?pageSize=100");
@@ -255,6 +261,7 @@ export async function staffMember(
     roleIds: [role.id],
     branchIds: [branchId],
     password,
+    ...(options.phone ? { phone: options.phone } : {}),
   });
   const context = await browser.newContext();
   const other = await context.newPage();
@@ -271,7 +278,8 @@ export async function staffMember(
     await other.getByRole("button", { name: /Change password/ }).click();
     await expect(other).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
   }
-  return { page: other, role, name };
+  const id = (await owner.get<{ id: string }[]>(`/users?q=${encodeURIComponent(username)}`))[0]?.id;
+  return { page: other, role, name, id: id ?? null };
 }
 
 /** A purchaser at the first branch, signed in in a browser of their own. */

@@ -151,6 +151,14 @@ function TrackingBody({ tracking }: { tracking: PublicOrderTrackingDto }) {
           ))}
         </ol>
       </section>
+      {tracking.riderCallNumber ? (
+        <Button asChild className="self-start">
+          <a href={`tel:${tracking.riderCallNumber}`}>
+            <Phone aria-hidden />
+            Call your rider
+          </a>
+        </Button>
+      ) : null}
       {tracking.branch.phone ? (
         <Button variant="outline" asChild className="self-start">
           <a href={`tel:${tracking.branch.phone}`}>
