@@ -19,9 +19,9 @@ describe("config fields", () => {
     const value = configValue("assortmentRules", texts, {});
     expect(value.aShareBp).toBe(QUARTER_BP);
     expect(value.windowWeeks).toBeNaN();
-    expect(
-      SETTING_DEFINITIONS["inventory.assortmentRules"].schema.safeParse(value).success,
-    ).toBe(false);
+    expect(SETTING_DEFINITIONS["inventory.assortmentRules"].schema.safeParse(value).success).toBe(
+      false,
+    );
   });
 
   it("summarises each setting on one line", () => {

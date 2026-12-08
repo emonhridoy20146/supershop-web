@@ -17,6 +17,7 @@ import {
   remittanceTotals,
   weightText,
   type RemittanceForm,
+  unsafeItemsOf,
 } from "./model";
 
 const TODAY = "2026-12-07";
@@ -233,5 +234,29 @@ describe("lines to check", () => {
     expect(isRemittanceException("matched")).toBe(false);
     expect(isRemittanceException("not_delivered")).toBe(true);
     expect(isRemittanceException("duplicate")).toBe(true);
+  });
+});
+
+describe("courier-unsafe items (CAT-23)", () => {
+  it("reads the refused items and their reasons", () => {
+    expect(
+      unsafeItemsOf({
+        rule: "COURIER_UNSAFE_ITEMS",
+        items: [
+          { product: "Mustard oil 1 L", reasons: ["liquid", "glass"] },
+          { product: "Ice cream", reasons: ["frozen", "unknown"] },
+          { reasons: ["liquid"] },
+        ],
+      }),
+    ).toEqual([
+      { product: "Mustard oil 1 L", reasons: ["liquid", "glass"] },
+      { product: "Ice cream", reasons: ["frozen"] },
+    ]);
+  });
+
+  it("reads nothing from other errors", () => {
+    expect(unsafeItemsOf(null)).toEqual([]);
+    expect(unsafeItemsOf({ rule: "OTHER" })).toEqual([]);
+    expect(unsafeItemsOf({ items: "x" })).toEqual([]);
   });
 });

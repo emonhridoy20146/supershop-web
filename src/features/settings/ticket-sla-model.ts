@@ -16,7 +16,9 @@ export type SlaTexts = Record<SlaClockKey, Record<string, string>>;
 
 export function slaTexts(sla: TicketSla): SlaTexts {
   const texts = (clock: SlaClockKey) =>
-    Object.fromEntries(TICKET_PRIORITIES.map((priority) => [priority, String(sla[clock][priority])]));
+    Object.fromEntries(
+      TICKET_PRIORITIES.map((priority) => [priority, String(sla[clock][priority])]),
+    );
   return { firstResponse: texts("firstResponse"), resolution: texts("resolution") };
 }
 

@@ -96,3 +96,14 @@ export function defaultFulfilment(branch: BranchOffer | null): OrderFulfilment {
   if (offersCourier(branch)) return "courier";
   return "delivery";
 }
+
+/** CAT-23 (D-190): the cart lines a courier will not carry, from the checkout problems. */
+export function courierUnsafeLines(
+  problems: readonly { readonly code: string; readonly variantId?: string | null }[],
+): ReadonlySet<string> {
+  return new Set(
+    problems.flatMap((entry) =>
+      entry.code === "courier_unsafe" && entry.variantId ? [entry.variantId] : [],
+    ),
+  );
+}

@@ -28,6 +28,7 @@ import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { EmptyState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -50,7 +51,12 @@ import { AddressSearch } from "./address-search";
 import { payPath } from "@/features/orders/online-payment";
 import { BranchGate } from "./catalog";
 import { useStore } from "./store-state";
-import { courierNote, defaultFulfilment, offersCourier } from "./membership-model";
+import {
+  courierNote,
+  courierUnsafeLines,
+  defaultFulfilment,
+  offersCourier,
+} from "./membership-model";
 
 export interface CheckoutForm {
   readonly fulfilment: OrderFulfilment;
@@ -646,6 +652,19 @@ function Checkout({ contactName }: { contactName: string }) {
               refreshing={quote.isFetching}
               fulfilment={form.fulfilment}
               onCourier={offersCourier(branch) ? () => set({ fulfilment: "courier" }) : null}
+              onInstead={[
+                ...(canDeliver
+                  ? [
+                      {
+                        label: "Deliver it home instead",
+                        go: () => set({ fulfilment: "delivery" }),
+                      },
+                    ]
+                  : []),
+                ...(branch?.pickup
+                  ? [{ label: "Pick it up instead", go: () => set({ fulfilment: "pickup" }) }]
+                  : []),
+              ]}
             />
           ) : null}
           {refused.length > 0 ? (
@@ -689,14 +708,18 @@ function Review({
   refreshing,
   fulfilment,
   onCourier,
+  onInstead,
 }: {
   quote: StoreQuoteDto;
   refreshing: boolean;
   fulfilment: OrderFulfilment;
   /** ONL-18: the address is outside the delivery areas; send it by courier instead (if one ships). */
   onCourier: (() => void) | null;
+  /** CAT-23: the other ways to get an order a courier will not carry. */
+  onInstead: readonly { label: string; go: () => void }[];
 }) {
   const pickup = fulfilment === "pickup";
+  const notByCourier = courierUnsafeLines(quote.problems);
   const outsideZones =
     fulfilment === "delivery" && quote.problems.some((entry) => entry.code === "zone_not_served");
   const rows: [string, number, boolean][] = [
@@ -724,6 +747,21 @@ function Review({
               <li key={`${entry.code}-${entry.variantId ?? ""}`}>{entry.message}</li>
             ))}
           </ul>
+          {notByCourier.size > 0 && onInstead.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {onInstead.map((option) => (
+                <Button
+                  key={option.label}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={option.go}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          ) : null}
           {outsideZones && onCourier ? (
             <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onCourier}>
               Send it by courier instead
@@ -734,7 +772,12 @@ function Review({
       <ul className="flex flex-col gap-1 text-sm">
         {quote.lines.map((line) => (
           <li key={line.variantId} className="flex justify-between gap-2">
-            <span className="min-w-0 break-words text-muted-foreground">{line.name}</span>
+            <span className="flex min-w-0 flex-col items-start gap-1">
+              <span className="break-words text-muted-foreground">{line.name}</span>
+              {notByCourier.has(line.variantId) ? (
+                <Badge tone="warning">Not by courier</Badge>
+              ) : null}
+            </span>
             <span className="tabular-nums">
               <Money value={paisa(line.netPaisa)} />
             </span>

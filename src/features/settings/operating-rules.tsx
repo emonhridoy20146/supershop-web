@@ -6,6 +6,8 @@ import {
   milliQty,
   paisa,
   PAYMENT_METHOD_LABELS,
+  COURIER_BLOCK_REASON_LABELS,
+  type CourierAllowableReason,
   type PaymentAccount,
   type PaymentMethod,
   parsePercentBp,
@@ -63,6 +65,7 @@ import {
   RailLimitsEditor,
   ImagesEditor,
   MethodsEditor,
+  CourierAllowedEditor,
   type Geofence,
   QrImagesEditor,
   type QrImage,
@@ -177,6 +180,7 @@ type Kind =
   | "gateways"
   | "qrMerchant"
   | "couriers"
+  | "courierAllowed"
   | "district"
   | ConfigKind;
 
@@ -232,6 +236,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "payments.onlineGateways") return "gateways";
   if (key === "payments.banglaQrMerchant") return "qrMerchant";
   if (key === "online.couriers") return "couriers";
+  if (key === "online.courierAllowedHazards") return "courierAllowed";
   if (key === "online.courierHomeDistrict") return "district";
   if (key === "purchasing.matchTolerance") return "matchTolerance";
   if (key === "purchasing.dock") return "dock";
@@ -286,6 +291,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "gateways",
   "qrMerchant",
   "couriers",
+  "courierAllowed",
   "district",
   "forecasting",
   "assortmentRules",
@@ -516,6 +522,12 @@ function show(setting: SettingDto, value: unknown) {
       ? "None: no orders outside the delivery zones"
       : couriers.map((courier) => COURIER_PROVIDER_LABELS[courier]).join(", then ");
   }
+  if (kind === "courierAllowed") {
+    const allowed = value as CourierAllowableReason[];
+    return allowed.length === 0
+      ? "Nothing fragile, wet or cold"
+      : allowed.map((reason) => COURIER_BLOCK_REASON_LABELS[reason]).join(", ");
+  }
   if (kind === "district") return typeof value === "string" ? value : "Not set";
   if (kind === "qrMerchant") {
     const merchant = value as BanglaQrMerchant | null;
@@ -647,7 +659,17 @@ function SettingRow({
               commit(parsed.value);
             }}
           >
-            {kind === "methods" ? (
+            {kind === "courierAllowed" ? (
+              <CourierAllowedEditor
+                id={id}
+                value={structured as CourierAllowableReason[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "methods" ? (
               <MethodsEditor
                 id={id}
                 value={structured as PaymentMethod[]}

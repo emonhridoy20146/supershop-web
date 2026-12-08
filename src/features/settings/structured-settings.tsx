@@ -22,6 +22,9 @@ import {
   type ProductionPlanningConfig,
   BD_DISTRICTS,
   COURIER_PROVIDER_LABELS,
+  COURIER_ALLOWABLE_REASONS,
+  COURIER_BLOCK_REASON_LABELS,
+  type CourierAllowableReason,
   COURIER_PROVIDERS,
   PAYMENT_GATEWAY_LABELS,
   PAYMENT_GATEWAYS,
@@ -42,12 +45,7 @@ import { Switch } from "@/components/ui/switch";
 import { parseTemperature, temperatureText } from "@/features/cold-chain/model";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import {
-  CONFIG_FIELDS,
-  configTexts,
-  configValue,
-  type ConfigKind,
-} from "./config-fields";
+import { CONFIG_FIELDS, configTexts, configValue, type ConfigKind } from "./config-fields";
 import { SelectControl } from "./form-controls";
 
 /** ORG-07: which payment methods the counters take; cash always. */
@@ -92,6 +90,46 @@ export function MethodsEditor({
           </label>
         );
       })}
+    </fieldset>
+  );
+}
+
+/** CAT-23 (D-190): the kinds of item a branch's couriers may carry; marked items never go. */
+export function CourierAllowedEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: readonly CourierAllowableReason[];
+  onChange: (value: CourierAllowableReason[]) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <fieldset id={id} className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-4">
+      <legend className="sr-only">Items a courier may carry</legend>
+      {COURIER_ALLOWABLE_REASONS.map((reason) => (
+        <label
+          key={reason}
+          className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent/50"
+        >
+          <Checkbox
+            checked={value.includes(reason)}
+            disabled={disabled}
+            onCheckedChange={(next) =>
+              onChange(
+                next === true
+                  ? COURIER_ALLOWABLE_REASONS.filter(
+                      (entry) => entry === reason || value.includes(entry),
+                    )
+                  : value.filter((entry) => entry !== reason),
+              )
+            }
+          />
+          {COURIER_BLOCK_REASON_LABELS[reason]}
+        </label>
+      ))}
     </fieldset>
   );
 }

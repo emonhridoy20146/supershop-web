@@ -20,6 +20,7 @@ import {
   RESTRICTED_CLASSES,
   searchAliasesSchema,
   STORAGE_CONDITION_LABELS,
+  COURIER_HAZARDS,
   STORAGE_CONDITIONS,
   type RestrictedClass,
   textSchema,
@@ -57,6 +58,7 @@ import {
   useProductMutation,
 } from "./api";
 import { categoryOptions } from "./categories";
+import { CourierSection } from "./courier-section";
 
 const percentField = z.string().transform((value, ctx) => {
   try {
@@ -85,6 +87,8 @@ const productShape = {
   vatExempt: z.boolean(),
   shelfLifeDays: wholeNumber({ min: 1, max: 3650, label: "the shelf life" }),
   isOnline: z.boolean(),
+  courierSafe: z.boolean(),
+  courierHazards: z.array(z.enum(COURIER_HAZARDS)),
   bstiLicenceNo: blankToNull(textSchema(60)),
   countryOfOrigin: blankToNull(countryCodeSchema),
   importer: blankToNull(textSchema(200)),
@@ -197,8 +201,8 @@ const editSchema = z.object(productShape).superRefine((values, ctx) => {
   for (const issue of drugIssues(values))
     ctx.addIssue({ code: "custom", path: [issue.path], message: issue.message });
 });
-type CreateInput = z.input<typeof createSchema>;
-type CreateOutput = z.output<typeof createSchema>;
+export type CreateInput = z.input<typeof createSchema>;
+export type CreateOutput = z.output<typeof createSchema>;
 
 const PRODUCT_FIELDS = [
   "name",
@@ -218,6 +222,8 @@ const PRODUCT_FIELDS = [
   "vatExempt",
   "shelfLifeDays",
   "isOnline",
+  "courierSafe",
+  "courierHazards",
   "bstiLicenceNo",
   "countryOfOrigin",
   "importer",
@@ -272,6 +278,8 @@ function productDefaults(product: ProductDto | null, vatRateBp: number): CreateI
     vatExempt: product?.vatExempt ?? false,
     shelfLifeDays: product?.shelfLifeDays == null ? "" : String(product.shelfLifeDays),
     isOnline: product?.isOnline ?? false,
+    courierSafe: product?.courierSafe ?? true,
+    courierHazards: [...(product?.courierHazards ?? [])],
     bstiLicenceNo: product?.bstiLicenceNo ?? "",
     countryOfOrigin: product?.countryOfOrigin ?? "",
     importer: product?.importer ?? "",
@@ -315,6 +323,8 @@ function productBody(values: z.output<typeof editSchema>) {
     vatExempt: values.vatExempt,
     shelfLifeDays: values.shelfLifeDays,
     isOnline: values.isOnline,
+    courierSafe: values.courierSafe,
+    courierHazards: values.courierHazards,
     bstiLicenceNo: values.bstiLicenceNo,
     countryOfOrigin: values.countryOfOrigin,
     importer: values.importer,
@@ -668,6 +678,8 @@ export function ProductForm({
           />
         </Field>
       </FormSection>
+
+      <CourierSection control={form.control} canEdit={canEdit} product={current} />
 
       <FormSection
         title="VAT"

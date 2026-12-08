@@ -1,6 +1,7 @@
 import type { StoreAccountDto, StoreTierDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
+  courierUnsafeLines,
   benefitLines,
   courierNote,
   defaultFulfilment,
@@ -105,5 +106,18 @@ describe("courier", () => {
     expect(defaultFulfilment(branch)).toBe("pickup");
     expect(defaultFulfilment({ ...branch, pickup: false })).toBe("courier");
     expect(defaultFulfilment({ ...branch, pickup: false, courier: false })).toBe("delivery");
+  });
+});
+
+describe("courier-unsafe lines (CAT-23)", () => {
+  it("collects the lines a courier will not carry", () => {
+    const lines = courierUnsafeLines([
+      { code: "courier_unsafe", variantId: "v1" },
+      { code: "courier_unsafe", variantId: "v2" },
+      { code: "slot_full" },
+      { code: "courier_unsafe" },
+    ]);
+    expect([...lines]).toEqual(["v1", "v2"]);
+    expect(courierUnsafeLines([]).size).toBe(0);
   });
 });

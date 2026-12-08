@@ -14,6 +14,7 @@ describe("kindOf", () => {
     expect(kindOf("credit.overrideCeilingBp", 1000)).toBe("percent");
     expect(kindOf("loyalty.pointsPerUnit", 1)).toBe("number");
     expect(kindOf("pos.scaleBarcodePrefix", "2")).toBe("text");
+    expect(kindOf("online.courierAllowedHazards", [])).toBe("courierAllowed");
     expect(kindOf("online.stockBufferMilli", 1000)).toBe("qty");
     expect(kindOf("online.refundPolicy", "")).toBe("longtext");
     expect(kindOf("online.weighedOverPickBp", 1000)).toBe("percent");

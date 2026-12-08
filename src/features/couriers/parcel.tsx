@@ -3,6 +3,7 @@
 import {
   COURIER_BOOKING_STATUS_LABELS,
   COURIER_PROVIDER_LABELS,
+  COURIER_BLOCK_REASON_LABELS,
   COURIER_PROVIDERS,
   paisa,
   uuidv7,
@@ -34,6 +35,7 @@ import { useSession } from "@/features/auth/session";
 import { DetailList } from "@/features/online-payments/shared-ui";
 import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
+import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { downloadLabel, useCourierMutation } from "./api";
@@ -47,6 +49,8 @@ import {
   weightText,
   type BookingAction,
   type BookingForm,
+  unsafeItemsOf,
+  type UnsafeItem,
 } from "./model";
 import { BookingStatus } from "./shared-ui";
 
@@ -80,6 +84,7 @@ export function BookCourierDialog({
   }));
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
+  const [unsafe, setUnsafe] = useState<UnsafeItem[]>([]);
   const set = (patch: Partial<BookingForm>) => setForm((current) => ({ ...current, ...patch }));
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
@@ -92,6 +97,7 @@ export function BookCourierDialog({
             const found = bookingProblems(form);
             setProblems(found);
             setFailure(null);
+            setUnsafe([]);
             if (Object.keys(found).length > 0) return;
             mutation.mutate(
               { path: "/couriers/bookings", body: bookingBody(form, id, order.id) },
@@ -108,8 +114,13 @@ export function BookCourierDialog({
                   onClose();
                 },
                 onError: (error) => {
+                  const items =
+                    error instanceof ApiError && error.rule === "COURIER_UNSAFE_ITEMS"
+                      ? unsafeItemsOf(error.details)
+                      : [];
+                  setUnsafe(items);
                   setProblems(fieldErrorsOf(error));
-                  setFailure(errorMessage(error));
+                  setFailure(items.length > 0 ? null : errorMessage(error));
                 },
               },
             );
@@ -171,6 +182,23 @@ export function BookCourierDialog({
               onChange={(event) => set({ instructions: event.target.value })}
             />
           </Field>
+          {unsafe.length > 0 ? (
+            <Alert tone="destructive" title="A courier may not carry these items">
+              <ul className="list-disc pl-4">
+                {unsafe.map((item) => (
+                  <li key={item.product}>
+                    {item.product}
+                    {item.reasons.length > 0
+                      ? ` (${item.reasons.map((reason) => COURIER_BLOCK_REASON_LABELS[reason]).join(", ")})`
+                      : ""}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">
+                Deliver the order with the shop&apos;s riders, or take these items off it.
+              </p>
+            </Alert>
+          ) : null}
           <FormError message={failure} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

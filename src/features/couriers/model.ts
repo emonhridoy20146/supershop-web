@@ -5,6 +5,8 @@
  */
 import {
   addPaisa,
+  COURIER_BLOCK_REASONS,
+  type CourierBlockReason,
   COURIER_FINAL_STATUSES,
   COURIER_PROVIDERS,
   paisa,
@@ -17,6 +19,27 @@ import {
   type RemittanceLineMatch,
 } from "@supershop/shared";
 import { parsePastedLines } from "@/features/online-payments/model";
+
+// Courier-safe items (CAT-23, D-190) -------------------------------------------------------------
+
+export interface UnsafeItem {
+  readonly product: string;
+  readonly reasons: readonly CourierBlockReason[];
+}
+
+/** The items a refused booking names (422 COURIER_UNSAFE_ITEMS, `details.items`). */
+export function unsafeItemsOf(details: unknown): UnsafeItem[] {
+  if (typeof details !== "object" || details === null || !("items" in details)) return [];
+  const { items } = details;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item: unknown) => {
+    if (typeof item !== "object" || item === null) return [];
+    const product = "product" in item && typeof item.product === "string" ? item.product : null;
+    const raw = "reasons" in item && Array.isArray(item.reasons) ? item.reasons : [];
+    const reasons = COURIER_BLOCK_REASONS.filter((reason) => raw.includes(reason));
+    return product ? [{ product, reasons }] : [];
+  });
+}
 
 // Booking (INT-03, ONL-18) -----------------------------------------------------------------------
 
