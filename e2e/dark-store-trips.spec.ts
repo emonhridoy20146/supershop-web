@@ -40,6 +40,15 @@ test("dark store: board, pick slot, pick path and handover bay", async ({ page }
   const code = `${zone}-01-01-1`;
   await api.post("/bins", { id: uuidv7(), locationId: shelf.id, code, zone, sortOrder: 1 });
 
+  // The dark-store, trip and masked-call rules are on the rules page.
+  await page.goto("/settings/rules");
+  await expect(page.getByText("Dark store: minutes per stage")).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
+  await expect(page.getByText("Waiting to be picked (minutes)").first()).toBeVisible();
+  await expect(page.getByText("Most orders on one rider trip")).toBeVisible();
+  await expect(page.getByText("Virtual number for masked calls")).toBeVisible();
+
   // ONL-27: the product goes into its pick bin from the slots page.
   await page.goto("/online-orders/dark-store/slots");
   await expect(page.getByRole("heading", { name: "Pick slots" })).toBeVisible({

@@ -387,6 +387,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "forecasting",
   "assortmentRules",
   "scoreWeights",
+  "darkStoreSla",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
