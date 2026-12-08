@@ -519,9 +519,7 @@ export function StaffOrderPage({ id }: { id: string }) {
         }}
       />
       {sendingLink ? <PayLinkDialog order={data} onClose={() => setSendingLink(false)} /> : null}
-      {bayOpen ? (
-        <BayDialog order={{ ...data, bay: data.bay ?? null }} onClose={() => setBayOpen(false)} />
-      ) : null}
+      {bayOpen ? <BayDialog order={data} onClose={() => setBayOpen(false)} /> : null}
       <Dialog
         open={dialog === "request-return"}
         onOpenChange={(open) => setDialog(open ? "request-return" : null)}

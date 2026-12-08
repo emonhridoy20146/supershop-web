@@ -14,6 +14,7 @@ import {
   recipientNote,
 } from "./model";
 
+const NOT_HELD = { heldBy: null, notBefore: null } as const;
 const ID = "01a26000-0000-7000-8000-000000000001";
 const SEGMENT = "01a26000-0000-7000-8000-000000000002";
 const PROMO = "01a26000-0000-7000-8000-000000000003";
@@ -131,18 +132,31 @@ describe("automation form", () => {
 
 describe("recipients", () => {
   it("explains skipped and failed messages", () => {
-    expect(recipientNote({ status: "skipped", skipReason: "no_consent", error: null })).toBe(
-      "No marketing consent on this channel",
-    );
-    expect(recipientNote({ status: "skipped", skipReason: "do_not_call", error: null })).toBe(
-      "Number on the do-not-call list",
-    );
-    expect(recipientNote({ status: "failed", skipReason: null, error: null })).toBe(
+    expect(
+      recipientNote({ ...NOT_HELD, status: "skipped", skipReason: "no_consent", error: null }),
+    ).toBe("No marketing consent on this channel");
+    expect(
+      recipientNote({ ...NOT_HELD, status: "skipped", skipReason: "do_not_call", error: null }),
+    ).toBe("Number on the do-not-call list");
+    expect(recipientNote({ ...NOT_HELD, status: "failed", skipReason: null, error: null })).toBe(
       "The provider refused it",
     );
-    expect(recipientNote({ status: "failed", skipReason: null, error: "Invalid number" })).toBe(
-      "Invalid number",
+    expect(
+      recipientNote({ ...NOT_HELD, status: "failed", skipReason: null, error: "Invalid number" }),
+    ).toBe("Invalid number");
+    expect(
+      recipientNote({ ...NOT_HELD, status: "sent", skipReason: null, error: null }),
+    ).toBeNull();
+  });
+
+  it("says why a queued message waits (NTF-06)", () => {
+    const queued = { status: "queued" as const, skipReason: null, error: null };
+    expect(recipientNote({ ...queued, heldBy: "window", notBefore: null })).toBe(
+      "Waiting for the send window",
     );
-    expect(recipientNote({ status: "sent", skipReason: null, error: null })).toBeNull();
+    expect(
+      recipientNote({ ...queued, heldBy: "daily_cap", notBefore: "2026-12-09T04:00:00.000Z" }),
+    ).toBe("Waiting: one promotional message a day · not before 9 Dec 2026, 10:00 AM");
+    expect(recipientNote({ ...queued, ...NOT_HELD })).toBeNull();
   });
 });

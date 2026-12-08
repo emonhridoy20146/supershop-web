@@ -4,6 +4,7 @@
  */
 import {
   AUTOMATION_TIMING,
+  CAMPAIGN_MESSAGE_HOLD_LABELS,
   CAMPAIGN_SKIP_REASON_LABELS,
   createAutomationBodySchema,
   createCampaignBodySchema,
@@ -20,6 +21,7 @@ import {
   type MessageChannel,
 } from "@supershop/shared";
 import { dhakaInstant, dhakaLocal } from "@/features/workflow/model";
+import { formatDateTime } from "@/lib/format";
 
 export type Tone = "neutral" | "success" | "warning" | "destructive" | "info";
 
@@ -233,8 +235,12 @@ export const RECIPIENT_STATUS_TONES: Readonly<Record<CampaignMessageStatus, Tone
 
 /** Why a message was skipped or failed, for the recipients list. */
 export function recipientNote(
-  message: Pick<CampaignMessageDto, "status" | "skipReason" | "error">,
+  message: Pick<CampaignMessageDto, "status" | "skipReason" | "error" | "heldBy" | "notBefore">,
 ): string | null {
+  if (message.status === "queued" && message.heldBy) {
+    const label = CAMPAIGN_MESSAGE_HOLD_LABELS[message.heldBy];
+    return message.notBefore ? `${label} · not before ${formatDateTime(message.notBefore)}` : label;
+  }
   if (message.status === "skipped" && message.skipReason)
     return CAMPAIGN_SKIP_REASON_LABELS[message.skipReason];
   if (message.status === "failed") return message.error ?? "The provider refused it";
