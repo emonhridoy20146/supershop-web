@@ -44,6 +44,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
 import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
 import { errorMessage } from "@/features/settings/common";
+import { MyTrips } from "@/features/trips/trips";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatEta } from "@/lib/format";
 import { addressText, isLate, orderKeys, useOrderStep, whenText } from "./api";
@@ -154,6 +155,7 @@ export function MyDeliveries({ frame = "backoffice" }: { frame?: "backoffice" | 
           Collect the cash shown and hand it in at the counter.
         </p>
       )}
+      <MyTrips />
       {orders.isPending ? (
         <PageSkeleton rows={4} />
       ) : orders.isError ? (

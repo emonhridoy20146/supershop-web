@@ -20,16 +20,13 @@ export function useListScreen<T>(options: {
   filters?: Record<string, string>;
   /** Refresh while open, for live queues (milliseconds). */
   refetchInterval?: number;
+  /** Sent with every request but not a filter the user changes (e.g. the screen's branch). */
+  fixedQuery?: Record<string, string>;
 }) {
   const list = useListState({ sort: options.sort, filters: options.filters });
   const [hiddenColumns, setHiddenColumns] = useState<VisibilityState>({});
-  const result = useList<T>(
-    options.queryKey,
-    options.path,
-    list.query,
-    true,
-    options.refetchInterval,
-  );
+  const query = options.fixedQuery ? { ...list.query, ...options.fixedQuery } : list.query;
+  const result = useList<T>(options.queryKey, options.path, query, true, options.refetchInterval);
   const { state, update, defaults } = list;
 
   const activeCount = Object.entries(state.filters).filter(
@@ -63,7 +60,7 @@ export function useListScreen<T>(options: {
     hiddenColumns,
     onHiddenColumnsChange: setHiddenColumns,
     exportRows: () =>
-      fetchAllPages<T>(options.path, { ...list.query, page: undefined, pageSize: undefined }),
+      fetchAllPages<T>(options.path, { ...query, page: undefined, pageSize: undefined }),
   };
 
   return {

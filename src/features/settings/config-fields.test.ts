@@ -47,3 +47,19 @@ describe("readPercentBp", () => {
     expect(readPercentBp("7.555")).toBeNaN();
   });
 });
+
+describe("dark-store SLA", () => {
+  const SLA = SETTING_DEFINITIONS["online.darkStoreSla"].defaultValue;
+  const LONGER_PICK = 12;
+  it("reads the minutes and says them in one line", () => {
+    const texts = configTexts("darkStoreSla", SLA);
+    expect(texts.pickMinutes).toBe("10");
+    expect(configValue("darkStoreSla", { ...texts, pickMinutes: String(LONGER_PICK) }, {})).toEqual({
+      ...SLA,
+      pickMinutes: LONGER_PICK,
+    });
+    expect(configSummary("darkStoreSla", SLA)).toBe(
+      "Pick within 2 min · pick in 10 min · out in 5 min · slots start 90 min ahead",
+    );
+  });
+});

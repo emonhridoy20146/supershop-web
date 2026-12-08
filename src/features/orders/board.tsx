@@ -23,6 +23,8 @@ import {
   Store,
   Truck,
   Wallet,
+  Route,
+  Timer,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -205,6 +207,16 @@ export function OrderBoard() {
           },
         ]
       : []),
+    {
+      label: "Dark store",
+      icon: Timer,
+      onSelect: () => router.push("/online-orders/dark-store"),
+    },
+    {
+      label: "Rider trips",
+      icon: Route,
+      onSelect: () => router.push("/online-orders/trips"),
+    },
     {
       label: "Problem reports",
       icon: MessageSquareWarning,

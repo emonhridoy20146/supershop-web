@@ -66,6 +66,7 @@ const PURPOSE_LABELS: Readonly<Record<PaymentIntentPurpose, string>> = {
   pos_sale: "Counter bill",
   online_order: "Online order",
   credit_repayment: "Credit dues",
+  order_cod: "Cash on delivery by QR",
 };
 
 const UNSETTLED_OPTIONS = [

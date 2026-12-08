@@ -13,12 +13,13 @@ export interface ConfigField {
   readonly kind: ConfigFieldKind;
 }
 
-export type ConfigKind = "forecasting" | "assortmentRules" | "scoreWeights";
+export type ConfigKind = "forecasting" | "assortmentRules" | "scoreWeights" | "darkStoreSla";
 
 export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
   "inventory.forecasting": "forecasting",
   "inventory.assortmentRules": "assortmentRules",
   "purchasing.supplierScoreWeights": "scoreWeights",
+  "online.darkStoreSla": "darkStoreSla",
 };
 
 export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>> = {
@@ -42,6 +43,12 @@ export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>>
     { key: "priceBp", label: "Price stability (%)", kind: "percent" },
     { key: "claimsBp", label: "Claims (%)", kind: "percent" },
   ],
+  darkStoreSla: [
+    { key: "acceptMinutes", label: "Waiting to be picked (minutes)", kind: "int" },
+    { key: "pickMinutes", label: "Picking (minutes)", kind: "int" },
+    { key: "handoverMinutes", label: "Waiting for a rider (minutes)", kind: "int" },
+    { key: "scheduledLeadMinutes", label: "Slot orders: clock starts before (minutes)", kind: "int" },
+  ],
 };
 
 export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
@@ -49,6 +56,7 @@ export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
   assortmentRules:
     "4–52 weeks; A from 10 to 99 % with B above it; X from 5 to 200 % with Y above it",
   scoreWeights: "Each weight from 0 to 100 %, together 100 %",
+  darkStoreSla: "1–240 minutes for each stage, and 0–720 minutes of lead for slot orders",
 };
 
 type ConfigValue = Readonly<Record<string, number | boolean>>;
@@ -117,5 +125,7 @@ export function configSummary(kind: ConfigKind, value: ConfigValue): string {
     return `${number("lookbackWeeks")} weeks of history · ${number("horizonDays")} days ahead · +${percent("promotionUpliftBp")} on promotion · ${value.feedReorder ? "feeds reorder" : "reorder uses the sales average"}`;
   if (kind === "assortmentRules")
     return `${number("windowWeeks")} weeks · A to ${percent("aShareBp")}, B to ${percent("bShareBp")} of sales · X under ${percent("xCvBp")}, Y to ${percent("yCvBp")} variation`;
+  if (kind === "darkStoreSla")
+    return `Pick within ${number("acceptMinutes")} min · pick in ${number("pickMinutes")} min · out in ${number("handoverMinutes")} min · slots start ${number("scheduledLeadMinutes")} min ahead`;
   return `On time ${percent("onTimeBp")} · fill ${percent("fillRateBp")} · quality ${percent("qualityBp")} · price ${percent("priceBp")} · claims ${percent("claimsBp")}`;
 }
