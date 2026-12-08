@@ -316,6 +316,7 @@ export const NAVIGATION: readonly NavSection[] = [
           "locations",
           "label scales",
           "plu",
+          "shelf cameras",
         ],
       },
       {

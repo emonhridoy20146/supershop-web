@@ -205,6 +205,7 @@ type Kind =
   | "bankAccount"
   | "settlementAccount"
   | "intakeBranch"
+  | "pilotBranch"
   | "sendWindow"
   | ConfigKind;
 
@@ -246,17 +247,22 @@ function WarehouseSelect({
   );
 }
 
-/** ONL-26 (D-208): the branch a new customer's WhatsApp conversation goes to. */
-function IntakeBranchSelect({
+/**
+ * One shop branch: where a new customer's WhatsApp conversation goes (ONL-26, D-208), or the
+ * shelf camera pilot store (INT-17, D-218).
+ */
+function ShopBranchSelect({
   id,
   value,
   onChange,
   disabled,
+  noneLabel,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
+  noneLabel: string;
 }) {
   const branches = useAllBranches("active");
   return (
@@ -264,8 +270,8 @@ function IntakeBranchSelect({
       id={id}
       value={value}
       onChange={onChange}
-      placeholder={branches.isPending ? "Loading…" : "The first branch that takes online orders"}
-      noneLabel="The first branch that takes online orders"
+      placeholder={branches.isPending ? "Loading…" : noneLabel}
+      noneLabel={noneLabel}
       disabled={disabled}
       options={(branches.data ?? [])
         .filter((branch) => branch.type !== "warehouse")
@@ -332,6 +338,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "credit.repaymentBankAccount") return "bankAccount";
   if (key === "payments.banglaQrSettlementAccountId") return "settlementAccount";
   if (key === "online.whatsappIntakeBranchId") return "intakeBranch";
+  if (key === "inventory.shelfCameraPilotBranchId") return "pilotBranch";
   if (key === "sms.promoSendWindow") return "sendWindow";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
@@ -389,6 +396,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "bankAccount",
   "settlementAccount",
   "intakeBranch",
+  "pilotBranch",
   "forecasting",
   "assortmentRules",
   "scoreWeights",
@@ -527,7 +535,7 @@ export function parseSettingInput(
       };
     }
     if (kind === "settlementAccount") return { error: "Choose an active bank account" };
-    if (kind === "intakeBranch") return { error: "Choose a branch" };
+    if (kind === "intakeBranch" || kind === "pilotBranch") return { error: "Choose a branch" };
     if (kind === "qrMerchant") {
       const field = String(issue?.path[0] ?? "");
       return {
@@ -678,6 +686,7 @@ function show(setting: SettingDto, value: unknown) {
     return value ? "A bank account" : "None: each settlement names its account";
   if (kind === "intakeBranch")
     return value ? "A chosen branch" : "The first branch that takes online orders";
+  if (kind === "pilotBranch") return value ? "A chosen branch" : "No pilot: shelf cameras are off";
   if (kind === "qrMerchant") {
     const merchant = value as BanglaQrMerchant | null;
     return merchant
@@ -1071,10 +1080,15 @@ function SettingRow({
                   disabled={!editable}
                 />
               </div>
-            ) : kind === "intakeBranch" ? (
+            ) : kind === "intakeBranch" || kind === "pilotBranch" ? (
               <div className="min-w-0 flex-1 md:w-64 md:flex-none">
-                <IntakeBranchSelect
+                <ShopBranchSelect
                   id={id}
+                  noneLabel={
+                    kind === "pilotBranch"
+                      ? "No pilot"
+                      : "The first branch that takes online orders"
+                  }
                   value={typeof structured === "string" ? structured : ""}
                   onChange={(value) => {
                     setError(null);

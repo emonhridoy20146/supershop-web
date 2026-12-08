@@ -22,10 +22,16 @@ export function useListScreen<T>(options: {
   refetchInterval?: number;
   /** Sent with every request but not a filter the user changes (e.g. the screen's branch). */
   fixedQuery?: Record<string, string>;
+  /**
+   * The fields this list sorts by, when another list shares the page's address (two tables in
+   * tabs): a sort meant for the other falls back to this list's own.
+   */
+  sortFields?: readonly string[];
 }) {
   const list = useListState({ sort: options.sort, filters: options.filters });
   const [hiddenColumns, setHiddenColumns] = useState<VisibilityState>({});
-  const query = options.fixedQuery ? { ...list.query, ...options.fixedQuery } : list.query;
+  const sort = sortOf(list.state.sort, options.sort, options.sortFields);
+  const query = { ...list.query, sort, ...options.fixedQuery };
   const result = useList<T>(options.queryKey, options.path, query, true, options.refetchInterval);
   const { state, update, defaults } = list;
 
@@ -53,7 +59,7 @@ export function useListScreen<T>(options: {
     onRetry: () => void result.refetch(),
     page: state.page,
     pageSize: state.pageSize,
-    sort: state.sort,
+    sort,
     onPageChange: (page: number) => update({ page }),
     onPageSizeChange: (pageSize: number) => update({ pageSize }),
     onSortChange: (sort: string) => update({ sort }),
@@ -74,4 +80,15 @@ export function useListScreen<T>(options: {
     clearFilters: () => update({ ...defaults.filters, q: "" }),
     filtered: activeCount > 0 || state.q !== "",
   };
+}
+
+/** The list's sort, unless it names a field the list does not sort by. */
+export function sortOf(
+  sort: string,
+  fallback: string,
+  fields: readonly string[] | undefined,
+): string {
+  if (!fields) return sort;
+  const field = sort.startsWith("-") ? sort.slice(1) : sort;
+  return fields.includes(field) ? sort : fallback;
 }

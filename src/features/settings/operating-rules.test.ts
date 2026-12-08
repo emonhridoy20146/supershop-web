@@ -84,6 +84,11 @@ describe("parseSettingInput", () => {
     expect(parseSettingInput(intake, "intakeBranch", "", null, bankId)).toEqual({ value: bankId });
     expect(parseSettingInput(intake, "intakeBranch", "", null, null)).toEqual({ value: null });
     expect(parseSettingInput(intake, "intakeBranch", "", null, "x").error).toBe("Choose a branch");
+    const pilot = "inventory.shelfCameraPilotBranchId";
+    expect(kindOf(pilot, null)).toBe("pilotBranch");
+    expect(parseSettingInput(pilot, "pilotBranch", "", null, bankId)).toEqual({ value: bankId });
+    expect(parseSettingInput(pilot, "pilotBranch", "", null, null)).toEqual({ value: null });
+    expect(parseSettingInput(pilot, "pilotBranch", "", null, "x").error).toBe("Choose a branch");
     expect(parseSettingInput("online.lowStockMilli", "qty", "0.5", null)).toEqual({ value: 500 });
     expect(parseSettingInput("online.stockBufferMilli", "qty", "a lot", null).error).toBe(
       "Write a quantity, e.g. 1 or 0.5",

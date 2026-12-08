@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Barcode,
   Boxes,
+  Camera,
   ClipboardCheck,
   Flame,
   LayoutGrid,
@@ -48,6 +49,12 @@ const TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
     label: "Label scales",
     icon: Scale,
     anyOf: ["label_scale.manage", "label_scale.sync"],
+  },
+  {
+    href: "/inventory/shelf-cameras",
+    label: "Shelf cameras",
+    icon: Camera,
+    anyOf: ["shelf_camera.view"],
   },
 ];
 
