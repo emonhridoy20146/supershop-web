@@ -9,6 +9,10 @@ import { apiOf, requirePassword, signIn, uuidv7 } from "./helpers";
  */
 test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
 
+/** The company's code: "VC" and five characters of the time. */
+const ENTITY_CODE_DIGITS = -5;
+/** A 13-digit BIN from the clock (the d159 spec's 9-digit ones never collide with it). */
+const BIN_DIGITS = -13;
 const today = () => new Date(Date.now() + 6 * 3_600_000).toISOString().slice(0, 10);
 
 test("Mushak 4.3: live figures → draft → submitted → PDF → price check → cancelled", async ({
@@ -19,8 +23,18 @@ test("Mushak 4.3: live figures → draft → submitted → PDF → price check �
   await signIn(page);
   const owner = apiOf(page, () => null);
   const stamp = Date.now().toString(36).toUpperCase();
+  // Only a VAT-registered seller declares Mushak 4.3: the bakery belongs to a company of its own
+  // that is, whatever the business profile says.
+  const digits = Date.now().toString();
+  const entity = await owner.post<{ id: string }>("/legal-entities", {
+    id: uuidv7(),
+    code: `VC${stamp.slice(ENTITY_CODE_DIGITS)}`,
+    name: `E2E bakery company ${stamp}`,
+    vatRegistered: true,
+    bin: digits.slice(BIN_DIGITS),
+  });
   const branch = { id: uuidv7(), code: `V${stamp.slice(-3)}`, name: `E2E bakery ${stamp}` };
-  await owner.post("/branches", branch);
+  await owner.post("/branches", { ...branch, legalEntityId: entity.id });
   const api = apiOf(page, () => branch.id);
   const units = await api.get<{ id: string; code: string }[]>("/units?pageSize=100");
   const kg = units.find((unit) => unit.code === "kg");
