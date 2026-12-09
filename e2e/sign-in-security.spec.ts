@@ -251,7 +251,8 @@ test("the sign-in security and due reminder rules", async ({ page }) => {
     ).toBeVisible({ timeout: ROUND_TRIP_MS });
     await daysBefore.fill(String(DAYS_BEFORE_SAVED));
     await reminders.getByRole("button", { name: "Save" }).click();
-    await expect(reminders.getByRole("button", { name: "Save" })).toBeDisabled({
+    // The button is also disabled while the save is in flight; the toast says it landed.
+    await expect(page.getByText("Due reminders by SMS saved")).toBeVisible({
       timeout: ROUND_TRIP_MS,
     });
     const settings = await api.get<{ key: string; value: { daysBefore: number } }[]>("/settings");
