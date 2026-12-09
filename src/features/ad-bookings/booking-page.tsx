@@ -7,7 +7,7 @@ import {
   SPONSORED_SLOT_LABELS,
   type AdBookingDto,
 } from "@supershop/shared";
-import { BarChart3, CalendarCheck, ListVideo, Pencil } from "lucide-react";
+import { BarChart3, CalendarCheck, ListVideo, Pencil, ReceiptText } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,8 +27,11 @@ import { DISPLAY_ADS, DISPLAY_PLAYS } from "@/features/display-ads/playlists";
 import { errorMessage } from "@/features/settings/common";
 import { formatDateTime } from "@/lib/format";
 import { useAdBooking, useAdBookingMutation } from "./api";
+import { BillDialog, BookingBills } from "./bills";
+import { billBlock, hasDelivery } from "./bills-model";
 import { AdBookingForm } from "./booking-form";
 import { AdBookingStatusBadge } from "./bookings";
+import { AdPerformancePanel } from "./performance";
 import {
   AD_BOOKINGS,
   adBookingHref,
@@ -42,7 +45,10 @@ import {
   unitsWithinBudget,
 } from "./model";
 
-/** ADS-01 (D-224): one ad booking — what it shows, where and when, its price; book or cancel. */
+/**
+ * ADS-01 (D-224): one ad booking — what it shows, where and when, its price; book or cancel.
+ * ADS-02 (D-225): its proof of play, and billing the supplier for it.
+ */
 
 const CRUMB = { label: "Ad bookings", href: AD_BOOKINGS };
 const THUMB_PX = 96;
@@ -105,7 +111,7 @@ export function AdBookingPage({ id }: { id: string }) {
   return <Loading id={id}>{(booking) => <BookingDocument booking={booking} />}</Loading>;
 }
 
-type Pending = "confirm" | "cancel" | null;
+type Pending = "confirm" | "cancel" | "bill" | null;
 
 /** The proof-of-play report for a booked display ad's playlist, over its dates so far. */
 function playsHref(booking: AdBookingDto, today: string): string {
@@ -117,12 +123,14 @@ function BookingDocument({ booking }: { booking: AdBookingDto }) {
   const router = useRouter();
   const { can } = useSession();
   const manage = can("ad_booking.manage");
+  const bill = can("ad_booking.bill");
   const display = isDisplayPlacement(booking.placement);
   const mutation = useAdBookingMutation();
   const [pending, setPending] = useState<Pending>(null);
   const [note, setNote] = useState("");
   const [today] = useState(() => businessDateOf(new Date()));
   const block = confirmBlock(booking, today);
+  const notBillable = billBlock(booking, today);
   const confirm = () =>
     mutation.mutate(
       {
@@ -160,6 +168,17 @@ function BookingDocument({ booking }: { booking: AdBookingDto }) {
         Book it
       </Button>
     ) : undefined;
+  const billButton =
+    bill && booking.status !== "draft" ? (
+      <Button
+        onClick={() => setPending("bill")}
+        disabled={notBillable !== null}
+        title={notBillable ?? undefined}
+      >
+        <ReceiptText aria-hidden />
+        Bill it
+      </Button>
+    ) : undefined;
   const actions = [
     ...(manage && booking.status === "draft"
       ? [
@@ -173,7 +192,7 @@ function BookingDocument({ booking }: { booking: AdBookingDto }) {
     ...(display && booking.playlistId && can("display.manage")
       ? [
           {
-            label: "Proof of play",
+            label: "Plays by counter",
             icon: BarChart3,
             onSelect: () => router.push(playsHref(booking, today)),
           },
@@ -201,7 +220,7 @@ function BookingDocument({ booking }: { booking: AdBookingDto }) {
           { label: "At", value: branchesText(booking) },
           { label: "Price", value: priceText(booking) },
         ]}
-        primaryAction={bookButton}
+        primaryAction={bookButton ?? billButton}
         actions={actions}
         tabs={[
           {
@@ -215,6 +234,21 @@ function BookingDocument({ booking }: { booking: AdBookingDto }) {
               </div>
             ),
           },
+          ...(hasDelivery(booking)
+            ? [
+                {
+                  value: "performance",
+                  label: "Proof of play",
+                  content: (
+                    <AdPerformancePanel
+                      path={`/ad-bookings/${booking.id}/performance`}
+                      booking={booking}
+                    />
+                  ),
+                },
+                { value: "bills", label: "Bills", content: <BookingBills booking={booking} /> },
+              ]
+            : []),
         ]}
         timeline={{ entityType: "ad_booking", entityId: booking.id }}
       />
@@ -255,6 +289,13 @@ function BookingDocument({ booking }: { booking: AdBookingDto }) {
         pending={mutation.isPending}
         onConfirm={cancel}
       />
+      {bill && booking.status !== "draft" ? (
+        <BillDialog
+          booking={booking}
+          open={pending === "bill"}
+          onOpenChange={(open) => setPending(open ? "bill" : null)}
+        />
+      ) : null}
     </>
   );
 }

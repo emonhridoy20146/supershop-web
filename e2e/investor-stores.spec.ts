@@ -69,9 +69,10 @@ test("an investor signs for a store, is charged, and reads the account", async (
   await signIn(page);
   const api = apiOf(page, () => null);
   const stamp = Date.now().toString(BASE_36).toUpperCase();
+  // A code after "MN" (Main branch): branch lists sort by code, and other specs take the first.
   const branch = {
     id: uuidv7(),
-    code: `I${stamp.slice(-BRANCH_CODE_CHARS)}`,
+    code: `Q${stamp.slice(-BRANCH_CODE_CHARS)}`,
     name: `E2E investor shop ${stamp}`,
   };
   await api.post("/branches", branch);

@@ -2,6 +2,8 @@
 
 import {
   BadgeCheck,
+  BadgeDollarSign,
+  Megaphone,
   BadgePercent,
   CalendarCheck,
   CalendarRange,
@@ -75,6 +77,9 @@ export function portalNav(
       : []),
     { href: "/supplier/bills", label: "Bills", icon: ReceiptText },
     { href: "/supplier/returns", label: "Returns", icon: Undo2 },
+    // ADS-02 (D-225): every portal user sees the supplier's ads and their bills.
+    { href: "/supplier/ads", label: "Ads", icon: Megaphone },
+    { href: "/supplier/ad-bills", label: "Ad bills", icon: BadgeDollarSign },
     ...(can("supplier_portal.finance")
       ? [
           { href: "/supplier/due", label: "Due", icon: CalendarClock },
