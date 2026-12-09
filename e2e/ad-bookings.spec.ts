@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { StoreBranchDto, StoreProductCardDto } from "@supershop/shared";
 import { apiOf, PIXEL_PNG, requirePassword, signIn } from "./helpers";
+import { sponsoredSetup } from "./sponsored-setup";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
@@ -17,7 +17,6 @@ const BASE36 = 36;
 const CODE_CHARS = 6;
 const SHORTEST_SECONDS = 3;
 const TOP_PRIORITY = 100;
-const STORE_PAGE = 50;
 const CANCEL_REASON = "The supplier moved the campaign to next month";
 
 const stamp = () => Date.now().toString(BASE36).toLowerCase().slice(-CODE_CHARS);
@@ -139,16 +138,7 @@ test("a sponsored product shows, marked, in the shop's search until cancelled", 
 }) => {
   test.setTimeout(LONG_TEST_MS);
   await signIn(page);
-  const api = apiOf(page, () => null);
-  const [shop] = await api.get<StoreBranchDto[]>("/store/branches");
-  test.skip(!shop, "No branch takes online orders in this database");
-  if (!shop) return;
-  const cards = await api.get<StoreProductCardDto[]>(
-    `/store/catalog/products?branchId=${shop.id}&pageSize=${STORE_PAGE}`,
-  );
-  const card = cards.find((entry) => entry.variant.stock.state !== "out");
-  test.skip(!card, "Nothing is in stock online");
-  if (!card) return;
+  const { api, shop, card } = await sponsoredSetup(page);
   const supplier = await activeSupplier(page);
   const word = `zq${stamp()}`;
 

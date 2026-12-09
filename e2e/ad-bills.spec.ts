@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { StoreBranchDto, StoreProductCardDto, StoreSponsoredItemDto } from "@supershop/shared";
-import { apiOf, portalSignIn, requirePassword, signIn, uuidv7 } from "./helpers";
+import type { StoreSponsoredItemDto } from "@supershop/shared";
+import { portalSignIn, requirePassword, signIn, uuidv7 } from "./helpers";
+import { sponsoredSetup } from "./sponsored-setup";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
@@ -17,7 +18,6 @@ const BOOKINGS = "/marketing/ad-bookings";
 const BASE36 = 36;
 const CODE_CHARS = 6;
 const PHONE_DIGITS = 6;
-const STORE_PAGE = 50;
 const TOP_PRIORITY = 100;
 const BUDGET_PAISA = 50_000;
 /** ৳1,000 per 1,000 views: each view costs ৳1.00. */
@@ -64,16 +64,7 @@ test("a booked ad's proof of play is billed to the supplier, cancelled, and seen
 }) => {
   test.setTimeout(LONG_TEST_MS);
   await signIn(page);
-  const api = apiOf(page, () => null);
-  const [shop] = await api.get<StoreBranchDto[]>("/store/branches");
-  test.skip(!shop, "No branch takes online orders in this database");
-  if (!shop) return;
-  const cards = await api.get<StoreProductCardDto[]>(
-    `/store/catalog/products?branchId=${shop.id}&pageSize=${STORE_PAGE}`,
-  );
-  const card = cards.find((entry) => entry.variant.stock.state !== "out");
-  test.skip(!card, "Nothing is in stock online");
-  if (!card) return;
+  const { api, shop, card } = await sponsoredSetup(page);
 
   const code = stamp();
   const word = `zb${code}`;
