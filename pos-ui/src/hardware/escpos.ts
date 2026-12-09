@@ -225,7 +225,12 @@ export function receiptToEscPos(
   }
   w.line(rule);
   for (const payment of receipt.payments) {
-    const reference = payment.reference ? ` ${payment.reference}` : "";
+    // POS-34: a card shows its masked number; other payments the end of their reference.
+    const reference = payment.cardLast4
+      ? ` •••• ${payment.cardLast4}`
+      : payment.reference
+        ? ` ${payment.reference}`
+        : "";
     w.lines(
       twoColumns(
         `${PAYMENT_METHOD_LABELS[payment.method]}${reference}`,

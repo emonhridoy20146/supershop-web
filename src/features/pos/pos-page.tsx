@@ -18,6 +18,7 @@ import { createApiDataSource, uploadOfflineBill } from "./api-data-source";
 import { indexedDbStore, memoryStore, OfflineOutbox } from "./offline-outbox";
 import { DevicesDialog } from "./devices-dialog";
 import { counterHardware } from "./hardware";
+import { handheldBridge, onHandheldScan, printOnHandheld } from "./handheld";
 
 /** 3.15: the web POS — the shared POS screens on the API data source, receipts via the browser. */
 export function PosPage() {
@@ -67,25 +68,36 @@ export function PosPage() {
   );
   const hasPrinter = hardware.printer !== null;
   const hasScale = hardware.scale !== null;
-  const devices: PosDevices = useMemo(
-    () => ({
+  const devices: PosDevices = useMemo(() => {
+    // INT-16: on a rugged handheld the Android shell's printer, drawer and scanner come first.
+    const handheld = handheldBridge();
+    return {
       // POS-29: straight to the ESC/POS printer when one is connected, else the browser's print.
       printReceipt: async (receipt, options) => {
         const linkUrl = options?.receiptLinkPath
           ? `${window.location.origin}${options.receiptLinkPath}`
           : null;
-        if (hasPrinter) await counterHardware.write(receiptToEscPos(receipt, { linkUrl }));
+        if (handheld?.hasPrinter())
+          printOnHandheld(handheld, receiptToEscPos(receipt, { linkUrl }));
+        else if (hasPrinter) await counterHardware.write(receiptToEscPos(receipt, { linkUrl }));
         else print(receipt, receiptWidthOf(receipt), linkUrl);
       },
       // The drawer hangs off the receipt printer; without one there is nothing to open.
       openDrawer: async () => {
-        if (hasPrinter) await counterHardware.write(drawerKickBytes());
+        if (handheld) handheld.openDrawer();
+        else if (hasPrinter) await counterHardware.write(drawerKickBytes());
       },
       ...(hasScale ? { readScale: counterHardware.readScale } : {}),
-      onScan: counterHardware.onScan,
-    }),
-    [hasPrinter, hasScale, print],
-  );
+      onScan: (listener) => {
+        const stopCounter = counterHardware.onScan(listener);
+        const stopHandheld = onHandheldScan(listener);
+        return () => {
+          stopCounter();
+          stopHandheld();
+        };
+      },
+    };
+  }, [hasPrinter, hasScale, print]);
   if (!source)
     return (
       <EmptyState

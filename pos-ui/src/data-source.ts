@@ -171,10 +171,16 @@ export interface PosDataSource {
 export interface PosCardTerminal {
   /** Whether one is set up on this counter now. */
   configured(): Promise<boolean>;
+  /**
+   * POS-34: reads the card first (BIN and last 4), so its card offer is priced before the
+   * charge. Terminals without the step leave it out.
+   */
+  readCard?(): Promise<{ readonly cardBin: string | null; readonly last4: string | null }>;
   /** Sends the amount to the terminal; resolves when the customer's card was approved. */
   charge(request: { amountPaisa: number; saleId: string }): Promise<{
     readonly approvalCode: string;
     readonly cardBin: string | null;
+    readonly last4?: string | null;
   }>;
 }
 

@@ -1,7 +1,8 @@
-import type { PaymentIntentDto } from "@supershop/shared";
+import type { CartPayment, PaymentIntentDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import {
   cardBinProblem,
+  cardNetDue,
   takesCardBin,
   cashDue,
   giftCardAmount,
@@ -236,5 +237,27 @@ describe("first card digits (PRC-14, PRC-16)", () => {
     expect(cardBinProblem("bank_points", "432156")).toBeNull();
     expect(cardBinProblem("card", "123")).toBe("Only the first 4 to 8 card digits");
     expect(cardBinProblem("cash", "x")).toBeNull();
+  });
+});
+
+describe("cardNetDue (POS-34)", () => {
+  // A 10% offer for cards starting 432199, on a ৳200 bill.
+  const price = (payments: readonly CartPayment[]) => ({
+    totals: {
+      totalPaisa: payments.some((p) => "cardBin" in p && p.cardBin?.startsWith("432199"))
+        ? 18_000
+        : 20_000,
+    },
+  });
+
+  it("charges what is left once the card's offer applies", () => {
+    expect(cardNetDue(price, [], "432199", 20_000, 0)).toBe(18_000);
+    expect(cardNetDue(price, [], "555511", 20_000, 0)).toBe(20_000);
+  });
+
+  it("takes off what other payments already cover, and nothing when nothing is due", () => {
+    const cash = [{ method: "cash" as const, amountPaisa: 5_000 }];
+    expect(cardNetDue(price, cash, "432199", 15_000, 5_000)).toBe(13_000);
+    expect(cardNetDue(price, [], "432199", 0, 20_000)).toBeNull();
   });
 });

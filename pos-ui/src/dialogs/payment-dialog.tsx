@@ -27,6 +27,7 @@ import { qrIntentOf } from "../cart/cart";
 import type { PaidBill } from "../offline";
 import {
   cardBinProblem,
+  cardNetDue,
   cashDue,
   giftCardAmount,
   giftCardProblem,
@@ -145,7 +146,18 @@ function PaymentDialogBody({
     totals && !payments.some((payment) => payment.method === "cash")
       ? cashDue(totals.cashTotalPaisa, totals.paidPaisa)
       : due;
-  const shownDue = method === "cash" ? dueIfCash : due;
+  /**
+   * POS-34: with a card's BIN known, what the card pays once its offer applies (the bill priced
+   * with a card payment of that BIN), less what the other payments already cover.
+   */
+  const netWithBin = useCallback(
+    (bin: string): number | null =>
+      totals ? cardNetDue(pos.quote, payments, bin, due, totals.paidPaisa) : null,
+    [due, payments, pos.quote, totals],
+  );
+  const binDue =
+    method === "card" && /^\d{6,8}$/.test(cardBin) ? (netWithBin(cardBin) ?? due) : null;
+  const shownDue = method === "cash" ? dueIfCash : (binDue ?? due);
   const option = options.find((entry) => entry.method === method);
   const paymentIssues = (quote?.issues ?? []).filter(
     (issue) => issue.severity === "error" && !issue.lineId && issue.code !== "COUPON_INVALID",
@@ -223,20 +235,25 @@ function PaymentDialogBody({
     const terminal = pos.source.cardTerminal;
     if (!terminal || charging) return;
     setError(null);
-    const typed = amount.trim() === "" ? due : takaOf(amount);
-    if (typed === null || typed <= 0)
-      return setError(due > 0 ? "Enter the amount" : "Nothing is left to pay");
+    const typed = amount.trim() === "" ? null : takaOf(amount);
+    if (amount.trim() !== "" && (typed === null || typed <= 0)) return setError("Enter the amount");
+    if (typed === null && due <= 0) return setError("Nothing is left to pay");
     setCharging(true);
     try {
-      const approval = await terminal.charge({ amountPaisa: typed, saleId: pos.cart.id });
+      // POS-34: read the card first, price its BIN offer, then charge the net amount.
+      const read = terminal.readCard ? await terminal.readCard() : null;
+      const charged = typed ?? (read?.cardBin ? (netWithBin(read.cardBin) ?? due) : due);
+      if (charged <= 0) throw new Error("Nothing is left to pay");
+      const approval = await terminal.charge({ amountPaisa: charged, saleId: pos.cart.id });
       setPayments((current) => [
         ...current,
         {
           id: uuidv7(),
           method: "card",
-          amountPaisa: typed,
+          amountPaisa: charged,
           reference: approval.approvalCode,
-          cardBin: approval.cardBin,
+          cardBin: approval.cardBin ?? read?.cardBin ?? null,
+          cardLast4: approval.last4 ?? read?.last4 ?? null,
         },
       ]);
       setAmount("");
@@ -524,10 +541,10 @@ function PaymentDialogBody({
                   <PosButton
                     size="lg"
                     onClick={() =>
-                      setAmount(formatBDT(paisa(due), { symbol: false }).replace(/,/g, ""))
+                      setAmount(formatBDT(paisa(shownDue), { symbol: false }).replace(/,/g, ""))
                     }
                   >
-                    Fill {formatBDT(paisa(due))}
+                    Fill {formatBDT(paisa(shownDue))}
                   </PosButton>
                 ) : null}
                 {method === "card" && terminalReady ? (
@@ -538,7 +555,7 @@ function PaymentDialogBody({
                     aria-busy={charging}
                     onClick={() => void chargeOnTerminal()}
                   >
-                    {charging ? "Waiting for the card terminal…" : "Charge on the card terminal"}
+                    {charging ? "Follow the card terminal…" : "Charge on the card terminal"}
                   </PosButton>
                 ) : null}
                 <PosButton

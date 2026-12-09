@@ -207,3 +207,26 @@ export function qrOverText(intent: PaymentIntentDto): string {
       : "The payment did not go through.";
   return "This QR ran out before it was paid. Show a new one.";
 }
+
+/**
+ * POS-34: what a card of this BIN pays once its card offer applies — the bill priced with a card
+ * payment of that BIN for everything due, less what the other payments already cover. Null when
+ * nothing is due or the bill cannot be priced.
+ */
+export function cardNetDue(
+  price: (
+    payments: readonly CartPayment[],
+  ) => { readonly totals: { readonly totalPaisa: number } } | null,
+  payments: readonly CartPayment[],
+  bin: string,
+  duePaisa: number,
+  paidPaisa: number,
+): number | null {
+  if (duePaisa <= 0) return null;
+  const priced = price([
+    ...payments,
+    { method: "card", amountPaisa: duePaisa, reference: null, cardBin: bin },
+  ]);
+  if (!priced) return null;
+  return Math.max(0, subtractPaisa(paisa(priced.totals.totalPaisa), paisa(paidPaisa)));
+}
