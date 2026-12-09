@@ -73,6 +73,14 @@ test("the network allow-list and the role sign-in lifetimes", async ({ page }) =
     await expect(allowList.getByText("or you would be shut out")).toBeVisible({
       timeout: ROUND_TRIP_MS,
     });
+    // The sign-in's own address is offered; adding it fills the box. Not saved: e2e keeps the
+    // allow-list off.
+    await expect(allowList.getByText("You signed in from")).toBeVisible();
+    const ranges = allowList.getByLabel("Addresses and ranges, one per line");
+    const before = (await ranges.inputValue()).split("\n").length;
+    await allowList.getByRole("button", { name: "Add it to the list" }).click();
+    await expect.poll(async () => (await ranges.inputValue()).split("\n").length).toBe(before + 1);
+    await expect(allowList.getByText("It is on the list.")).toBeVisible();
     const after = await api.get<{ key: string; value: { enabled: boolean } }[]>("/settings");
     const list = after.find((setting) => setting.key === ALLOW_LIST_KEY)?.value;
     expect(list?.enabled).toBe(false);

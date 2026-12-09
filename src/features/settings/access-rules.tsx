@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useMySessions } from "@/features/auth/account-api";
 import {
   minutesOf,
   rangesText,
@@ -65,6 +66,15 @@ export function IpAllowListEditor({
           }}
         />
       </label>
+      <SignInNetwork
+        ranges={value.ranges}
+        disabled={disabled}
+        onAdd={(ip) => {
+          const ranges = [...value.ranges, ip];
+          setText(ranges.join("\n"));
+          onChange({ ...value, ranges });
+        }}
+      />
       <p id={hintId} className="text-xs text-muted-foreground">
         IPv4 or IPv6, with /bits for a range. The network you save from must be on the list, or the
         save is refused so you cannot lock yourself out.
@@ -88,6 +98,46 @@ export function IpAllowListEditor({
         ))}
       </fieldset>
     </div>
+  );
+}
+
+/**
+ * The address this sign-in came from (the current session's), so the owner can put their own
+ * network on the list before turning it on. Whether a range already covers it is the API's to
+ * say when saving (IP_ALLOWLIST_LOCKOUT); here only an exact entry counts as listed.
+ */
+function SignInNetwork({
+  ranges,
+  onAdd,
+  disabled,
+}: {
+  ranges: readonly string[];
+  onAdd: (ip: string) => void;
+  disabled?: boolean;
+}) {
+  const sessions = useMySessions();
+  const ip = sessions.data?.find((session) => session.current)?.ip ?? null;
+  if (!ip) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span>
+        You signed in from <span className="font-mono">{ip}</span>.
+      </span>
+      {ranges.includes(ip) ? (
+        <span className="text-muted-foreground">It is on the list.</span>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          onClick={() => onAdd(ip)}
+        >
+          <Plus aria-hidden />
+          Add it to the list
+        </Button>
+      )}
+    </p>
   );
 }
 
