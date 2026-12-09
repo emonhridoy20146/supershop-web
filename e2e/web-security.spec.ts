@@ -24,6 +24,7 @@ test("every page carries the browser protections (06 §5)", async ({ page }) => 
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'none'",
+      "frame-src 'self'",
       "connect-src 'self'",
     ]) {
       expect(policy, `${path}: ${directive}`).toContain(directive);

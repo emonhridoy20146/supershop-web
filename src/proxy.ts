@@ -70,6 +70,8 @@ function contentSecurityPolicy(nonce: string): string {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
+    // INT-16 (D-258): the handheld shell's bridge is visible to every frame; only our own frames.
+    "frame-src 'self'",
     ...(isDevelopment ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 }
