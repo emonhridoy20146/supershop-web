@@ -18,7 +18,7 @@ import { lastDays } from "@/features/supplier-portal/api";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { orderKeys } from "./api";
-import { varianceText } from "./deliveries";
+import { varianceText } from "./cod-hand-in";
 
 const PAGE_SIZE = 50;
 

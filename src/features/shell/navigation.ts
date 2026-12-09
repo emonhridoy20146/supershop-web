@@ -236,6 +236,22 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     description: "Scheduled work the system does on its own, its run log and failed runs.",
   },
   {
+    href: "/settings/system-health",
+    label: "System health",
+    icon: ListChecks,
+    anyOf: ["system.health.view"],
+    keywords: ["status", "backup", "restore", "uptime", "database", "worker", "offline", "sync"],
+    description: "Whether the API, database, jobs, backups and tills are working.",
+  },
+  {
+    href: "/settings/data-export",
+    label: "Data export",
+    icon: FileDown,
+    anyOf: ["data.export"],
+    keywords: ["export", "backup", "master data", "xlsx", "csv", "download", "migrate"],
+    description: "Every master list — products, prices, customers, suppliers — as a file.",
+  },
+  {
     href: "/settings/audit",
     label: "Audit log",
     icon: ScrollText,

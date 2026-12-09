@@ -19,7 +19,8 @@ export type ConfigKind =
   | "scoreWeights"
   | "darkStoreSla"
   | "courierRisk"
-  | "dueReminders";
+  | "dueReminders"
+  | "healthThresholds";
 
 export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
   "inventory.forecasting": "forecasting",
@@ -28,6 +29,7 @@ export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
   "online.darkStoreSla": "darkStoreSla",
   "online.courierRiskCheck": "courierRisk",
   "credit.dueReminders": "dueReminders",
+  "security.healthThresholds": "healthThresholds",
 };
 
 export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>> = {
@@ -90,6 +92,33 @@ export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>>
       kind: "int",
     },
   ],
+  healthThresholds: [
+    {
+      key: "terminalOfflineMinutes",
+      label: "A till is offline after (minutes unseen)",
+      kind: "int",
+    },
+    {
+      key: "syncStaleMinutes",
+      label: "A desktop till is behind after (minutes unsynced)",
+      kind: "int",
+    },
+    {
+      key: "backupMaxAgeHours",
+      label: "Warn when the last backup is older than (hours)",
+      kind: "int",
+    },
+    {
+      key: "restoreTestMaxAgeDays",
+      label: "Warn when the last restore test is older than (days)",
+      kind: "int",
+    },
+    {
+      key: "workerSilentMinutes",
+      label: "Warn when no background job has run for (minutes)",
+      kind: "int",
+    },
+  ],
 };
 
 export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
@@ -101,6 +130,8 @@ export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
   darkStoreSla: "1–240 minutes for each stage, and 0–720 minutes of lead for slot orders",
   courierRisk: "High risk from 10 to 95 %, 1–50 parcels, and 0–168 hours",
   dueReminders: "0–30 days before the due date, and a repeat every 0–30 days",
+  healthThresholds:
+    "A till offline after 1–1,440 minutes, behind after 5–10,080 minutes; a backup 1–168 hours old, a restore test 1–365 days old, jobs silent 2–1,440 minutes",
 };
 
 type ConfigValue = Readonly<Record<string, number | boolean>>;
@@ -194,6 +225,8 @@ export function configSummary(kind: ConfigKind, value: ConfigValue): string {
     return value.enabled
       ? dueRemindersSummary(number("daysBefore"), number("overdueEveryDays"))
       : "Off";
+  if (kind === "healthThresholds")
+    return `Till offline after ${number("terminalOfflineMinutes")} min · behind after ${number("syncStaleMinutes")} min · backup older than ${number("backupMaxAgeHours")} h · restore test older than ${number("restoreTestMaxAgeDays")} days · jobs silent ${number("workerSilentMinutes")} min`;
   if (kind === "darkStoreSla")
     return `Pick within ${number("acceptMinutes")} min · pick in ${number("pickMinutes")} min · out in ${number("handoverMinutes")} min · slots start ${number("scheduledLeadMinutes")} min ahead`;
   return `On time ${percent("onTimeBp")} · fill ${percent("fillRateBp")} · quality ${percent("qualityBp")} · price ${percent("priceBp")} · claims ${percent("claimsBp")}`;

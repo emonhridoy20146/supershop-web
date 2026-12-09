@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -39,12 +40,18 @@ import {
   useRevokeAllSessions,
   useRevokeSession,
   useTrustedDevices,
-} from "@/features/auth/api";
+} from "@/features/auth/account-api";
 import { PasswordInput } from "@/features/auth/password-input";
 import { MyViewsCard } from "@/features/platform/view-as";
 import { useSession } from "@/features/auth/session";
 import { formatDateTime, formatPhone, formatRelative } from "@/lib/format";
 import { describeUserAgent } from "@/lib/user-agent";
+
+// OPS-10: loaded on its own so the account page stays inside its JavaScript budget (05 §11).
+const AuthenticatorCard = dynamic(
+  async () => (await import("./authenticator-card")).AuthenticatorCard,
+  { loading: () => <Skeleton className="h-48 w-full lg:col-span-2" /> },
+);
 
 const pinFormSchema = setOwnPinBodySchema
   .extend({ confirmPin: z.string() })
@@ -371,6 +378,9 @@ export function AccountPage() {
             )}
           </CardContent>
         </Card>
+        {me.user.type === "staff" ? (
+          <AuthenticatorCard account={me.user.username ?? me.user.name} className="lg:col-span-2" />
+        ) : null}
         <TrustedDevicesCard className="lg:col-span-2" />
         <MyViewsCard className="lg:col-span-2" />
       </div>

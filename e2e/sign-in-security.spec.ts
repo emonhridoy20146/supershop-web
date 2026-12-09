@@ -10,7 +10,8 @@ import {
 } from "./helpers";
 
 /**
- * Task 8.1 web part (D-228). AUTH-03: a manager confirms sign-in with a code sent by SMS to their
+ * Task 8.1 web part (D-228). AUTH-03: an area manager (an SMS-only role since D-231) confirms
+ * sign-in with a code sent by SMS to their
  * own mobile, may remember the device (the next sign-in skips the code), sees the device on their
  * account page and forgets it. The security and due-reminder rules on the rules page. CRD-08:
  * staff send a credit customer a due reminder now; a customer without a mobile cannot get one.
@@ -117,7 +118,7 @@ async function passwordThenCodeStep(page: Page, account: Account): Promise<strin
   await page.getByLabel("Phone number or username").fill(account.username);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Enter the code" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Enter the code", exact: true })).toBeVisible({
     timeout: FIRST_LOAD_MS,
   });
   await expect(page.getByText(PHONE_HINT)).toBeVisible();
@@ -141,15 +142,15 @@ async function signOut(page: Page) {
   await apiOf(page, () => null).post("/auth/logout", {});
 }
 
-test("a manager confirms sign-in by SMS code and may remember the device", async ({
+test("an area manager confirms sign-in by SMS code and may remember the device", async ({
   page,
   browser,
 }) => {
   test.setTimeout(LONG_TEST_MS);
   const { api, branchId } = await ownerApi(page);
   const roles = await api.get<{ id: string; key: string }[]>("/roles?pageSize=100");
-  const manager = roles.find((role) => role.key === "manager");
-  if (!manager) throw new Error("The seeded manager role is missing");
+  const manager = roles.find((role) => role.key === "area_manager");
+  if (!manager) throw new Error("The seeded area manager role is missing");
   const stamp = String(Date.now());
   const account: Account = {
     username: `e2emgr${stamp}`,
@@ -159,7 +160,7 @@ test("a manager confirms sign-in by SMS code and may remember the device", async
   };
   await api.post("/users", {
     id: uuidv7(),
-    name: `E2E Manager ${stamp}`,
+    name: `E2E Area manager ${stamp}`,
     username: account.username,
     roleIds: [manager.id],
     branchIds: [branchId],

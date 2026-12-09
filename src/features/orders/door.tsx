@@ -279,7 +279,7 @@ export function DoorQrPanel({
         <QrSvg
           text={shown.qrPayload}
           label={`Bangla QR code to pay ${shown.reference}`}
-          className="w-56 max-w-full self-center rounded-md bg-background p-2"
+          className="w-56 max-w-full self-center rounded-md bg-paper p-2"
         />
       ) : null}
       <p className="text-sm text-muted-foreground" aria-live="polite">

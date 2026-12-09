@@ -11,8 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
-import { NOTIFICATION_TYPE_LABELS, notificationKeys, useMarkRead, useUnreadCount } from "./api";
-import { NotificationLine, useOpenNotification } from "./notifications";
+import { notificationKeys, useMarkRead, useUnreadCount } from "./api";
+import { NOTIFICATION_TYPE_LABELS } from "./kinds";
+import { NotificationLine, useOpenNotification } from "./notification-line";
 
 // The page lives apart from the bell so the top bar does not load the list screen (05 §11).
 /** NTF-03: every notification for the user, unread first by default. */

@@ -215,6 +215,7 @@ export function useRevokeUserSessions() {
   });
 }
 
+/** OPS-10 (D-231): clears a lost authenticator; the user's sessions end and they set it up again. */
 // Roles -------------------------------------------------------------------------------------
 export const useRole = (id: string) =>
   useQuery({ queryKey: queryKeys.role(id), queryFn: () => api.get<RoleDto>(`/roles/${id}`) });

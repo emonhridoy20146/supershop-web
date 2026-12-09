@@ -4,6 +4,9 @@
  */
 export type PortalAudience = "supplier" | "investor";
 
+/** Where the authenticator app is set up while a session may only do that (OPS-10, D-231). */
+export const AUTHENTICATOR_SETUP_PATH = "/set-up-authenticator";
+
 export interface Portal {
   /** The portal's home, where a sign-in lands. */
   readonly home: string;

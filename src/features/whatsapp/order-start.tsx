@@ -15,7 +15,7 @@ import {
   type PhoneOrderStart,
 } from "@/features/orders/phone-order";
 import { api } from "@/lib/api";
-import { inboxKeys, WHATSAPP_INBOX } from "./inbox";
+import { inboxKeys, WHATSAPP_INBOX } from "./keys";
 import type { PrefillLine } from "./model";
 
 /** The product of one chosen line at the conversation's branch, or null if not for sale. */

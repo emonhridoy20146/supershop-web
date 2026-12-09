@@ -126,18 +126,20 @@ const STAFF_ROLE_DEFINITIONS = SYSTEM_ROLE_DEFINITIONS.filter((role) => role.aud
 /** AUTH-03 (D-228): the staff roles that confirm a sign-in with a code by SMS; none is allowed. */
 export function StaffRolesEditor({
   id,
+  legend,
   value,
   onChange,
   disabled,
 }: {
   id: string;
+  legend: string;
   value: readonly Role[];
   onChange: (value: Role[]) => void;
   disabled?: boolean;
 }) {
   return (
     <fieldset id={id} className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
-      <legend className="sr-only">Roles that confirm sign-in with an SMS code</legend>
+      <legend className="sr-only">{legend}</legend>
       {STAFF_ROLE_DEFINITIONS.map((role) => (
         <label
           key={role.key}

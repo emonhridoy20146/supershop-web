@@ -13,9 +13,10 @@ import { PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { safeNextPath } from "@/lib/safe-redirect";
-import { useChangePassword, useMe, useLogout } from "./api";
+import { useChangePassword } from "./account-api";
+import { useLogout, useMe } from "./api";
 import { PasswordInput } from "./password-input";
-import { PORTALS, portalOf } from "./portals";
+import { AUTHENTICATOR_SETUP_PATH, PORTALS, portalOf } from "./portals";
 
 const schema = changePasswordBodySchema
   .extend({ confirmPassword: z.string() })
@@ -53,7 +54,12 @@ export function ChangePasswordForm() {
           ? `Password changed. ${result.endedSessions} other session${result.endedSessions === 1 ? " was" : "s were"} signed out.`
           : "Password changed.",
       );
-      router.replace(next);
+      // OPS-10: a role that must use the authenticator sets it up next, before anything else.
+      router.replace(
+        me.data?.user.totpEnrolmentRequired
+          ? `${AUTHENTICATOR_SETUP_PATH}?next=${encodeURIComponent(next)}`
+          : next,
+      );
     } catch (error) {
       setFormError(applyServerErrors(error, form.setError, ["currentPassword", "newPassword"]));
     }

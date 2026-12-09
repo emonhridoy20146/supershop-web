@@ -7,7 +7,6 @@ import {
   textSchema,
   uuidv7,
   type TerminalDto,
-  type TerminalType,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, MonitorSmartphone, Plus, RotateCcw } from "lucide-react";
@@ -41,11 +40,9 @@ import { errorMessage, isStale, STATUS_FILTER_OPTIONS, useAllBranches } from "./
 import { DetailList } from "./detail-list";
 import { SelectControl } from "./form-controls";
 import { useListScreen } from "./list-screen";
+import { TERMINAL_TYPE_LABELS } from "./terminal-labels";
 
-export const TERMINAL_TYPE_LABELS: Readonly<Record<TerminalType, string>> = {
-  web: "Web POS",
-  desktop: "Desktop POS",
-};
+export { TERMINAL_TYPE_LABELS };
 
 const TYPE_OPTIONS = TERMINAL_TYPES.map((type) => ({
   value: type,

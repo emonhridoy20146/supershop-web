@@ -59,6 +59,7 @@ import { errorMessage, useAllBranches } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
+import { inboxKeys, WHATSAPP_INBOX } from "./keys";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -80,17 +81,10 @@ import {
  * arrive as conversations; an agent claims one, reads it, replies, and keys the order from it.
  */
 
-export const WHATSAPP_INBOX = "/online-orders/whatsapp";
 const REFRESH_MS = 10_000;
 const NOTE_MAX = 300;
 const LEAVE_OUT = "";
 const CUSTOMERS_SHOWN = 20;
-
-export const inboxKeys = {
-  all: ["whatsapp-inbox"] as const,
-  one: (id: string) => ["whatsapp-inbox", id] as const,
-  suggestions: (id: string) => ["whatsapp-inbox", id, "suggestions"] as const,
-};
 
 function StatusBadge({ conversation }: { conversation: WhatsappConversationDto }) {
   return (

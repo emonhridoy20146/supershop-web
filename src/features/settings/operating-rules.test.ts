@@ -519,7 +519,12 @@ describe("sign-in security and due reminders (AUTH-03, CRD-08, D-228)", () => {
         !(key in OWN_SCREEN),
     );
     expect(values.map(([key]) => key)).toEqual(
-      expect.arrayContaining(["credit.dueReminders", "security.staffSecondFactorRoles"]),
+      expect.arrayContaining([
+        "credit.dueReminders",
+        "security.staffSecondFactorRoles",
+        "security.totpRequiredRoles",
+        "security.healthThresholds",
+      ]),
     );
     values.forEach(([key, definition]) =>
       expect(
@@ -533,6 +538,22 @@ describe("sign-in security and due reminders (AUTH-03, CRD-08, D-228)", () => {
         key,
       ).toEqual({ value: definition.defaultValue }),
     );
+  });
+
+  it("edits the authenticator roles and the health thresholds", () => {
+    const totpRoles = SETTING_DEFINITIONS["security.totpRequiredRoles"].defaultValue;
+    expect(kindOf("security.totpRequiredRoles", totpRoles)).toBe("staffRoles");
+    const thresholds = SETTING_DEFINITIONS["security.healthThresholds"].defaultValue;
+    expect(kindOf("security.healthThresholds", thresholds)).toBe("healthThresholds");
+    expect(configSummary("healthThresholds", thresholds)).toBe(
+      "Till offline after 10 min · behind after 60 min · backup older than 26 h · restore test older than 35 days · jobs silent 10 min",
+    );
+    expect(
+      kindOf(
+        "security.smsSecondFactorFallback",
+        SETTING_DEFINITIONS["security.smsSecondFactorFallback"].defaultValue,
+      ),
+    ).toBe("boolean");
   });
 
   it("picks the role list and the reminder fields, and words them", () => {

@@ -16,7 +16,8 @@ import {
   slotText,
 } from "./api";
 import { orderKind } from "./board";
-import { cashByRider, varianceText, deliveryOrder, heldTotal, type CodHeldRow } from "./deliveries";
+import { cashByRider, heldTotal, varianceText, type CodHeldRow } from "./cod-hand-in";
+import { deliveryOrder } from "./deliveries";
 import { initialPick, isWeighed, pickBody, substituteProblem } from "./order-page";
 import {
   phoneOrderBody,

@@ -1,43 +1,30 @@
 "use client";
 
 import {
-  addPaisa,
-  formatBDT,
   ORDER_RETURN_REASON_LABELS,
   paisa,
-  subtractPaisa,
-  uuidv7,
-  type CodHeldDto,
-  type CodSettlementDto,
   type OrderDto,
-  type Paisa,
   type RiderStopDto,
 } from "@supershop/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
   Bike,
-  ClipboardList,
   HandCoins,
   MapPin,
   Navigation,
   Truck,
   Undo2,
-  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Field } from "@/components/form/field";
 import { Money } from "@/components/money";
-import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
 import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
@@ -45,16 +32,13 @@ import { errorMessage } from "@/features/settings/common";
 import { MyTrips } from "@/features/trips/trips";
 import { CustomerPhone } from "./door";
 import { api } from "@/lib/api";
-import { formatDate, formatDateTime, formatEta } from "@/lib/format";
+import { formatDate, formatEta } from "@/lib/format";
 import { addressText, isLate, orderKeys, useOrderStep, whenText } from "./api";
 import { OrderStatusBadge } from "./board";
 import { DeliverForm, RequestReturnForm } from "./order-page";
 import { ORDER_PAYMENT_AT_DOOR } from "./online-payment";
 import { RouteHeader, useMyRoute, useSetRoute, useShareLocation } from "./rider-route";
 import { distanceText, moveStop, routeStops, sharesLocation } from "./route-model";
-
-/** Cash a rider still holds for delivered cash-on-delivery orders. */
-export type CodHeldRow = CodHeldDto;
 
 /** The orders a rider has, the ones to take out first. */
 export function deliveryOrder(orders: readonly OrderDto[]): OrderDto[] {
@@ -65,48 +49,6 @@ export function deliveryOrder(orders: readonly OrderDto[]): OrderDto[] {
       (a.slotDate ?? "9999").localeCompare(b.slotDate ?? "9999") ||
       (a.slot?.startTime ?? "").localeCompare(b.slot?.startTime ?? ""),
   );
-}
-
-/** The cash in the chosen rows. */
-export function heldTotal(rows: readonly CodHeldRow[], chosen: ReadonlySet<string>): number {
-  return addPaisa(
-    paisa(0),
-    ...rows.filter((row) => chosen.has(row.orderId)).map((row) => paisa(row.codCollectedPaisa)),
-  );
-}
-
-/** ONL-32: the held cash by rider; a hand-in is one rider's cash. */
-export interface RiderCash {
-  readonly key: string;
-  readonly name: string;
-  readonly rows: readonly CodHeldRow[];
-  readonly totalPaisa: number;
-}
-
-export function cashByRider(rows: readonly CodHeldRow[]): RiderCash[] {
-  const groups = new Map<string, { name: string; rows: CodHeldRow[] }>();
-  for (const row of rows) {
-    const key = row.assignedTo?.id ?? "none";
-    const group = groups.get(key) ?? { name: row.assignedTo?.name ?? "No rider", rows: [] };
-    group.rows.push(row);
-    groups.set(key, group);
-  }
-  return [...groups.entries()]
-    .map(([key, group]) => ({
-      key,
-      name: group.name,
-      rows: group.rows,
-      totalPaisa: heldTotal(group.rows, new Set(group.rows.map((row) => row.orderId))),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Counted − expected, in words: "Short ৳20.00", "Over ৳5.00" or "Exact". */
-export function varianceText(variancePaisa: number): string {
-  if (variancePaisa === 0) return "Exact";
-  return variancePaisa < 0
-    ? `Short ${formatBDT(paisa(-variancePaisa))}`
-    : `Over ${formatBDT(paisa(variancePaisa))}`;
 }
 
 /** ONL-08: a rider's orders on a phone — call, find the address, go out, hand over. */
@@ -398,212 +340,5 @@ function StopWay({ stop, number }: { stop: RiderStopDto; number: string }) {
         Directions
       </a>
     </span>
-  );
-}
-
-/** ONL-08: riders' cash put into the cashier's open drawer, a batch of orders at a time. */
-export function CodHandIn() {
-  const { activeBranch, can } = useSession();
-  const queryClient = useQueryClient();
-  const held = useQuery({
-    queryKey: orderKeys.codHeld({ branch: activeBranch?.id ?? null }),
-    queryFn: () =>
-      api.get<CodHeldRow[]>("/orders/cod-held", {
-        query: { branchId: activeBranch?.id ?? undefined },
-      }),
-  });
-  const [rider, setRider] = useState<string | null>(null);
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const [counted, setCounted] = useState<Paisa | null>(null);
-  const [settlementId, setSettlementId] = useState(() => uuidv7());
-  const [last, setLast] = useState<CodSettlementDto | null>(null);
-  const groups = cashByRider(held.data ?? []);
-  const group = groups.find((entry) => entry.key === rider) ?? null;
-  const total = group ? heldTotal(group.rows, chosen) : 0;
-  const variance = counted === null ? 0 : subtractPaisa(counted, paisa(total));
-  const settle = useMutation({
-    mutationFn: () =>
-      api.post<CodSettlementDto>("/orders/cod-settlements", {
-        id: settlementId,
-        orderIds: [...chosen],
-        ...(counted !== null ? { countedPaisa: counted } : {}),
-      }),
-    onSuccess: (result) => {
-      toast.success(
-        `${result.orders.length} order${result.orders.length === 1 ? "" : "s"} handed in`,
-      );
-      setLast(result);
-      setChosen(new Set());
-      setCounted(null);
-      setRider(null);
-      setSettlementId(uuidv7());
-      return queryClient.invalidateQueries({ queryKey: orderKeys.all });
-    },
-    onError: () => setSettlementId(uuidv7()),
-  });
-  const choose = (key: string, rows: readonly CodHeldRow[]) => {
-    setRider(key);
-    setChosen(new Set(rows.map((row) => row.orderId)));
-    setCounted(null);
-  };
-  const toggle = (id: string, on: boolean) =>
-    setChosen((current) => {
-      const next = new Set(current);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  return (
-    <>
-      <PageHeader
-        title="Cash from riders"
-        breadcrumbs={[
-          { label: "Online orders", href: "/online-orders" },
-          { label: "Cash from riders" },
-        ]}
-        description="Cash on delivery still held by riders. Take one rider's cash at a time, count it and put it in your open drawer."
-        primaryAction={
-          can("order.manage") || can("report.cashier") ? (
-            <Button variant="outline" asChild>
-              <Link href="/online-orders/cod-deposits">
-                <ClipboardList aria-hidden />
-                Hand-ins and differences
-              </Link>
-            </Button>
-          ) : undefined
-        }
-      />
-      {last ? (
-        <Alert
-          tone={last.variancePaisa ? "warning" : "success"}
-          title={`Handed in for ${last.rider?.name ?? "the rider"}`}
-        >
-          Expected <Money value={paisa(last.totalPaisa)} />, counted{" "}
-          <Money value={paisa(last.countedPaisa ?? last.totalPaisa)} />:{" "}
-          {varianceText(last.variancePaisa ?? 0)}
-          {last.variancePaisa ? ". The difference is recorded and managers are told." : "."}
-        </Alert>
-      ) : null}
-      {held.isPending ? (
-        <PageSkeleton rows={4} />
-      ) : held.isError ? (
-        <ErrorState error={held.error} onRetry={() => void held.refetch()} />
-      ) : groups.length === 0 ? (
-        <EmptyState
-          icon={Wallet}
-          title="No cash to hand in"
-          description="Cash collected at the door shows here until it is put in a drawer."
-        />
-      ) : (
-        <div className="flex flex-col gap-4">
-          {groups.map((entry) => {
-            const open = entry.key === rider;
-            return (
-              <Card key={entry.key}>
-                <CardContent className="flex flex-col gap-3 p-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6">
-                    <span className="flex flex-col">
-                      <span className="font-medium">{entry.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {entry.rows.length} order{entry.rows.length === 1 ? "" : "s"} ·{" "}
-                        <Money value={paisa(entry.totalPaisa)} /> held
-                      </span>
-                    </span>
-                    {open ? null : (
-                      <Button variant="outline" onClick={() => choose(entry.key, entry.rows)}>
-                        <Wallet aria-hidden />
-                        Take {entry.name}&apos;s cash
-                      </Button>
-                    )}
-                  </div>
-                  {open ? (
-                    <>
-                      <ul className="divide-y border-t">
-                        {entry.rows.map((row) => (
-                          <li key={row.orderId}>
-                            <label className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-accent sm:px-6">
-                              <Checkbox
-                                checked={chosen.has(row.orderId)}
-                                onCheckedChange={(value) => toggle(row.orderId, value === true)}
-                                aria-label={`Hand in order ${row.number}`}
-                              />
-                              <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="font-mono text-sm font-medium">{row.number}</span>
-                                <span className="text-xs text-muted-foreground">
-                                  {row.deliveredAt ? formatDateTime(row.deliveredAt) : "Delivered"}
-                                </span>
-                              </span>
-                              <span className="font-semibold tabular-nums">
-                                <Money value={paisa(row.codCollectedPaisa)} />
-                              </span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="flex flex-col gap-3 border-t px-4 py-4 sm:px-6">
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <Field
-                            id="cod-counted"
-                            label="Cash counted"
-                            hint={
-                              counted === null ? (
-                                <>
-                                  Leave empty if it is exactly <Money value={paisa(total)} />.
-                                </>
-                              ) : (
-                                varianceText(variance)
-                              )
-                            }
-                          >
-                            <MoneyInput id="cod-counted" value={counted} onChange={setCounted} />
-                          </Field>
-                          <dl className="flex flex-col justify-end gap-1 text-sm">
-                            <div className="flex justify-between gap-2">
-                              <dt className="text-muted-foreground">The orders took</dt>
-                              <dd className="tabular-nums">
-                                <Money value={paisa(total)} />
-                              </dd>
-                            </div>
-                            {counted !== null && variance !== 0 ? (
-                              <div className="flex justify-between gap-2 font-medium">
-                                <dt>{variance < 0 ? "Short" : "Over"}</dt>
-                                <dd
-                                  className={`tabular-nums ${variance < 0 ? "text-destructive-strong" : "text-warning-strong"}`}
-                                >
-                                  <Money value={paisa(variance < 0 ? -variance : variance)} />
-                                </dd>
-                              </div>
-                            ) : null}
-                          </dl>
-                        </div>
-                        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                          <Button variant="outline" onClick={() => setRider(null)}>
-                            Not now
-                          </Button>
-                          <Button
-                            size="lg"
-                            disabled={chosen.size === 0 || settle.isPending}
-                            aria-busy={settle.isPending}
-                            onClick={() => settle.mutate()}
-                          >
-                            <Wallet aria-hidden />
-                            Put <Money value={paisa(counted ?? total)} /> in my drawer
-                          </Button>
-                        </div>
-                        {settle.error ? (
-                          <p role="alert" className="text-sm text-destructive-strong">
-                            {errorMessage(settle.error)}
-                          </p>
-                        ) : null}
-                      </div>
-                    </>
-                  ) : null}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-    </>
   );
 }

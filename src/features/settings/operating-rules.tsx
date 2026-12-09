@@ -218,7 +218,7 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
     security: {
       title: "Sign-in security",
       description:
-        "Which staff roles confirm a sign-in with a code by SMS, and how long a confirmed device is remembered.",
+        "Which staff roles confirm a sign-in with a code by SMS or must use an authenticator app, how long a confirmed device is remembered, and when the system health page warns.",
     },
     assistant: {
       title: "Staff AI assistant",
@@ -416,7 +416,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "online.whatsappIntakeBranchId") return "intakeBranch";
   if (key === "inventory.shelfCameraPilotBranchId") return "pilotBranch";
   if (key === "sms.promoSendWindow") return "sendWindow";
-  if (key === "security.staffSecondFactorRoles") return "staffRoles";
+  if (key in ROLE_LIST_SETTINGS) return "staffRoles";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -480,9 +480,22 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "darkStoreSla",
   "courierRisk",
   "dueReminders",
+  "healthThresholds",
   "sendWindow",
   "staffRoles",
 ]);
+
+/** AUTH-03, OPS-10: role lists picked from the staff roles, with what an empty list means. */
+const ROLE_LIST_SETTINGS: Readonly<Record<string, { legend: string; none: string }>> = {
+  "security.staffSecondFactorRoles": {
+    legend: "Roles that confirm sign-in with an SMS code",
+    none: "No role (no SMS code at sign-in)",
+  },
+  "security.totpRequiredRoles": {
+    legend: "Roles that must use an authenticator app",
+    none: "No role (the authenticator app is optional)",
+  },
+};
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
 export const OWN_SCREEN: Readonly<Record<string, { href: string; screen: string }>> = {
@@ -676,7 +689,7 @@ function show(setting: SettingDto, value: unknown) {
   const kind = kindOf(setting.key, setting.defaultValue);
   if (kind === "boolean") return value ? "On" : "Off";
   if (kind === "staffRoles")
-    return roleNames(value as Role[]) || "No role (no SMS code at sign-in)";
+    return roleNames(value as Role[]) || (ROLE_LIST_SETTINGS[setting.key]?.none ?? "No role");
   if (kind === "accountTypes") {
     const types = value as CreditAccountType[];
     return types.length > 0
@@ -911,6 +924,7 @@ function SettingRow({
             ) : kind === "staffRoles" ? (
               <StaffRolesEditor
                 id={id}
+                legend={ROLE_LIST_SETTINGS[setting.key]?.legend ?? setting.label}
                 value={structured as Role[]}
                 onChange={(value) => {
                   setError(null);

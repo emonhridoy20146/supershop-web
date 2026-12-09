@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   bdMobileSchema,
   emailSchema,
@@ -20,6 +21,7 @@ import {
   LogOut,
   RotateCcw,
   ShieldCheck,
+  ShieldOff,
   Smartphone,
 } from "lucide-react";
 import { useState } from "react";
@@ -49,7 +51,9 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
 import { PasswordInput } from "@/features/auth/password-input";
 import { useSession } from "@/features/auth/session";
+import { api } from "@/lib/api";
 import { formatDateTime, formatPhone, formatRelative } from "@/lib/format";
+import { queryKeys } from "@/lib/query";
 import { describeUserAgent } from "@/lib/user-agent";
 import {
   useResetPassword,
@@ -73,6 +77,18 @@ import { blankToNull, changedValues } from "./form-values";
 import { useLegalEntities } from "./legal-entities";
 import { ChoiceSkeleton } from "./user-new";
 import { isLocked } from "./users-list";
+
+// Only this page clears an authenticator, so the hook stays out of the shared settings hooks (05 §11).
+/** OPS-10: clear a user's authenticator app and end their sessions. */
+function useResetSecondFactor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      api.post<{ endedSessions: number }>(`/users/${id}/second-factor/reset`, { reason }),
+    onSuccess: (_result, { id }) =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.userSessions(id) }),
+  });
+}
 
 const crumbs = [
   { label: "Settings", href: "/settings" },
@@ -791,7 +807,7 @@ function ResetPasswordDialog({
 }
 
 // Page --------------------------------------------------------------------------------------
-type Dialogs = "status" | "password" | "pin" | "sessions" | "view" | null;
+type Dialogs = "status" | "password" | "pin" | "sessions" | "view" | "authenticator" | null;
 
 /** AUTH-07, AUTH-08: one staff account — details, access, sessions and history. */
 export function UserPage({ id }: { id: string }) {
@@ -799,6 +815,7 @@ export function UserPage({ id }: { id: string }) {
   const { can, me } = useSession();
   const mutation = useUserMutation();
   const revokeAll = useRevokeUserSessions();
+  const resetSecondFactor = useResetSecondFactor();
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [secret, setSecret] = useState<string | null>(null);
 
@@ -850,6 +867,16 @@ export function UserPage({ id }: { id: string }) {
                         label: "Reset password",
                         icon: KeyRound,
                         onSelect: () => setDialog("password"),
+                      },
+                    ]
+                  : []),
+                ...(can("user.password.reset") && !isSelf && data.isActive
+                  ? [
+                      {
+                        label: "Clear authenticator app",
+                        icon: ShieldOff,
+                        destructive: true,
+                        onSelect: () => setDialog("authenticator"),
                       },
                     ]
                   : []),
@@ -955,6 +982,30 @@ export function UserPage({ id }: { id: string }) {
             },
             onError: (error) => toast.error(errorMessage(error)),
           })
+        }
+      />
+      <ConfirmDialog
+        open={dialog === "authenticator"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        title={`Clear the authenticator app of ${data.name}?`}
+        description="For a lost or replaced phone. Their recovery codes stop working, they are signed out everywhere and their remembered devices are forgotten. If their role requires the app, the next sign-in sets it up again after a code by SMS."
+        confirmLabel="Clear authenticator app"
+        destructive
+        requireReason
+        pending={resetSecondFactor.isPending}
+        onConfirm={(reason) =>
+          resetSecondFactor.mutate(
+            { id: data.id, reason },
+            {
+              onSuccess: (result) => {
+                toast.success(
+                  `Authenticator app cleared; ${result.endedSessions} session${result.endedSessions === 1 ? "" : "s"} ended`,
+                );
+                setDialog(null);
+              },
+              onError: (error) => toast.error(errorMessage(error)),
+            },
+          )
         }
       />
       <ViewAsDialog

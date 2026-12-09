@@ -12,16 +12,19 @@ import { MobileNav } from "./mobile-nav";
 import { Sidebar } from "./sidebar";
 import { UserMenu } from "./user-menu";
 import { NotificationBell } from "@/features/notifications/notifications";
+// Kept in the shell on purpose (05 §11): nearly every back-office page formats money, quantities
+// and dates. Left out, the formatters are split into an extra chunk on each page, which weighs more.
+import "@/lib/format";
 
 // Code-split (05 §11): the palette, search, shortcuts and view-as banner load the first time they
 // are needed, so every back-office page does not carry them.
-const CommandPalette = dynamic(() => import("./command-palette").then((m) => m.CommandPalette));
-const GlobalSearchResults = dynamic(() =>
-  import("./global-search").then((m) => m.GlobalSearchResults),
+const CommandPalette = dynamic(async () => (await import("./command-palette")).CommandPalette);
+const GlobalSearchResults = dynamic(
+  async () => (await import("./global-search")).GlobalSearchResults,
 );
-const ShortcutsDialog = dynamic(() => import("./shortcuts-dialog").then((m) => m.ShortcutsDialog));
-const ViewAsBanner = dynamic(() =>
-  import("@/features/platform/view-as").then((m) => m.ViewAsBanner),
+const ShortcutsDialog = dynamic(async () => (await import("./shortcuts-dialog")).ShortcutsDialog);
+const ViewAsBanner = dynamic(
+  async () => (await import("@/features/platform/view-as")).ViewAsBanner,
 );
 
 function isTyping(target: EventTarget | null): boolean {

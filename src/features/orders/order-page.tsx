@@ -35,6 +35,7 @@ import {
   Undo2,
   XCircle,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -62,7 +63,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useSession } from "@/features/auth/session";
-import { BayDialog } from "@/features/dark-store/board";
 import { tripHref, TRIP_STATUS_TONES } from "@/features/trips/model";
 import { ColdCheckPanel, isColdCheckRefusal } from "@/features/cold-chain/components";
 import { geocodedNote, geocodedText } from "@/features/couriers/locations-model";
@@ -107,6 +107,9 @@ import {
   proofProblem,
 } from "./proof";
 import { ORDER_PAYMENT_LABELS } from "./online-payment";
+
+// The bay dialog lives with the dark-store board; it loads only when opened (05 §11).
+const BayDialog = dynamic(async () => (await import("@/features/dark-store/board")).BayDialog);
 
 const ITEM_STATUS_LABELS: Readonly<Record<OrderItemDto["status"], string>> = {
   pending: "To pick",

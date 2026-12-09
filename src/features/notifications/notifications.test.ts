@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultKeep, mergeBlock } from "@/features/customers/duplicates";
-import { notificationGroup, webLink } from "./api";
+import { notificationGroup, webLink } from "./kinds";
 import { sortInbox } from "./approvals";
 import { badgeCount } from "./notifications";
 

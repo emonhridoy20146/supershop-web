@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -90,11 +91,112 @@ function onLoginPage(page: Page): boolean {
 }
 
 /**
- * A staff sign-in on the page as it stands (the sign-in form showing). Roles that confirm with an
- * SMS code (AUTH-03, `security.staffSecondFactorRoles`) get the real second step: the device
- * remembered last time is offered first, else the code is read from the API's development SMS log
- * and "Remember this device" is ticked, so later sign-ins skip it — the control stays as shipped.
- * Ends once the page has left /login (the dashboard, `next`, or change-password).
+ * OPS-10 (D-231): the authenticator app the e2e suite holds for a user — the secret it was set up
+ * with (read off the setup screen) and the last 30-second step it answered, kept in the OS temp
+ * folder like the remembered device. A dev database only; never a real account's.
+ */
+interface Authenticator {
+  readonly secret: string;
+  readonly lastStep: number;
+}
+
+const TOTP_STEP_MS = 30_000;
+const TOTP_DIGITS = 6;
+const TOTP_MODULO = 10 ** TOTP_DIGITS;
+const COUNTER_BYTES = 8;
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const BITS_PER_CHAR = 5;
+const BITS_PER_BYTE = 8;
+const LOW_NIBBLE = 0x0f;
+const NO_SIGN = 0x7f_ff_ff_ff;
+/** Waits a little past the step boundary, so the server agrees the step has moved on. */
+const STEP_MARGIN_MS = 250;
+/** D-231: ten recovery codes are shown once at setup. */
+const RECOVERY_CODES = 10;
+
+function authenticatorFile(user: string): string {
+  const host = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000").host;
+  return join(tmpdir(), `supershop-e2e-totp-${`${host}-${user}`.replace(/\W/g, "_")}.json`);
+}
+
+function heldAuthenticator(user: string): Authenticator | null {
+  const file = authenticatorFile(user);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Authenticator) : null;
+}
+
+function keepAuthenticator(user: string, authenticator: Authenticator): void {
+  writeFileSync(authenticatorFile(user), JSON.stringify(authenticator));
+}
+
+function base32Bytes(secret: string): Buffer {
+  const bits = [...secret.toUpperCase().replace(/[^A-Z2-7]/g, "")]
+    .map((char) => BASE32.indexOf(char).toString(2).padStart(BITS_PER_CHAR, "0"))
+    .join("");
+  const bytes = bits.match(new RegExp(`.{${BITS_PER_BYTE}}`, "g")) ?? [];
+  return Buffer.from(bytes.map((byte) => Number.parseInt(byte, 2)));
+}
+
+/** RFC 6238 (SHA-1, 6 digits, 30 seconds), as the app on a phone computes it. */
+export function totpCode(secret: string, step: number): string {
+  const counter = Buffer.alloc(COUNTER_BYTES);
+  counter.writeBigUInt64BE(BigInt(step));
+  const digest = createHmac("sha1", base32Bytes(secret)).update(counter).digest();
+  const offset = (digest.at(-1) ?? 0) & LOW_NIBBLE;
+  const value = digest.readUInt32BE(offset) & NO_SIGN;
+  return String(value % TOTP_MODULO).padStart(TOTP_DIGITS, "0");
+}
+
+/**
+ * The next code for a user's authenticator: a code is accepted once (D-231's replay guard), so
+ * when this step was already answered it waits for the next one.
+ */
+async function nextTotp(user: string): Promise<string> {
+  const held = heldAuthenticator(user);
+  if (!held) throw new Error(`No authenticator is held for ${user}`);
+  let step = Math.floor(Date.now() / TOTP_STEP_MS);
+  if (step <= held.lastStep) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, (held.lastStep + 1) * TOTP_STEP_MS - Date.now() + STEP_MARGIN_MS),
+    );
+    step = held.lastStep + 1;
+  }
+  keepAuthenticator(user, { ...held, lastStep: step });
+  return totpCode(held.secret, step);
+}
+
+const SETUP_PATH = "/set-up-authenticator";
+
+/**
+ * OPS-10: a session that may only set the authenticator up (a role requires it) does so the way a
+ * person would — the password, the key off the screen, the first code, the recovery codes kept.
+ * Nothing happens when the page is elsewhere.
+ */
+export async function setUpAuthenticatorIfAsked(
+  page: Page,
+  account: { username: string; password: string },
+): Promise<void> {
+  if (new URL(page.url()).pathname !== SETUP_PATH) return;
+  await page.getByLabel("Your password").fill(account.password);
+  await page.getByRole("button", { name: "Continue" }).click();
+  const secret = (await page.getByTestId("totp-secret").innerText()).replace(/\s/g, "");
+  keepAuthenticator(account.username, { secret, lastStep: 0 });
+  await page.getByLabel("Code from the app").fill(await nextTotp(account.username));
+  await page.getByRole("button", { name: "Turn on the authenticator" }).click();
+  await expect(
+    page.getByRole("list", { name: "Recovery codes" }).getByRole("listitem"),
+  ).toHaveCount(RECOVERY_CODES);
+  await page.getByLabel("I have saved these recovery codes").check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).not.toHaveURL(new RegExp(SETUP_PATH), { timeout: SIGN_IN_TIMEOUT_MS });
+}
+
+/**
+ * A staff sign-in on the page as it stands (the sign-in form showing), with the second step as
+ * shipped: the device remembered last time is offered first; an account with the authenticator
+ * set up answers with the app's code (OPS-10); otherwise an SMS code (AUTH-03) is read from the
+ * API's development SMS log. "Remember this device" is ticked so later sign-ins skip the step, and
+ * a role that must use the authenticator sets it up when asked. Ends once the page has left
+ * /login and the setup (the dashboard, `next`, or change-password).
  */
 export async function staffSignIn(
   page: Page,
@@ -106,22 +208,44 @@ export async function staffSignIn(
   await page.getByLabel("Phone number or username").fill(account.username);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  const codeStep = page.getByRole("heading", { name: "Enter the code" });
+  const smsStep = page.getByRole("heading", { name: "Enter the code", exact: true });
+  const appStep = page.getByRole("heading", { name: "Enter the code from your app" });
   await expect
-    .poll(async () => (await codeStep.isVisible()) || !onLoginPage(page), {
-      timeout: SIGN_IN_TIMEOUT_MS,
-    })
+    .poll(
+      async () => (await smsStep.isVisible()) || (await appStep.isVisible()) || !onLoginPage(page),
+      { timeout: SIGN_IN_TIMEOUT_MS },
+    )
     .toBe(true);
-  if (!onLoginPage(page)) return;
-  if (!account.phone)
-    throw new Error(
-      `${account.username} must confirm with an SMS code: give the account's mobile (for the owner, SEED_OWNER_PHONE of the API or E2E_OWNER_PHONE)`,
-    );
-  await page.getByLabel("Code from the SMS").fill(await smsCodeAfter(from, account.phone));
-  await page.getByLabel("Remember this device").check();
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: SIGN_IN_TIMEOUT_MS });
-  await keepDevice(page, account.username);
+  if (onLoginPage(page)) {
+    if (await appStep.isVisible()) {
+      if (heldAuthenticator(account.username)) {
+        await page
+          .getByLabel("Code from the authenticator app")
+          .fill(await nextTotp(account.username));
+      } else {
+        // Set up in an earlier run whose key is gone: the SMS fallback, as a person would.
+        const smsFrom = apiLogMark();
+        await page.getByRole("button", { name: "Send a code by SMS instead" }).click();
+        await page
+          .getByLabel("Code from the SMS")
+          .fill(await smsCodeAfter(smsFrom, phoneOf(account)));
+      }
+    } else {
+      await page.getByLabel("Code from the SMS").fill(await smsCodeAfter(from, phoneOf(account)));
+    }
+    await page.getByLabel("Remember this device").check();
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).not.toHaveURL(/\/login/, { timeout: SIGN_IN_TIMEOUT_MS });
+    await keepDevice(page, account.username);
+  }
+  await setUpAuthenticatorIfAsked(page, account);
+}
+
+function phoneOf(account: { username: string; phone?: string }): string {
+  if (account.phone) return account.phone;
+  throw new Error(
+    `${account.username} must confirm with an SMS code: give the account's mobile (for the owner, SEED_OWNER_PHONE of the API or E2E_OWNER_PHONE)`,
+  );
 }
 
 /** The seeded owner, signed in on the dashboard. */
@@ -343,6 +467,8 @@ export async function staffMember(
     await other.getByLabel("New password", { exact: true }).fill(next);
     await other.getByLabel(/Repeat/).fill(next);
     await other.getByRole("button", { name: /Change password/ }).click();
+    await expect(other).toHaveURL(/\/dashboard$|\/set-up-authenticator/, { timeout: 60_000 });
+    await setUpAuthenticatorIfAsked(other, { username, password: next });
     await expect(other).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
   }
   const id = (await owner.get<{ id: string }[]>(`/users?q=${encodeURIComponent(username)}`))[0]?.id;

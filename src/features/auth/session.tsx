@@ -21,7 +21,7 @@ import {
 import { ErrorState } from "@/components/states";
 import { onUnauthenticated, setActiveBranchId } from "@/lib/api";
 import { useMe } from "./api";
-import { PORTALS, portalOf } from "./portals";
+import { AUTHENTICATOR_SETUP_PATH, PORTALS, portalOf } from "./portals";
 
 export interface Session {
   readonly me: MeDto;
@@ -84,9 +84,15 @@ export function SessionProvider({
     else if (portal) router.replace(PORTALS[portal].home);
   }, [userType, portal, router]);
 
+  // AUTH-09 then OPS-10: a temporary password is changed first, then the authenticator set up;
+  // until then the session can do nothing else.
+  const setupPending = me.data?.user.type === "staff" && me.data.user.totpEnrolmentRequired;
   useEffect(() => {
-    if (me.data?.user.mustChangePassword && me.data.user.type === "staff") {
+    if (me.data?.user.type !== "staff") return;
+    if (me.data.user.mustChangePassword) {
       router.replace(`/change-password?next=${encodeURIComponent(pathname)}`);
+    } else if (me.data.user.totpEnrolmentRequired) {
+      router.replace(`${AUTHENTICATOR_SETUP_PATH}?next=${encodeURIComponent(pathname)}`);
     }
   }, [me.data, pathname, router]);
 
@@ -135,7 +141,13 @@ export function SessionProvider({
       </div>
     );
   }
-  if (!session || session.me.user.mustChangePassword || userType === "customer" || portal !== null)
+  if (
+    !session ||
+    session.me.user.mustChangePassword ||
+    setupPending ||
+    userType === "customer" ||
+    portal !== null
+  )
     return fallback;
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }

@@ -182,7 +182,7 @@ function OpenAttempt({
         <QrSvg
           text={attempt.qrPayload}
           label={`Bangla QR code to pay ${attempt.reference}`}
-          className="w-56 max-w-full self-center rounded-md bg-background p-2"
+          className="w-56 max-w-full self-center rounded-md bg-paper p-2"
         />
       ) : null}
       <div className="flex flex-wrap gap-2">

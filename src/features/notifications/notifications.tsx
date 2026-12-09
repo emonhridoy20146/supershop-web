@@ -1,103 +1,34 @@
 "use client";
 
-import type { NotificationDto } from "@supershop/shared";
-import { useQuery } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  Bell,
-  BellOff,
-  Boxes,
-  CheckCheck,
-  ShieldAlert,
-  Tag,
-  Truck,
-  WalletCards,
-  type LucideIcon,
-} from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { api } from "@/lib/api";
-import { cn } from "@/lib/cn";
-import { formatDateTime, formatRelative } from "@/lib/format";
-import {
-  NOTIFICATION_TYPE_LABELS,
-  notificationGroup,
-  notificationKeys,
-  useMarkRead,
-  useUnreadCount,
-  webLink,
-} from "./api";
+import { useMarkRead, useUnreadCount } from "./api";
 
-const GROUP_ICONS: Readonly<Record<ReturnType<typeof notificationGroup>, LucideIcon>> = {
-  stock: Boxes,
-  purchasing: Truck,
-  pricing: Tag,
-  pos: ShieldAlert,
-  credit: WalletCards,
-  system: AlertTriangle,
-};
+const SKELETON_ROWS = [0, 1, 2];
+
+/** The bell list while it loads. */
+export function BellPanelSkeleton() {
+  return (
+    <div className="flex flex-col gap-2 p-2">
+      {SKELETON_ROWS.map((key) => (
+        <Skeleton key={key} className="h-12" />
+      ))}
+    </div>
+  );
+}
+
+const BellPanel = dynamic(async () => (await import("./bell-panel")).BellPanel, {
+  loading: () => <BellPanelSkeleton />,
+});
 
 /** "9+" past nine, so the badge stays small. */
 export function badgeCount(count: number): string {
   return count > 9 ? "9+" : String(count);
-}
-
-export function NotificationLine({
-  notification,
-  onOpen,
-  compact = false,
-}: {
-  notification: NotificationDto;
-  /** Absent when the line sits inside something that already opens it (a list card). */
-  onOpen?: (notification: NotificationDto) => void;
-  compact?: boolean;
-}) {
-  const Icon = GROUP_ICONS[notificationGroup(notification.type)];
-  const unread = notification.readAt === null;
-  const Tag = onOpen ? "button" : "span";
-  return (
-    <Tag
-      {...(onOpen ? { type: "button" as const, onClick: () => onOpen(notification) } : {})}
-      className={cn(
-        "flex w-full items-start gap-3 rounded-md px-2 py-2.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
-        unread && "bg-primary/5",
-      )}
-    >
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cn("text-sm", unread && "font-semibold")}>{notification.title}</span>
-        {notification.body && !compact ? (
-          <span className="text-sm text-muted-foreground">{notification.body}</span>
-        ) : null}
-        <span className="text-xs text-muted-foreground">
-          {NOTIFICATION_TYPE_LABELS[notification.type] ?? notification.type}
-          {notification.branch ? ` · ${notification.branch.code}` : ""} ·{" "}
-          <time dateTime={notification.createdAt} title={formatDateTime(notification.createdAt)}>
-            {formatRelative(notification.createdAt)}
-          </time>
-        </span>
-      </span>
-      {unread ? (
-        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />
-      ) : null}
-    </Tag>
-  );
-}
-
-export function useOpenNotification() {
-  const router = useRouter();
-  const markRead = useMarkRead();
-  return (notification: NotificationDto, after?: () => void) => {
-    if (notification.readAt === null) markRead.mutate([notification.id]);
-    const href = webLink(notification.link);
-    after?.();
-    if (href) router.push(href);
-  };
 }
 
 /** NTF-03: the bell in the top bar with the unread count and the latest few. */
@@ -105,12 +36,6 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const unread = useUnreadCount();
   const markRead = useMarkRead();
-  const openNotification = useOpenNotification();
-  const latest = useQuery({
-    queryKey: notificationKeys.list({ latest: true }),
-    queryFn: () => api.list<NotificationDto>("/notifications", { query: { pageSize: 8 } }),
-    enabled: open,
-  });
   const count = unread.data?.unread ?? 0;
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -150,32 +75,7 @@ export function NotificationBell() {
           </Button>
         </div>
         <div className="max-h-[60dvh] overflow-auto p-1">
-          {latest.isPending ? (
-            <div className="flex flex-col gap-2 p-2">
-              {[0, 1, 2].map((key) => (
-                <Skeleton key={key} className="h-12" />
-              ))}
-            </div>
-          ) : latest.isError ? (
-            <ErrorState error={latest.error} onRetry={() => void latest.refetch()} />
-          ) : latest.data.data.length === 0 ? (
-            <p className="flex flex-col items-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
-              <BellOff className="size-5" aria-hidden />
-              Nothing new. Alerts about stock, orders and the counters arrive here.
-            </p>
-          ) : (
-            <ul className="flex flex-col">
-              {latest.data.data.map((notification) => (
-                <li key={notification.id}>
-                  <NotificationLine
-                    notification={notification}
-                    compact
-                    onOpen={(entry) => openNotification(entry, () => setOpen(false))}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
+          {open ? <BellPanel onClose={() => setOpen(false)} /> : null}
         </div>
         <div className="border-t p-1">
           <Button variant="ghost" className="w-full" asChild>
