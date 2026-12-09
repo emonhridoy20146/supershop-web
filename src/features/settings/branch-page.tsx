@@ -14,6 +14,7 @@ import { BranchForm } from "./branch-form";
 import { BranchTerminalsTab, NumberSeriesTab } from "./branch-tabs";
 import { ClosingRuleBadge } from "./branches-list";
 import { errorMessage } from "./common";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const crumbs = [
   { label: "Settings", href: "/settings" },
@@ -22,6 +23,7 @@ const crumbs = [
 
 /** One branch: its details and history; deactivate or reactivate it. */
 export function BranchPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const branch = useBranch(id);
   const action = useBranchAction();
   const { can } = useSession();
@@ -65,8 +67,8 @@ export function BranchPage({ id }: { id: string }) {
               ]
             : []),
         ]}
-        actions={
-          canManage
+        actions={[
+          ...(canManage
             ? [
                 deactivating
                   ? {
@@ -81,8 +83,13 @@ export function BranchPage({ id }: { id: string }) {
                       onSelect: () => setConfirming(true),
                     },
               ]
-            : []
-        }
+            : []),
+          ...holdActions({
+            subjectType: "branch",
+            documentType: null,
+            subject: { id: data.id, label: `${data.code} · ${data.name}` },
+          }),
+        ]}
         tabs={[
           {
             value: "details",

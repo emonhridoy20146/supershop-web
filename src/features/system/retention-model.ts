@@ -76,7 +76,17 @@ export function archiveText(archive: PartitionArchiveDto): string {
   }
   const waiting =
     archive.waiting > 0 ? ` ${count(archive.waiting, "partition")} move on the next run.` : "";
-  return `A month moves to “${archive.tablespace}” ${count(archive.afterMonths, "month")} after it ends; ${count(archive.archived, "partition")} there now.${waiting}`;
+  const held =
+    archive.held > 0
+      ? ` ${count(archive.held, "partition")} due to move ${archive.held === 1 ? "stays" : "stay"} because a legal hold covers ${archive.held === 1 ? "its month" : "their months"}.`
+      : "";
+  return `A month moves to “${archive.tablespace}” ${count(archive.afterMonths, "month")} after it ends; ${count(archive.archived, "partition")} there now.${waiting}${held}`;
+}
+
+/** VAT-21 (D-241): what active legal holds do to the clean-up. */
+export function legalHoldsText(active: number): string {
+  if (active === 0) return "No legal hold is active: every period below applies.";
+  return `${count(active, "legal hold")} ${active === 1 ? "is" : "are"} active: the records ${active === 1 ? "it covers" : "they cover"} are kept whatever the periods below say.`;
 }
 
 type Replica = SystemHealthDto["database"]["replica"];

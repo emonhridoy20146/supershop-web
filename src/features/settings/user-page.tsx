@@ -72,6 +72,7 @@ import { blankToNull, changedValues } from "./form-values";
 import { useLegalEntities } from "./legal-entities";
 import { ChoiceSkeleton } from "./user-new";
 import { isLocked } from "./users-list";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 // Only this page clears an authenticator, so the hook stays out of the shared settings hooks (05 §11).
 /** OPS-10: clear a user's authenticator app and end their sessions. */
@@ -806,6 +807,7 @@ type Dialogs = "status" | "password" | "pin" | "sessions" | "view" | "authentica
 
 /** AUTH-07, AUTH-08: one staff account — details, access, sessions and history. */
 export function UserPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const user = useUser(id);
   const { can, me } = useSession();
   const mutation = useUserMutation();
@@ -853,8 +855,8 @@ export function UserPage({ id }: { id: string }) {
             value: data.lastLoginAt ? formatRelative(data.lastLoginAt) : "never",
           },
         ]}
-        actions={
-          manageable
+        actions={[
+          ...(manageable
             ? [
                 ...(can("user.password.reset") && !isSelf && data.isActive
                   ? [
@@ -910,8 +912,16 @@ export function UserPage({ id }: { id: string }) {
                     ]
                   : []),
               ]
-            : []
-        }
+            : []),
+          ...holdActions({
+            subjectType: "user",
+            documentType: null,
+            subject: {
+              id: data.id,
+              label: data.username ? `${data.name} · ${data.username}` : data.name,
+            },
+          }),
+        ]}
         tabs={[
           {
             value: "details",

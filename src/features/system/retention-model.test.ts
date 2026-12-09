@@ -6,6 +6,7 @@ import {
   keepText,
   lastRunCount,
   lastRunNote,
+  legalHoldsText,
   replicaText,
 } from "./retention-model";
 
@@ -73,14 +74,39 @@ describe("data retention overview (OPS-09, D-235)", () => {
   });
 
   it("describes the archive storage (OPS-06)", () => {
-    expect(archiveText({ tablespace: null, afterMonths: 24, archived: 0, waiting: 0 })).toBe(
-      "No archive storage is set up: every month stays on the main storage.",
-    );
-    expect(archiveText({ tablespace: "archive", afterMonths: 24, archived: 1, waiting: 0 })).toBe(
-      "A month moves to “archive” 24 months after it ends; 1 partition there now.",
-    );
-    expect(archiveText({ tablespace: "archive", afterMonths: 13, archived: 40, waiting: 5 })).toBe(
+    expect(
+      archiveText({ tablespace: null, afterMonths: 24, archived: 0, waiting: 0, held: 0 }),
+    ).toBe("No archive storage is set up: every month stays on the main storage.");
+    expect(
+      archiveText({ tablespace: "archive", afterMonths: 24, archived: 1, waiting: 0, held: 0 }),
+    ).toBe("A month moves to “archive” 24 months after it ends; 1 partition there now.");
+    expect(
+      archiveText({ tablespace: "archive", afterMonths: 13, archived: 40, waiting: 5, held: 0 }),
+    ).toBe(
       "A month moves to “archive” 13 months after it ends; 40 partitions there now. 5 partitions move on the next run.",
+    );
+  });
+
+  it("says which archive months a legal hold keeps back (VAT-21)", () => {
+    expect(
+      archiveText({ tablespace: "archive", afterMonths: 24, archived: 3, waiting: 0, held: 1 }),
+    ).toBe(
+      "A month moves to “archive” 24 months after it ends; 3 partitions there now. 1 partition due to move stays because a legal hold covers its month.",
+    );
+    expect(
+      archiveText({ tablespace: "archive", afterMonths: 24, archived: 3, waiting: 2, held: 4 }),
+    ).toBe(
+      "A month moves to “archive” 24 months after it ends; 3 partitions there now. 2 partitions move on the next run. 4 partitions due to move stay because a legal hold covers their months.",
+    );
+  });
+
+  it("says what active legal holds keep (VAT-21)", () => {
+    expect(legalHoldsText(0)).toBe("No legal hold is active: every period below applies.");
+    expect(legalHoldsText(1)).toBe(
+      "1 legal hold is active: the records it covers are kept whatever the periods below say.",
+    );
+    expect(legalHoldsText(3)).toBe(
+      "3 legal holds are active: the records they cover are kept whatever the periods below say.",
     );
   });
 

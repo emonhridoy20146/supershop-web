@@ -97,6 +97,7 @@ import {
   usePackLookup,
   type OrderLine,
 } from "./order-lines";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const STATUS: Readonly<Record<PurchaseOrderStatus, { status: Status; label: string }>> = {
   draft: { status: "draft", label: "Draft" },
@@ -889,6 +890,7 @@ type Confirming = "cancel" | "close" | "delete" | "revoke" | null;
 
 /** PUR-03: one purchase order — lines, received so far, approval and the supplier link. */
 export function PurchaseOrderPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const router = useRouter();
   const { can, me } = useSession();
   const order = usePurchaseOrder(id);
@@ -1096,7 +1098,16 @@ export function PurchaseOrderPage({ id }: { id: string }) {
             : []),
         ]}
         primaryAction={primary}
-        actions={actions}
+        actions={[
+          ...actions,
+          ...(data.number
+            ? holdActions({
+                subjectType: "document",
+                documentType: "purchase_order",
+                subject: { id: data.id, label: data.number },
+              })
+            : []),
+        ]}
         tabs={[
           {
             value: "lines",

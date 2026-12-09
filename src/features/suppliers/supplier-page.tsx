@@ -25,6 +25,7 @@ import { SupplierPortalTab } from "./supplier-portal-users";
 import { SupplierProductsTab } from "./supplier-products";
 import { SupplierStatementTab } from "./supplier-statement";
 import { termsLabel } from "./suppliers-list";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const crumbs = [{ label: "Suppliers", href: "/suppliers" }];
 
@@ -33,6 +34,7 @@ const crumbs = [{ label: "Suppliers", href: "/suppliers" }];
  * and statement.
  */
 export function SupplierPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const supplier = useSupplier(id);
   const mutation = useSupplierMutation();
   const { can } = useSession();
@@ -79,31 +81,38 @@ export function SupplierPage({ id }: { id: string }) {
               ]),
         ]}
         actions={[
-          ...(can("supplier_payment.view")
-            ? [
-                {
-                  label: "Bills and matching",
-                  icon: Scale,
-                  onSelect: () => router.push(`/purchasing/bills?supplierId=${data.id}`),
-                },
-              ]
-            : []),
-          ...(canManage
-            ? [
-                deactivating
-                  ? {
-                      label: "Deactivate supplier",
-                      icon: Ban,
-                      destructive: true,
-                      onSelect: () => setConfirming(true),
-                    }
-                  : {
-                      label: "Reactivate supplier",
-                      icon: RotateCcw,
-                      onSelect: () => setConfirming(true),
-                    },
-              ]
-            : []),
+          ...[
+            ...(can("supplier_payment.view")
+              ? [
+                  {
+                    label: "Bills and matching",
+                    icon: Scale,
+                    onSelect: () => router.push(`/purchasing/bills?supplierId=${data.id}`),
+                  },
+                ]
+              : []),
+            ...(canManage
+              ? [
+                  deactivating
+                    ? {
+                        label: "Deactivate supplier",
+                        icon: Ban,
+                        destructive: true,
+                        onSelect: () => setConfirming(true),
+                      }
+                    : {
+                        label: "Reactivate supplier",
+                        icon: RotateCcw,
+                        onSelect: () => setConfirming(true),
+                      },
+                ]
+              : []),
+          ],
+          ...holdActions({
+            subjectType: "supplier",
+            documentType: null,
+            subject: { id: data.id, label: `${data.code} · ${data.name}` },
+          }),
         ]}
         tabs={[
           {

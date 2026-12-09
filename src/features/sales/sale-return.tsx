@@ -52,6 +52,7 @@ import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { saleKeys, useMoneyMutation, useSale, useSaleReturn } from "./api";
 import { ApprovalDialog } from "./approval";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 /** Payment methods refunded as cash or store credit at the counter's choice (D-079). */
 const CHOOSABLE: readonly PaymentMethod[] = [
@@ -429,6 +430,7 @@ const REFUND_TO_LABELS: Readonly<Record<(typeof REFUND_CHANNEL_VALUES)[number], 
 
 /** A recorded return: what came back and where the money went. */
 export function SaleReturnPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const { can } = useSession();
   const saleReturn = useSaleReturn(id);
   if (saleReturn.isPending) return <PageSkeleton />;
@@ -437,6 +439,11 @@ export function SaleReturnPage({ id }: { id: string }) {
   const data = saleReturn.data;
   return (
     <DocumentPage
+      actions={holdActions({
+        subjectType: "document",
+        documentType: "sale_return",
+        subject: { id: data.id, label: data.number },
+      })}
       title={<span className="font-mono">{data.number}</span>}
       breadcrumbs={[
         { label: "Sales", href: "/sales" },

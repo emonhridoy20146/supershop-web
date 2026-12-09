@@ -88,6 +88,7 @@ import {
   type TicketForm,
   type TicketMove,
 } from "./ticket-model";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 /**
  * SVC-01…03, 07 (D-182): the service desk. Every complaint, return request or question becomes a
@@ -715,6 +716,7 @@ export function TicketPage({ id }: { id: string }) {
 }
 
 function TicketDocument({ ticket }: { ticket: TicketDetailDto }) {
+  const holdActions = useLegalHoldActions();
   const { can } = useSession();
   const now = useNow();
   const mutation = useServiceMutation<TicketDto>();
@@ -772,7 +774,14 @@ function TicketDocument({ ticket }: { ticket: TicketDetailDto }) {
             </Button>
           ) : undefined
         }
-        actions={others.map((entry) => ({ label: entry.label, onSelect: () => move(entry) }))}
+        actions={[
+          ...others.map((entry) => ({ label: entry.label, onSelect: () => move(entry) })),
+          ...holdActions({
+            subjectType: "document",
+            documentType: "ticket",
+            subject: { id: ticket.id, label: ticket.number },
+          }),
+        ]}
         tabs={[
           {
             value: "conversation",

@@ -107,6 +107,7 @@ import {
   proofProblem,
 } from "./proof";
 import { ORDER_PAYMENT_LABELS } from "./online-payment";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 // The bay dialog lives with the dark-store board; it loads only when opened (05 §11).
 const BayDialog = dynamic(async () => (await import("@/features/dark-store/board")).BayDialog);
@@ -200,6 +201,7 @@ const ACTION_ICONS = {
 
 /** ONL-05…10: one online order — its lines, customer, delivery, cash and every step taken. */
 export function StaffOrderPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const { can } = useSession();
   const order = useOrder(id);
   const step = useOrderStep(id);
@@ -417,7 +419,16 @@ export function StaffOrderPage({ id }: { id: string }) {
             </Button>
           ) : undefined
         }
-        actions={[...bayAction, ...linkAction, ...others]}
+        actions={[
+          ...bayAction,
+          ...linkAction,
+          ...others,
+          ...holdActions({
+            subjectType: "document",
+            documentType: "order",
+            subject: { id: data.id, label: data.number },
+          }),
+        ]}
         tabs={[
           {
             value: "items",

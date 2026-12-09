@@ -90,6 +90,7 @@ import {
 import { CONSUMER_CASES, TICKETS } from "./nav";
 import { RefPicker } from "./service-ui";
 import type { Ref } from "./ticket-model";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 /**
  * SVC-07 (D-219): complaints made against the business to the consumer-rights directorate
@@ -627,6 +628,7 @@ export function ConsumerCasePage({ id }: { id: string }) {
 type CaseDialog = "step" | "decision" | "payment" | "edit" | null;
 
 function CaseDocument({ consumerCase }: { consumerCase: ConsumerCaseDetailDto }) {
+  const holdActions = useLegalHoldActions();
   const { can } = useSession();
   const [dialog, setDialog] = useState<CaseDialog>(null);
   const manage = can("consumer_case.manage");
@@ -671,8 +673,8 @@ function CaseDocument({ consumerCase }: { consumerCase: ConsumerCaseDetailDto })
           { label: "Handled by", value: consumerCase.assignedTo?.name ?? "Nobody yet" },
         ]}
         primaryAction={mainAction}
-        actions={
-          manage
+        actions={[
+          ...(manage
             ? [
                 ...(open
                   ? [
@@ -693,8 +695,13 @@ function CaseDocument({ consumerCase }: { consumerCase: ConsumerCaseDetailDto })
                   ? [{ label: "Change", icon: Pencil, onSelect: () => setDialog("edit") }]
                   : []),
               ]
-            : []
-        }
+            : []),
+          ...holdActions({
+            subjectType: "document",
+            documentType: "consumer_case",
+            subject: { id: consumerCase.id, label: consumerCase.referenceNo },
+          }),
+        ]}
         tabs={[
           {
             value: "steps",

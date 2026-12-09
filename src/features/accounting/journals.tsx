@@ -48,6 +48,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 /** What posted an entry, as people say it. */
 export const JOURNAL_SOURCE_LABELS: Readonly<Record<string, string>> = {
@@ -347,6 +348,7 @@ export function JournalEntries() {
 
 /** One entry: its lines, where it came from, and (for a manual one) its reversal. */
 export function JournalEntryPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const { can } = useSession();
   const router = useRouter();
   const mutation = useLedgerMutation();
@@ -380,8 +382,8 @@ export function JournalEntryPage({ id }: { id: string }) {
           { label: "From", value: sourceLabel(data.sourceType) },
           { label: "Amount", value: <Money value={paisa(data.totalPaisa)} /> },
         ]}
-        actions={
-          manual && !data.reversedById && can("journal.create")
+        actions={[
+          ...(manual && !data.reversedById && can("journal.create")
             ? [
                 {
                   label: "Reverse entry",
@@ -390,8 +392,13 @@ export function JournalEntryPage({ id }: { id: string }) {
                   onSelect: () => setReversing(true),
                 },
               ]
-            : []
-        }
+            : []),
+          ...holdActions({
+            subjectType: "document",
+            documentType: "journal_entry",
+            subject: { id: data.id, label: data.number },
+          }),
+        ]}
         tabs={[
           {
             value: "lines",

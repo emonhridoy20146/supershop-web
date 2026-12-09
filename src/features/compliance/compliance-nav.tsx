@@ -5,14 +5,17 @@ import {
   ClipboardList,
   Gavel,
   LayoutDashboard,
+  Lock,
   ScrollText,
   Weight,
 } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
+import { useSession } from "@/features/auth/session";
 
-/** CMP-01…05: the compliance module's sections. */
+/** CMP-01…05 and VAT-21: the compliance module's sections, as far as the caller may open them. */
 export function ComplianceNav() {
-  const tabs: SectionTab[] = [
+  const { can } = useSession();
+  const registers: SectionTab[] = [
     {
       href: "/compliance",
       label: "Overview",
@@ -25,5 +28,12 @@ export function ComplianceNav() {
     { href: "/compliance/inspections", label: "Inspections", icon: Gavel },
     { href: "/compliance/calendar", label: "Filing calendar", icon: CalendarClock },
   ];
+  const tabs = [
+    ...(can("compliance.view") ? registers : []),
+    ...(can("legal_hold.view")
+      ? [{ href: "/compliance/legal-holds", label: "Legal holds", icon: Lock }]
+      : []),
+  ];
+  if (tabs.length < 2) return null;
   return <SectionTabs label="Compliance" tabs={tabs} />;
 }

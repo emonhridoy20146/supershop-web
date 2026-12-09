@@ -68,6 +68,7 @@ import {
 } from "./receipt";
 import { paidWith, SaleStatus } from "./sales-list";
 import { SaleReview } from "./review";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const PRICE_SOURCE_LABELS: Readonly<Record<SalePriceSource, string>> = {
   base: "Price",
@@ -576,6 +577,7 @@ function ReceiptLinkDialog({ sale, onClose }: { sale: SaleDto; onClose: () => vo
 
 /** POS-08, 09, 10, VAT-02: one sale — its items, payments, receipt, and what can be done with it. */
 export function SalePage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const { can, activeBranch } = useSession();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -724,17 +726,24 @@ export function SalePage({ id }: { id: string }) {
           ) : undefined
         }
         actions={[
-          ...(can("sale.reprint")
-            ? [
-                {
-                  label: "Print a copy",
-                  icon: Printer,
-                  disabled: reprint.isPending,
-                  onSelect: () => reprint.mutate(),
-                },
-              ]
-            : []),
-          ...actions,
+          ...[
+            ...(can("sale.reprint")
+              ? [
+                  {
+                    label: "Print a copy",
+                    icon: Printer,
+                    disabled: reprint.isPending,
+                    onSelect: () => reprint.mutate(),
+                  },
+                ]
+              : []),
+            ...actions,
+          ],
+          ...holdActions({
+            subjectType: "document",
+            documentType: "sale",
+            subject: { id: data.id, label: data.invoiceNo },
+          }),
         ]}
         tabs={[
           {

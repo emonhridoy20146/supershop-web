@@ -17,6 +17,7 @@ import { useLogout } from "@/features/auth/api";
 import { useSession } from "@/features/auth/session";
 import { useTheme } from "@/lib/preferences";
 import { isVisible, NAVIGATION, SETTINGS_NAV } from "./navigation";
+import { NAV_KEYWORDS } from "./navigation-keywords";
 
 /**
  * Ctrl/⌘ K: jump to any screen the user may open, run common actions, and (with `search`)
@@ -66,7 +67,7 @@ export function CommandPalette({
             {search}
             <CommandGroup heading="Go to">
               {screens
-                .filter((item) => matches(query, item.label, ...(item.keywords ?? [])))
+                .filter((item) => matches(query, item.label, ...(NAV_KEYWORDS[item.href] ?? [])))
                 .map((item) => (
                   <CommandItem
                     key={item.href}

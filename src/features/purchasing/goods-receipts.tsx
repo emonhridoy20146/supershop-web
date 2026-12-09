@@ -101,6 +101,7 @@ import {
   serverReceiptErrors,
   type ReceiptLine,
 } from "./receipt-lines";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 export function ReceiptStatusBadge({ status }: { status: GoodsReceiptStatus }) {
   return status === "posted" ? (
@@ -1318,6 +1319,7 @@ type Confirming = "delete" | null;
 
 /** PUR-05/06/08/09/11: one goods receipt — lines, bill, VAT invoice, papers and posting. */
 export function GoodsReceiptPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const router = useRouter();
   const { can } = useSession();
   const receipt = useReceipt(id);
@@ -1463,7 +1465,16 @@ export function GoodsReceiptPage({ id }: { id: string }) {
           { label: "Into", value: `${data.branch.code} · ${data.location.code}` },
         ]}
         primaryAction={primary}
-        actions={actions}
+        actions={[
+          ...actions,
+          ...(data.number
+            ? holdActions({
+                subjectType: "document",
+                documentType: "goods_receipt",
+                subject: { id: data.id, label: data.number },
+              })
+            : []),
+        ]}
         tabs={[
           {
             value: "lines",

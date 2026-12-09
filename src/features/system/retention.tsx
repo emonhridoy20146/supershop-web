@@ -17,6 +17,7 @@ import {
   keepText,
   lastRunCount,
   lastRunNote,
+  legalHoldsText,
   RETENTION_ACTION_TEXT,
   RETENTION_RUN_TEXT,
 } from "./retention-model";
@@ -85,6 +86,7 @@ function PolicyList({ overview }: { overview: RetentionOverviewDto }) {
 }
 
 function RetentionBody() {
+  const { can } = useSession();
   const overview = useQuery({
     queryKey: RETENTION_KEY,
     queryFn: () => api.get<RetentionOverviewDto>("/system/retention"),
@@ -104,6 +106,15 @@ function RetentionBody() {
   return (
     <>
       <LastRun lastRun={overview.data.lastRun} />
+      <p className="text-sm">
+        <span className="font-medium">Legal holds. </span>
+        {legalHoldsText(overview.data.activeLegalHolds)}{" "}
+        {can("legal_hold.view") ? (
+          <Link href="/compliance/legal-holds" className="text-primary hover:underline">
+            See the legal holds
+          </Link>
+        ) : null}
+      </p>
       <PolicyList overview={overview.data} />
       <p className="text-sm">
         <span className="font-medium">Archive storage. </span>

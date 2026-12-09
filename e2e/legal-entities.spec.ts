@@ -4,7 +4,9 @@ import { apiOf, requirePassword, signIn, uuidv7 } from "./helpers";
 /**
  * Task 6.E1 on the ORG-13 API: a second company of the owner is added with its own BIN and TIN;
  * a new branch is moved to it from the branch form; the entity counts the branch and cannot be
- * stopped while it has one; the branch list filters by it; its own VAT return opens.
+ * stopped while it has one; the branch list filters by it; its own VAT return opens. The branch
+ * is closed at the end (with any an earlier run left open): its code sorts before the seeded
+ * "MN", so left open it would become every later spec's first branch.
  */
 test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
 
@@ -78,4 +80,15 @@ test("legal entity → branch moved to it → filter → its VAT return", async 
   await page.getByRole("combobox", { name: /^Legal entity/ }).click();
   await page.getByRole("option", { name: `${code} · ${name}` }).click();
   await expect(page.getByText(`${name} Limited · BIN ${bin}`).first()).toBeVisible();
+
+  const shops = await owner.get<{ id: string; name: string; isActive: boolean }[]>(
+    "/branches?q=E2E%20entity%20shop&status=active&pageSize=100",
+  );
+  await Promise.all(
+    shops
+      .filter((shop) => shop.name.startsWith("E2E entity shop"))
+      .map((shop) =>
+        owner.post(`/branches/${shop.id}/deactivate`, { reason: "End of the e2e test." }),
+      ),
+  );
 });

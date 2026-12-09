@@ -74,6 +74,7 @@ import { CustomerInsights } from "./customer-insights";
 import { customerKeys, useCustomer, useCustomerMutation } from "./api";
 import { CREDIT_TONE } from "./customers-list";
 import { CustomerTier } from "./tiers";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 function Pager({
   page,
@@ -737,6 +738,7 @@ function CreditSummary({ customer }: { customer: CustomerDto }) {
 
 /** CUS-01…03: one customer — contact, addresses, points, purchases and credit. */
 export function CustomerPage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const router = useRouter();
   const { can } = useSession();
   const customer = useCustomer(id);
@@ -785,8 +787,8 @@ export function CustomerPage({ id }: { id: string }) {
             </Button>
           ) : undefined
         }
-        actions={
-          canEdit
+        actions={[
+          ...(canEdit
             ? [
                 data.isActive
                   ? {
@@ -797,8 +799,13 @@ export function CustomerPage({ id }: { id: string }) {
                     }
                   : { label: "Reactivate", icon: RotateCcw, onSelect: () => setToggling(true) },
               ]
-            : []
-        }
+            : []),
+          ...holdActions({
+            subjectType: "customer",
+            documentType: null,
+            subject: { id: data.id, label: `${data.code} · ${data.name}` },
+          }),
+        ]}
         tabs={[
           { value: "overview", label: "Overview", content: <Overview customer={data} /> },
           { value: "points", label: "Points", content: <Points customer={data} /> },

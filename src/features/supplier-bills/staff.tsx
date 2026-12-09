@@ -65,6 +65,7 @@ import {
   INVOICE_STATUS,
   MATCH_STATUS,
 } from "./model";
+import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const keys = {
   all: ["supplier-bills"] as const,
@@ -455,6 +456,7 @@ function downloadInvoiceFile(invoice: SupplierInvoiceDto) {
 
 /** One supplier invoice: its figures against the receipt; accepted or disputed. */
 export function SupplierInvoicePage({ id }: { id: string }) {
+  const holdActions = useLegalHoldActions();
   const { can } = useSession();
   const [deciding, setDeciding] = useState<"accept" | "dispute" | null>(null);
   const invoice = useQuery({
@@ -528,24 +530,31 @@ export function SupplierInvoicePage({ id }: { id: string }) {
           ) : undefined
         }
         actions={[
-          ...(decide && data.status === "submitted"
-            ? [
-                {
-                  label: "Dispute",
-                  icon: MessageSquareWarning,
-                  onSelect: () => setDeciding("dispute"),
-                },
-              ]
-            : []),
-          ...(data.fileId
-            ? [
-                {
-                  label: "Download the scan",
-                  icon: Download,
-                  onSelect: () => downloadInvoiceFile(data),
-                },
-              ]
-            : []),
+          ...[
+            ...(decide && data.status === "submitted"
+              ? [
+                  {
+                    label: "Dispute",
+                    icon: MessageSquareWarning,
+                    onSelect: () => setDeciding("dispute"),
+                  },
+                ]
+              : []),
+            ...(data.fileId
+              ? [
+                  {
+                    label: "Download the scan",
+                    icon: Download,
+                    onSelect: () => downloadInvoiceFile(data),
+                  },
+                ]
+              : []),
+          ],
+          ...holdActions({
+            subjectType: "document",
+            documentType: "supplier_invoice",
+            subject: { id: data.id, label: `${data.invoiceNo} · ${data.supplier.name}` },
+          }),
         ]}
         tabs={[
           {
