@@ -7,13 +7,12 @@ import type {
   AssistantTool,
 } from "@supershop/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, History, MessageSquarePlus, Sparkles } from "lucide-react";
+import { MessageSquarePlus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Field } from "@/components/form/field";
 import { PageHeader } from "@/components/page-header";
-import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -35,25 +34,10 @@ import {
   questionsInThreadText,
   questionsLeftText,
   QUESTION_MAX,
-  SOPS,
   type AskBlock,
 } from "./model";
 
 /** AIA-01, AIA-02 (D-226): ask the assistant about procedures, products, tasks and reports. */
-
-export function AssistantNav() {
-  const tabs: SectionTab[] = [
-    {
-      href: ASSISTANT,
-      label: "Ask",
-      icon: Sparkles,
-      match: (pathname) => pathname === ASSISTANT,
-    },
-    { href: CONVERSATIONS, label: "Conversations", icon: History },
-    { href: SOPS, label: "SOP library", icon: BookOpen },
-  ];
-  return <SectionTabs label="Assistant" tabs={tabs} />;
-}
 
 const EXAMPLES: readonly { readonly tool: AssistantTool; readonly question: string }[] = [
   { tool: "search_sops", question: "What are the steps for closing the till?" },

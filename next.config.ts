@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   // @supershop/shared and @supershop/pos-ui ship TypeScript source and are compiled by Next.
   transpilePackages: ["@supershop/shared", "@supershop/pos-ui"],
   poweredByHeader: false,
+  experimental: {
+    optimizePackageImports: ["@supershop/shared", "@supershop/pos-ui"],
+  },
   // The browser only ever talks to this origin; /api/* is forwarded to the API server.
   // This keeps session cookies first-party and avoids CORS. See docs/02-architecture.md §5.
   async rewrites() {

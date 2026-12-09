@@ -20,11 +20,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Archive,
-  BookOpen,
-  CalendarClock,
-  ChartNoAxesColumn,
   ChefHat,
-  ClipboardList,
   CopyPlus,
   Factory,
   FileText,
@@ -46,7 +42,6 @@ import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { QtyInput } from "@/components/qty-input";
-import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -94,23 +89,6 @@ export function useProductionMutation<T = unknown>() {
 }
 
 export const recipeRoute = (id: string) => `/production/recipes/${id}`;
-
-/** PRD-01/02: the production module's sections. */
-export function ProductionNav() {
-  const tabs: SectionTab[] = [
-    {
-      href: "/production",
-      label: "Today",
-      icon: ClipboardList,
-      match: (pathname) => pathname === "/production",
-    },
-    { href: "/production/plan", label: "Plan", icon: CalendarClock },
-    { href: "/production/orders", label: "Orders", icon: Factory },
-    { href: "/production/recipes", label: "Recipes", icon: BookOpen },
-    { href: "/production/variance", label: "Variance", icon: ChartNoAxesColumn },
-  ];
-  return <SectionTabs label="Production" tabs={tabs} />;
-}
 
 export function RecipeStatusBadge({ recipe }: { recipe: Pick<RecipeDto, "status" | "version"> }) {
   return (

@@ -188,6 +188,8 @@ test("an SOP document is drafted, published, changed to version 2, read by staff
   // Now the reader sees it, reads it, and has no way to change it.
   await reader.page.goto("/assistant/sops");
   await reader.page.getByPlaceholder("Search titles and text").fill(code);
+  // The search reaches the address after its debounce; a click before then would be undone by it.
+  await expect(reader.page).toHaveURL((url) => url.searchParams.get("q") === code);
   await reader.page.getByRole("link", { name: title }).click();
   await expect(reader.page.getByRole("heading", { name: title })).toBeVisible({
     timeout: FIRST_LOAD_MS,

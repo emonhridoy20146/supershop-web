@@ -1,4 +1,4 @@
-import { ComplianceNav } from "@/features/compliance/registers";
+import { ComplianceNav } from "@/features/compliance/compliance-nav";
 
 export default function ComplianceLayout({ children }: LayoutProps<"/compliance">) {
   return (

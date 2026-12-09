@@ -12,16 +12,16 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Truck, UserCheck, Warehouse } from "lucide-react";
+import { Truck, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryStates } from "nuqs";
 import type { ReactNode } from "react";
 import { DataTable } from "@/components/data-table/data-table";
+import { SCORECARDS } from "./scorecards-nav";
 import { FilterBar } from "@/components/filter-bar";
 import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { ReportLayout, type ReportColumn } from "@/components/report/report-layout";
-import { SectionTabs } from "@/components/section-tabs";
 import { EmptyState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/features/auth/session";
@@ -33,28 +33,12 @@ import { defaultExecutivePeriod } from "./executive-model";
 import { changeText, minutesText, parsePeriod, periodQuery, scoreTone } from "./insights-model";
 import { PeriodFields } from "./period-fields";
 
-export const SCORECARDS = "/analytics/scorecards";
-
 const money = (value: number) => <Money value={paisa(value)} />;
 const plain = (value: number) => formatTakaPlain(paisa(value));
 const qty = (value: number) => formatQty(milliQty(value));
 const count = (value: number) => value.toLocaleString("en-US");
 const percentOrDash = (bp: number | null) => (bp === null ? "—" : formatPercent(bp));
 const byNumber = (a: number | null, b: number | null) => (a ?? -Infinity) - (b ?? -Infinity);
-
-/** The scorecards' own tabs. */
-export function ScorecardsNav() {
-  return (
-    <SectionTabs
-      label="Scorecards"
-      tabs={[
-        { href: `${SCORECARDS}/suppliers`, label: "Suppliers", icon: Truck },
-        { href: `${SCORECARDS}/warehouses`, label: "Warehouses", icon: Warehouse },
-        { href: `${SCORECARDS}/staff`, label: "Staff", icon: UserCheck },
-      ]}
-    />
-  );
-}
 
 function Score({ score }: { score: number | null }) {
   if (score === null) return <span className="text-muted-foreground">—</span>;

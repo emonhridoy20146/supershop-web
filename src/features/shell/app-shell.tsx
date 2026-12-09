@@ -1,20 +1,28 @@
 "use client";
 
 import { Search } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/misc";
 import { useSession } from "@/features/auth/session";
 import { useSidebarCollapsed } from "@/lib/preferences";
 import { BranchSwitcher } from "./branch-switcher";
-import { CommandPalette } from "./command-palette";
-import { GlobalSearchResults } from "./global-search";
 import { MobileNav } from "./mobile-nav";
-import { ShortcutsDialog } from "./shortcuts-dialog";
 import { Sidebar } from "./sidebar";
 import { UserMenu } from "./user-menu";
 import { NotificationBell } from "@/features/notifications/notifications";
-import { ViewAsBanner } from "@/features/platform/view-as";
+
+// Code-split (05 §11): the palette, search, shortcuts and view-as banner load the first time they
+// are needed, so every back-office page does not carry them.
+const CommandPalette = dynamic(() => import("./command-palette").then((m) => m.CommandPalette));
+const GlobalSearchResults = dynamic(() =>
+  import("./global-search").then((m) => m.GlobalSearchResults),
+);
+const ShortcutsDialog = dynamic(() => import("./shortcuts-dialog").then((m) => m.ShortcutsDialog));
+const ViewAsBanner = dynamic(() =>
+  import("@/features/platform/view-as").then((m) => m.ViewAsBanner),
+);
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -27,14 +35,22 @@ function isTyping(target: EventTarget | null): boolean {
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const { collapsed, toggle } = useSidebarCollapsed();
-  const { can } = useSession();
+  const { can, me } = useSession();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Mounted on first use and kept, so closing still animates and reopening is instant.
+  const [paletteUsed, setPaletteUsed] = useState(false);
+  const [shortcutsUsed, setShortcutsUsed] = useState(false);
   const [query, setQuery] = useState("");
 
   const openPalette = useCallback(() => {
     setQuery("");
+    setPaletteUsed(true);
     setPaletteOpen(true);
+  }, []);
+  const openShortcuts = useCallback(() => {
+    setShortcutsUsed(true);
+    setShortcutsOpen(true);
   }, []);
 
   useEffect(() => {
@@ -44,12 +60,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         openPalette();
       } else if (event.key === "?" && !isTyping(event.target) && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
-        setShortcutsOpen(true);
+        openShortcuts();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openPalette]);
+  }, [openPalette, openShortcuts]);
 
   return (
     <div className="flex min-h-dvh">
@@ -62,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar collapsed={collapsed} onToggle={toggle} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-30" data-print="hide">
-          <ViewAsBanner />
+          {me.impersonation ? <ViewAsBanner /> : null}
           <header className="flex h-14 items-center gap-2 border-b bg-background/95 px-2 backdrop-blur md:px-4">
             <div className="min-w-0 flex-1">
               <BranchSwitcher />
@@ -86,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Search aria-hidden />
             </Button>
             {can("notification.view") ? <NotificationBell /> : null}
-            <UserMenu onShowShortcuts={() => setShortcutsOpen(true)} />
+            <UserMenu onShowShortcuts={openShortcuts} />
           </header>
         </div>
         <main
@@ -98,14 +114,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <MobileNav />
-      <CommandPalette
-        open={paletteOpen}
-        onOpenChange={setPaletteOpen}
-        query={query}
-        onQueryChange={setQuery}
-        search={<GlobalSearchResults query={query} onNavigate={() => setPaletteOpen(false)} />}
-      />
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      {paletteUsed ? (
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          query={query}
+          onQueryChange={setQuery}
+          search={<GlobalSearchResults query={query} onNavigate={() => setPaletteOpen(false)} />}
+        />
+      ) : null}
+      {shortcutsUsed ? (
+        <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      ) : null}
     </div>
   );
 }

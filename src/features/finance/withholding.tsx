@@ -19,7 +19,6 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   FileDown,
-  FileSpreadsheet,
   HandCoins,
   Landmark,
   Pencil,
@@ -42,7 +41,6 @@ import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/page-header";
-import { SectionTabs } from "@/components/section-tabs";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert } from "@/components/ui/alert";
@@ -82,32 +80,6 @@ const searchSuppliers = async (q: string) =>
       query: { q, status: "active", pageSize: 20, sort: "name" },
     })
   ).data;
-
-/** FIN-08: withheld amounts and their rules. */
-export function WithholdingNav() {
-  return (
-    <SectionTabs
-      label="Withholding at source"
-      tabs={[
-        {
-          href: "/accounting/withholding",
-          label: "Withheld",
-          icon: HandCoins,
-          match: (pathname) =>
-            pathname.startsWith("/accounting/withholding") &&
-            !pathname.startsWith("/accounting/withholding/rules") &&
-            !pathname.startsWith("/accounting/withholding/return"),
-        },
-        {
-          href: "/accounting/withholding/return",
-          label: "Quarterly return",
-          icon: FileSpreadsheet,
-        },
-        { href: "/accounting/withholding/rules", label: "Rules", icon: ScrollText },
-      ]}
-    />
-  );
-}
 
 /** Says so when the business has not switched withholding on (shown to those who may see it). */
 function SwitchedOffNotice() {

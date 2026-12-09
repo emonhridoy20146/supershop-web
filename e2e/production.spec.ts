@@ -20,6 +20,26 @@ async function pick(page: Page, trigger: string, name: string) {
     .click();
 }
 
+type ApiOf = Awaited<ReturnType<typeof productWithStock>>["api"];
+
+/**
+ * PRD-02 labels name the packer's address: the branch's, else the business's. The seed sets
+ * neither, so the test gives its branch one when it has none.
+ */
+async function ensurePackerAddress(api: ApiOf) {
+  const me = await api.get<{ branches: { id: string }[] }>("/auth/me");
+  const [first] = me.branches;
+  if (!first) throw new Error("The signed-in user has no branch");
+  const branch = await api.get<{ address: string | null; updatedAt: string }>(
+    `/branches/${first.id}`,
+  );
+  if (branch.address) return;
+  await api.patch(`/branches/${first.id}`, {
+    address: "12 Station Road, Sadar",
+    ifUnmodifiedSince: branch.updatedAt,
+  });
+}
+
 async function headerAction(page: Page, name: string) {
   const button = page.getByRole("button", { name, exact: true });
   if (await button.isVisible()) return button.click();
@@ -35,6 +55,7 @@ test("recipe → costing → production order → labels → plan → revision �
   await signIn(page);
   const bread = await productWithStock(page, { qtyMilli: 1000 });
   const { api } = bread;
+  await ensurePackerAddress(api);
   // Flour and sugar are weighed, bought in at ৳40 a kilo.
   const units = await api.get<{ id: string; code: string }[]>("/units?pageSize=100");
   const kg = units.find((unit) => unit.code === "kg");

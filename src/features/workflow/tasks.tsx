@@ -19,7 +19,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
-  BarChart3,
   CalendarClock,
   CheckCircle2,
   ClipboardList,
@@ -43,7 +42,6 @@ import { FilterBar } from "@/components/filter-bar";
 import { describedBy, Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { PageHeader } from "@/components/page-header";
-import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -111,32 +109,6 @@ import { canFindPeople, PersonPicker } from "./people";
 const taskRoute = (id: string) => `/tasks/${id}`;
 const templateRoute = (id: string) => `/tasks/checklists/${id}`;
 const DUE_MINUTE_LENGTH = "YYYY-MM-DDTHH:MM".length;
-
-/** WFL-05: the tasks section — tasks, recurring checklists and completion by branch. */
-export function TasksNav() {
-  const { can } = useSession();
-  const tabs: (SectionTab & { show: boolean })[] = [
-    {
-      href: "/tasks",
-      label: "Tasks",
-      icon: ListChecks,
-      show: true,
-      match: (pathname) =>
-        pathname === "/tasks" ||
-        (pathname.startsWith("/tasks/") &&
-          !pathname.startsWith("/tasks/checklists") &&
-          !pathname.startsWith("/tasks/completion")),
-    },
-    {
-      href: "/tasks/checklists",
-      label: "Recurring checklists",
-      icon: Repeat,
-      show: can("task.manage"),
-    },
-    { href: "/tasks/completion", label: "Completion", icon: BarChart3, show: can("task.manage") },
-  ];
-  return <SectionTabs label="Tasks" tabs={tabs.filter((tab) => tab.show)} />;
-}
 
 export function TaskStatusBadge({ status }: { status: TaskDto["status"] }) {
   const shown = TASK_STATUS[status];

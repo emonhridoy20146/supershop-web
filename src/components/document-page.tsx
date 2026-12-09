@@ -1,10 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { ActivityTimeline } from "@/components/activity-timeline";
 import { PageHeader, type HeaderAction } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/misc";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+/**
+ * Code-split (05 §11): the activity panel brings the audit labels, comments, attachments and the
+ * workflow model, which the record itself does not need to show.
+ */
+const ActivityTimeline = dynamic(
+  () => import("@/components/activity-timeline").then((m) => m.ActivityTimeline),
+  { loading: () => <Skeleton className="h-24 w-full" /> },
+);
 
 /** The address does not change under a page without a navigation, which re-renders it. */
 const noSubscription = () => () => undefined;

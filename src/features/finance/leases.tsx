@@ -17,15 +17,7 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  CalendarCheck,
-  CalendarPlus,
-  CalendarX,
-  FileSpreadsheet,
-  Plus,
-  Scale,
-  Store,
-} from "lucide-react";
+import { CalendarCheck, CalendarPlus, CalendarX, FileSpreadsheet, Plus, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -39,7 +31,6 @@ import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import { PageHeader } from "@/components/page-header";
-import { SectionTabs } from "@/components/section-tabs";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,23 +71,6 @@ import {
 } from "./leases-model";
 
 const route = (id: string) => `/accounting/leases/${id}`;
-
-export function LeasesNav() {
-  return (
-    <SectionTabs
-      label="Leases"
-      tabs={[
-        {
-          href: "/accounting/leases",
-          label: "Leases",
-          icon: Store,
-          match: (pathname) => !pathname.startsWith("/accounting/leases/tax"),
-        },
-        { href: "/accounting/leases/tax", label: "Tax reconciliation", icon: Scale },
-      ]}
-    />
-  );
-}
 
 function LeaseStatusBadge({ status }: { status: LeaseDto["status"] }) {
   return status === "active" ? (

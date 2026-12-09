@@ -29,9 +29,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
-  AlertTriangle,
   ClipboardCheck,
-  LayoutDashboard,
   ListChecks,
   Pencil,
   Power,
@@ -40,7 +38,6 @@ import {
   ShieldCheck,
   Snowflake,
   Thermometer,
-  Truck,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,7 +50,6 @@ import { describedBy, Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { PageHeader } from "@/components/page-header";
 import { PrintRoot } from "@/components/print-root";
-import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -96,23 +92,6 @@ import {
 const unitRoute = (id: string) => `/cold-chain/units/${id}`;
 const deviationRoute = (id: string) => `/cold-chain/deviations/${id}`;
 const today = () => businessDateOf(new Date());
-
-/** CLD-01…03: the cold chain's sections. */
-export function ColdChainNav() {
-  const tabs: SectionTab[] = [
-    {
-      href: "/cold-chain",
-      label: "Overview",
-      icon: LayoutDashboard,
-      match: (pathname) => pathname === "/cold-chain",
-    },
-    { href: "/cold-chain/units", label: "Units", icon: Refrigerator },
-    { href: "/cold-chain/readings", label: "Readings", icon: Thermometer },
-    { href: "/cold-chain/deviations", label: "Deviations", icon: AlertTriangle },
-    { href: "/cold-chain/dispatch-checks", label: "Cool-box checks", icon: Truck },
-  ];
-  return <SectionTabs label="Cold chain" tabs={tabs} />;
-}
 
 function DeviationBadges({ data }: { data: ColdDeviationDto }) {
   return (

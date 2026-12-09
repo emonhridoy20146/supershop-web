@@ -21,13 +21,11 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   AlertTriangle,
   BadgeCheck,
-  CalendarClock,
   ClipboardList,
   FilePlus2,
   FileText,
   Gavel,
   Landmark,
-  LayoutDashboard,
   RefreshCw,
   Scale,
   ScrollText,
@@ -49,7 +47,6 @@ import { ImageUploadButton } from "@/components/image-upload";
 import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { QtyInput } from "@/components/qty-input";
-import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -93,24 +90,6 @@ export function useComplianceMutation<T = unknown>() {
         ),
       ),
   });
-}
-
-/** CMP-01…05: the compliance module's sections. */
-export function ComplianceNav() {
-  const tabs: SectionTab[] = [
-    {
-      href: "/compliance",
-      label: "Overview",
-      icon: LayoutDashboard,
-      match: (pathname) => pathname === "/compliance",
-    },
-    { href: "/compliance/licences", label: "Licences", icon: ScrollText },
-    { href: "/compliance/scales", label: "Scales", icon: Weight },
-    { href: "/compliance/tasks", label: "Renewals", icon: ClipboardList },
-    { href: "/compliance/inspections", label: "Inspections", icon: Gavel },
-    { href: "/compliance/calendar", label: "Filing calendar", icon: CalendarClock },
-  ];
-  return <SectionTabs label="Compliance" tabs={tabs} />;
 }
 
 export function ExpiryBadge({ state }: { state: LicenceDto["state"] }) {

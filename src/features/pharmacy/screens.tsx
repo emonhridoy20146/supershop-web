@@ -30,7 +30,6 @@ import { FilterBar } from "@/components/filter-bar";
 import { describedBy, Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { PageHeader } from "@/components/page-header";
-import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -98,21 +97,6 @@ const ITEM_PATH = /^items\.(\d+)/;
 
 const prescriptionRoute = (id: string) => `/pharmacy/prescriptions/${id}`;
 const qtyText = (milli: number) => formatQty(milliQty(milli));
-
-/** 7.X1: the pharmacy section — prescriptions and the dispensing register. */
-export function PharmacyNav() {
-  const tabs: SectionTab[] = [
-    {
-      href: "/pharmacy",
-      label: "Prescriptions",
-      icon: FileSignature,
-      match: (pathname) =>
-        pathname === "/pharmacy" || pathname.startsWith("/pharmacy/prescriptions"),
-    },
-    { href: "/pharmacy/register", label: "Dispensing register", icon: BookOpenCheck },
-  ];
-  return <SectionTabs label="Pharmacy" tabs={tabs} />;
-}
 
 export function usePharmacyStatus(branchId: string | null) {
   return useQuery({

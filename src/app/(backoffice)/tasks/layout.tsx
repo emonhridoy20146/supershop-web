@@ -1,4 +1,4 @@
-import { TasksNav } from "@/features/workflow/tasks";
+import { TasksNav } from "@/features/workflow/tasks-nav";
 
 export default function TasksLayout({ children }: LayoutProps<"/tasks">) {
   return (
