@@ -120,16 +120,22 @@ export function useTerminalMutation() {
       update?: Record<string, unknown>;
       action?: "deactivate" | "activate";
       reason?: string;
+      /** docs/08 §7: deactivate a desktop counter that still reports unsent documents. */
+      force?: boolean;
     }) => {
       if (input.create) return api.post<TerminalDto>("/terminals", input.create);
       if (input.update) return api.patch<TerminalDto>(`/terminals/${input.id}`, input.update);
       return api.post<TerminalDto>(
         `/terminals/${input.id}/${input.action ?? "activate"}`,
-        input.action === "deactivate" ? { reason: input.reason } : undefined,
+        input.action === "deactivate"
+          ? { reason: input.reason, ...(input.force ? { force: true } : {}) }
+          : undefined,
       );
     },
     onSuccess: () =>
-      invalidate(queryKeys.terminals(), queryKeys.branches(), queryKeys.numberSeries()),
+      invalidate(queryKeys.terminals(), queryKeys.branches(), queryKeys.numberSeries(), [
+        "desktop-terminals",
+      ]),
   });
 }
 export const useNumberSeries = (branchId: string) =>

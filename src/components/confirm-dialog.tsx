@@ -25,6 +25,7 @@ export function ConfirmDialog({
   confirmLabel,
   destructive = false,
   requireReason = false,
+  reasonLabel = "Reason",
   pending = false,
   onConfirm,
   children,
@@ -36,6 +37,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   destructive?: boolean;
   requireReason?: boolean;
+  /** The reason field's label, e.g. "Resolution note". */
+  reasonLabel?: string;
   pending?: boolean;
   onConfirm: (reason: string) => void;
   children?: ReactNode;
@@ -75,9 +78,15 @@ export function ConfirmDialog({
         {requireReason ? (
           <Field
             id="confirm-reason"
-            label="Reason"
+            label={reasonLabel}
             required
-            error={touched && missing ? "Give a reason" : undefined}
+            error={
+              touched && missing
+                ? reasonLabel === "Reason"
+                  ? "Give a reason"
+                  : `Enter the ${reasonLabel.toLowerCase()}`
+                : undefined
+            }
           >
             <Textarea
               id="confirm-reason"

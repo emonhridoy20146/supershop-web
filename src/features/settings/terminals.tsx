@@ -11,6 +11,7 @@ import {
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, MonitorSmartphone, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
+import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -33,6 +34,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session";
+import { DESKTOP_COUNTERS_PATH } from "@/features/desktop-sync/paths";
+import { ApiError } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { queryKeys } from "@/lib/query";
 import { useTerminalMutation } from "./api";
@@ -248,6 +251,8 @@ function TerminalDialogBody({
   const mutation = useTerminalMutation();
   const [formError, setFormError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** The reason given when the API answered that the counter still holds unsent documents. */
+  const [forcing, setForcing] = useState<string | null>(null);
   const form = useForm<RenameValues>({
     resolver: zodResolver(renameSchema),
     defaultValues: { name: terminal.name },
@@ -363,11 +368,44 @@ function TerminalDialogBody({
                 setConfirming(false);
                 onClose();
               },
-              onError: (error) => toast.error(errorMessage(error)),
+              onError: (error) => {
+                if (error instanceof ApiError && error.rule === "TERMINAL_HAS_UNSENT") {
+                  setConfirming(false);
+                  setForcing(reason);
+                } else {
+                  toast.error(errorMessage(error));
+                }
+              },
             },
           )
         }
       />
+      <ConfirmDialog
+        open={forcing !== null}
+        onOpenChange={(open) => !open && setForcing(null)}
+        title={`${terminal.branch.code}-${terminal.code} has unsent documents`}
+        description="The counter reported documents it has not sent to the server. Export the unsent bills on the counter first and upload the file on Desktop counters; once deactivated, the counter cannot send them. Deactivate anyway only if they were exported or cannot be recovered."
+        confirmLabel="Deactivate anyway"
+        destructive
+        pending={mutation.isPending}
+        onConfirm={() =>
+          mutation.mutate(
+            { id: terminal.id, action: "deactivate", reason: forcing ?? "", force: true },
+            {
+              onSuccess: () => {
+                toast.success("Terminal deactivated");
+                setForcing(null);
+                onClose();
+              },
+              onError: (error) => toast.error(errorMessage(error)),
+            },
+          )
+        }
+      >
+        <Link href={DESKTOP_COUNTERS_PATH} className="text-sm text-primary hover:underline">
+          Open Desktop counters to upload an export
+        </Link>
+      </ConfirmDialog>
     </>
   );
 }

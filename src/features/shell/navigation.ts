@@ -36,6 +36,7 @@ import {
   MessageSquareText,
   PhoneOff,
   MessagesSquare,
+  MonitorCog,
   MonitorSmartphone,
   Network,
   Package,
@@ -139,6 +140,13 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     icon: MonitorSmartphone,
     anyOf: ["terminal.view"],
     description: "POS counters and the devices registered to them.",
+  },
+  {
+    href: "/settings/desktop-counters",
+    label: "Desktop counters",
+    icon: MonitorCog,
+    anyOf: ["terminal.view"],
+    description: "Offline desktop POS: sync health, unsent bills, registration codes and exports.",
   },
   {
     href: "/settings/users",
@@ -386,6 +394,13 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: ReceiptText,
         anyOf: ["sale.view"],
         primary: true,
+      },
+      {
+        href: "/sync-review",
+        label: "Sync review",
+        icon: Flag,
+        anyOf: ["sync.review"],
+        description: "Differences offline counters raised, to check and resolve.",
       },
       {
         href: "/online-orders",

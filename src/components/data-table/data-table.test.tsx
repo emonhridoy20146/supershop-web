@@ -123,4 +123,33 @@ describe("DataTable", () => {
     expect(within(bar).getByText("1 selected")).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Deactivate" })).toBeInTheDocument();
   });
+
+  it("runs a bulk endpoint once for every selected row, with the named note", async () => {
+    const run = vi.fn();
+    const runAll = vi.fn().mockResolvedValue(undefined);
+    renderTable({
+      bulkActions: [
+        {
+          label: "Resolve",
+          requireReason: true,
+          reasonLabel: "Resolution note",
+          describe: (row) => row.name,
+          run,
+          runAll,
+        },
+      ],
+    });
+    const table = screen.getByRole("table");
+    for (const box of within(table).getAllByRole("checkbox", { name: "Select row" })) {
+      await userEvent.click(box);
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
+    await userEvent.type(screen.getByLabelText(/Resolution note/), "Checked with the cashier");
+    await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
+    expect(runAll).toHaveBeenCalledTimes(1);
+    expect(runAll.mock.calls[0]?.[0]).toHaveLength(2);
+    expect(runAll.mock.calls[0]?.[1]).toBe("Checked with the cashier");
+    expect(run).not.toHaveBeenCalled();
+    expect(await screen.findByText("2 of 2 succeeded")).toBeInTheDocument();
+  });
 });

@@ -22,6 +22,13 @@ export interface BulkAction<T> {
   readonly appliesTo?: (row: T) => boolean;
   readonly describe: (row: T) => string;
   readonly run: (row: T, reason: string) => Promise<unknown>;
+  /**
+   * One request for every applicable row (an API bulk endpoint), used instead of `run`. It
+   * succeeds or fails as a whole; the summary says so for each row.
+   */
+  readonly runAll?: (rows: readonly T[], reason: string) => Promise<unknown>;
+  /** What the reason field is called when `requireReason` ("Resolution note"). */
+  readonly reasonLabel?: string;
   /** After the run, e.g. to refresh the list. */
   readonly onFinished?: () => void;
 }
@@ -61,6 +68,38 @@ export function BulkActionBar<T>({
     setDone(0);
     setTotal(rows.length);
     const results: Outcome[] = [];
+    if (action.runAll) {
+      const applicable = rows.filter((row) => !action.appliesTo || action.appliesTo(row));
+      for (const row of rows) {
+        if (!applicable.includes(row)) {
+          results.push({
+            name: action.describe(row),
+            ok: false,
+            message: "Skipped: not applicable",
+          });
+        }
+      }
+      let failure: string | null = null;
+      if (applicable.length > 0) {
+        try {
+          await action.runAll(applicable, reason);
+        } catch (error) {
+          failure = error instanceof Error ? error.message : "Failed";
+        }
+      }
+      for (const row of applicable) {
+        results.push({
+          name: action.describe(row),
+          ok: failure === null,
+          message: failure ?? "Done",
+        });
+      }
+      setDone(rows.length);
+      setRunning(false);
+      setOutcomes(results);
+      action.onFinished?.();
+      return;
+    }
     for (const row of rows) {
       const name = action.describe(row);
       if (action.appliesTo && !action.appliesTo(row)) {
@@ -122,6 +161,7 @@ export function BulkActionBar<T>({
         confirmLabel={pending?.label ?? "Run"}
         destructive={pending?.destructive ?? false}
         requireReason={pending?.requireReason ?? false}
+        reasonLabel={pending?.reasonLabel}
         onConfirm={(reason) => pending && void start(pending, reason)}
       />
       <Dialog
