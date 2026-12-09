@@ -153,6 +153,11 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
       description:
         "Whether a branch sells medicines, how long a prescription stays valid, shelf life on receipt and returns of medicines.",
     },
+    assistant: {
+      title: "Staff AI assistant",
+      description:
+        "Whether staff may ask the AI assistant (off until you turn it on: questions and the records it looks up go to Anthropic's Claude API), how many questions each person may ask a day, and how many report rows it reads.",
+    },
   };
 
 const GROUP_ORDER: readonly SettingGroup[] = [
@@ -169,6 +174,7 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "hr",
   "sms",
   "pharmacy",
+  "assistant",
 ];
 
 type Kind =
