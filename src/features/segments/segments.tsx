@@ -48,6 +48,7 @@ import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { segmentKeys, useConditionChoices, useSegment, useSegmentMutation } from "./api";
 import { ConditionCard } from "./conditions";
 import {
@@ -489,7 +490,9 @@ function Members({ segment }: { segment: SegmentDto }) {
   const mutation = useSegmentMutation<SegmentDto>();
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
-  const query = { q: q.trim() || undefined, page, pageSize: MEMBERS_PAGE_SIZE, sort: "name" };
+  // 05 §11: one request when typing pauses, not one per key.
+  const typed = useDebouncedValue(q.trim());
+  const query = { q: typed || undefined, page, pageSize: MEMBERS_PAGE_SIZE, sort: "name" };
   const members = useQuery({
     queryKey: segmentKeys.members(segment.id, query),
     queryFn: () => api.list<SegmentMemberDto>(`/segments/${segment.id}/members`, { query }),
