@@ -10,7 +10,9 @@ import { z } from "zod";
 import { applyServerErrors, describedBy, Field, FormError } from "@/components/form/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { isSecondStep, useLogin, useLoginVerify } from "./api";
@@ -40,6 +42,7 @@ export function LoginForm({ audience = "staff" }: { audience?: "staff" | PortalA
     password: string;
     phoneHint: string;
     resendAt: number;
+    rememberDeviceDays: number;
   } | null>(null);
   const [formError, setFormError] = useState<{ message: string; requestId: string | null } | null>(
     null,
@@ -57,7 +60,7 @@ export function LoginForm({ audience = "staff" }: { audience?: "staff" | PortalA
         : next,
     );
 
-  if (secondStep && audience !== "staff")
+  if (secondStep)
     return (
       <CodeStep
         step={secondStep}
@@ -78,6 +81,7 @@ export function LoginForm({ audience = "staff" }: { audience?: "staff" | PortalA
               ...secondStep,
               phoneHint: result.phoneHint,
               resendAt: resendAtAfter(result.resendAfterSeconds),
+              rememberDeviceDays: result.rememberDeviceDays,
             });
           else signedIn(result);
         }}
@@ -89,11 +93,12 @@ export function LoginForm({ audience = "staff" }: { audience?: "staff" | PortalA
     try {
       const result = await login.mutateAsync({ ...values, audience });
       if (isSecondStep(result)) {
-        // AUTH-13: a code went by SMS; the session comes with the second step.
+        // AUTH-13 / AUTH-03: a code went by SMS; the session comes with the second step.
         setSecondStep({
           ...values,
           phoneHint: result.phoneHint,
           resendAt: resendAtAfter(result.resendAfterSeconds),
+          rememberDeviceDays: result.rememberDeviceDays,
         });
         return;
       }
@@ -163,7 +168,10 @@ function useSecondsUntil(at: number): number {
   return Math.max(0, Math.ceil((at - now) / 1000));
 }
 
-/** AUTH-13: the 6-digit code sent by SMS, with a new code after a wait. */
+/**
+ * AUTH-13 / AUTH-03: the 6-digit code sent by SMS, with a new code after a wait. Staff may tick
+ * "Remember this device" when the owner allows it (the days are above 0).
+ */
 function CodeStep({
   step,
   audience,
@@ -171,8 +179,8 @@ function CodeStep({
   onBack,
   onResend,
 }: {
-  step: { identifier: string; phoneHint: string; resendAt: number };
-  audience: PortalAudience;
+  step: { identifier: string; phoneHint: string; resendAt: number; rememberDeviceDays: number };
+  audience: "staff" | PortalAudience;
   onSignedIn: (me: LoginResultDto) => void;
   onBack: () => void;
   onResend: () => Promise<void>;
@@ -181,6 +189,8 @@ function CodeStep({
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const canRemember = audience === "staff" && step.rememberDeviceDays > 0;
   const wait = useSecondsUntil(step.resendAt);
   return (
     <form
@@ -191,7 +201,12 @@ function CodeStep({
         if (!/^\d{6}$/.test(code)) return setProblem("Enter the 6-digit code");
         setProblem(null);
         verify.mutate(
-          { identifier: step.identifier, code, audience },
+          {
+            identifier: step.identifier,
+            code,
+            audience,
+            ...(canRemember ? { rememberDevice: remember } : {}),
+          },
           {
             onSuccess: onSignedIn,
             onError: (error) => {
@@ -230,6 +245,23 @@ function CodeStep({
           onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
         />
       </Field>
+      {canRemember ? (
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="remember-device"
+            checked={remember}
+            onCheckedChange={(value) => setRemember(value === true)}
+            aria-describedby="remember-device-hint"
+          />
+          <div className="flex flex-col gap-0.5">
+            <Label htmlFor="remember-device">Remember this device</Label>
+            <p id="remember-device-hint" className="text-xs text-muted-foreground">
+              Skip the code here for {step.rememberDeviceDays}{" "}
+              {step.rememberDeviceDays === 1 ? "day" : "days"}. Only on a device you alone use.
+            </p>
+          </div>
+        </div>
+      ) : null}
       <Button type="submit" size="lg" disabled={verify.isPending} aria-busy={verify.isPending}>
         <LogIn aria-hidden />
         {verify.isPending ? "Checking…" : "Sign in"}

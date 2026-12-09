@@ -2,7 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { setOwnPinBodySchema, type SessionDto } from "@supershop/shared";
-import { KeyRound, LaptopMinimal, LogOut, ShieldCheck, Smartphone } from "lucide-react";
+import {
+  KeyRound,
+  LaptopMinimal,
+  LogOut,
+  MonitorCheck,
+  ShieldCheck,
+  Smartphone,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -11,7 +18,7 @@ import { z } from "zod";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { applyServerErrors, describedBy, Field, FormError } from "@/components/form/field";
 import { PageHeader } from "@/components/page-header";
-import { ErrorState } from "@/components/states";
+import { EmptyState, ErrorState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,9 +34,11 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
 import {
   useChangePin,
+  useForgetTrustedDevices,
   useMySessions,
   useRevokeAllSessions,
   useRevokeSession,
+  useTrustedDevices,
 } from "@/features/auth/api";
 import { PasswordInput } from "@/features/auth/password-input";
 import { MyViewsCard } from "@/features/platform/view-as";
@@ -164,7 +173,99 @@ function SessionRow({
   );
 }
 
-/** Own profile, password, PIN and sessions ("sign out everywhere", AUTH-06). */
+/**
+ * AUTH-03: devices that skip the SMS code at sign-in. The API keeps no name for a device, so each
+ * is shown by when it was remembered and last used; forgetting is all at once.
+ */
+function TrustedDevicesCard({ className }: { className?: string }) {
+  const devices = useTrustedDevices();
+  const forget = useForgetTrustedDevices();
+  const [confirming, setConfirming] = useState(false);
+  const count = devices.data?.length ?? 0;
+  return (
+    <Card className={className}>
+      <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <CardTitle>Remembered devices</CardTitle>
+          <CardDescription>
+            These skip the code by SMS when you sign in. Changing your password or signing out
+            everywhere forgets them too.
+          </CardDescription>
+        </div>
+        <Button variant="outline" disabled={count === 0} onClick={() => setConfirming(true)}>
+          Forget all devices
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {devices.isError ? (
+          <ErrorState error={devices.error} onRetry={() => void devices.refetch()} />
+        ) : devices.isPending ? (
+          <Skeleton className="h-12 w-full" />
+        ) : count === 0 ? (
+          <EmptyState
+            icon={MonitorCheck}
+            title="No remembered devices"
+            description="When a sign-in asks for a code by SMS, tick “Remember this device” to skip it there next time."
+          />
+        ) : (
+          <ul className="flex flex-col divide-y" aria-label="Remembered devices">
+            {devices.data.map((device, index) => (
+              <li
+                key={device.id}
+                className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:gap-4"
+              >
+                <MonitorCheck
+                  className="hidden size-5 shrink-0 text-muted-foreground sm:block"
+                  aria-hidden
+                />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-medium">
+                    Device {index + 1} · remembered {formatDateTime(device.createdAt)}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {device.lastUsedAt ? (
+                      <>
+                        Last used{" "}
+                        <time title={formatDateTime(device.lastUsedAt)}>
+                          {formatRelative(device.lastUsedAt)}
+                        </time>
+                      </>
+                    ) : (
+                      "Not used since"
+                    )}{" "}
+                    · until {formatDateTime(device.expiresAt)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Forget all remembered devices?"
+        description={`Each of your ${count} remembered device${count === 1 ? "" : "s"} will ask for a code by SMS at its next sign-in. Nobody is signed out.`}
+        confirmLabel="Forget all devices"
+        destructive
+        pending={forget.isPending}
+        onConfirm={() =>
+          forget.mutate(undefined, {
+            onSuccess: (result) => {
+              toast.success(
+                `${result.forgotten} device${result.forgotten === 1 ? "" : "s"} forgotten`,
+              );
+              setConfirming(false);
+            },
+            onError: (error) => toast.error(error.message),
+          })
+        }
+      />
+    </Card>
+  );
+}
+
+/** Own profile, password, PIN, sessions ("sign out everywhere", AUTH-06), remembered devices. */
 export function AccountPage() {
   const { me } = useSession();
   const sessions = useMySessions();
@@ -270,6 +371,7 @@ export function AccountPage() {
             )}
           </CardContent>
         </Card>
+        <TrustedDevicesCard className="lg:col-span-2" />
         <MyViewsCard className="lg:col-span-2" />
       </div>
       <PinDialogForm open={pinOpen} onOpenChange={setPinOpen} hasPin={me.user.hasPin} />
@@ -300,7 +402,7 @@ export function AccountPage() {
         open={endingAll}
         onOpenChange={setEndingAll}
         title="Sign out everywhere else?"
-        description={`Your ${others} other session${others === 1 ? "" : "s"} will end. This device stays signed in.`}
+        description={`Your ${others} other session${others === 1 ? "" : "s"} will end and your remembered devices are forgotten. This device stays signed in.`}
         confirmLabel="Sign out everywhere else"
         destructive
         pending={revokeAll.isPending}

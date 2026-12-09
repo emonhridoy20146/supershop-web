@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  type Role,
+  SYSTEM_ROLE_DEFINITIONS,
   CREDIT_ACCOUNT_TYPE_LABELS,
   CREDIT_ACCOUNT_TYPES,
   type CreditAccountType,
@@ -61,6 +63,23 @@ const CONFIG_INPUT_MODES = {
   switch: "none",
 } as const;
 import { SelectControl } from "./form-controls";
+import {
+  BANK_ACCOUNT_FIELD_LABELS,
+  type Geofence,
+  geofenceOf,
+  type QrImage,
+  UNTIL_MIDNIGHT,
+} from "./structured-settings-model";
+
+export {
+  BANK_ACCOUNT_FIELD_LABELS,
+  type Geofence,
+  geofenceOf,
+  type QrImage,
+  roleNames,
+  sendWindowText,
+  UNTIL_MIDNIGHT,
+} from "./structured-settings-model";
 
 /** ORG-07: which payment methods the counters take; cash always. */
 /** CRD-23: the credit account types given a monthly consolidated invoice; none is allowed. */
@@ -95,6 +114,49 @@ export function AccountTypesEditor({
             }
           />
           {CREDIT_ACCOUNT_TYPE_LABELS[type]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** AUTH-03: the staff roles that can sign in (supplier, customer and investor roles cannot). */
+const STAFF_ROLE_DEFINITIONS = SYSTEM_ROLE_DEFINITIONS.filter((role) => role.audience === "staff");
+
+/** AUTH-03 (D-228): the staff roles that confirm a sign-in with a code by SMS; none is allowed. */
+export function StaffRolesEditor({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: readonly Role[];
+  onChange: (value: Role[]) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <fieldset id={id} className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
+      <legend className="sr-only">Roles that confirm sign-in with an SMS code</legend>
+      {STAFF_ROLE_DEFINITIONS.map((role) => (
+        <label
+          key={role.key}
+          className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent/50"
+        >
+          <Checkbox
+            checked={value.includes(role.key)}
+            disabled={disabled}
+            onCheckedChange={(next) =>
+              onChange(
+                next === true
+                  ? STAFF_ROLE_DEFINITIONS.filter(
+                      (entry) => entry.key === role.key || value.includes(entry.key),
+                    ).map((entry) => entry.key)
+                  : value.filter((entry) => entry !== role.key),
+              )
+            }
+          />
+          {role.name}
         </label>
       ))}
     </fieldset>
@@ -455,11 +517,6 @@ export function ImagesEditor({
   );
 }
 
-export interface QrImage {
-  readonly method: PaymentAccountMethod;
-  readonly fileId: string;
-}
-
 /** CFD-04: the merchant QR picture shown on the customer display for each method. */
 export function QrImagesEditor({
   id,
@@ -521,20 +578,6 @@ export function QrImagesEditor({
       ) : null}
     </div>
   );
-}
-
-/** HRM-04: where staff may clock in from a phone — a point and a radius; none means "anywhere, with approval". */
-export interface Geofence {
-  readonly lat: number;
-  readonly lng: number;
-  readonly radiusMeters: number;
-}
-
-/** The typed fields as a geofence; null when all are empty. A field that is not a number stays NaN for the schema to refuse. */
-export function geofenceOf(lat: string, lng: string, radius: string): Geofence | null {
-  if (lat.trim() === "" && lng.trim() === "" && radius.trim() === "") return null;
-  const number = (text: string) => (text.trim() === "" ? Number.NaN : Number(text.trim()));
-  return { lat: number(lat), lng: number(lng), radiusMeters: number(radius) };
 }
 
 export function GeofenceEditor({
@@ -1347,15 +1390,6 @@ const NEW_BANK_ACCOUNT: RepaymentBankAccount = {
 
 const BANK_FIELD_MAX = 80;
 
-/** The bank account fields and their labels (also used for the save error). */
-export const BANK_ACCOUNT_FIELD_LABELS: Readonly<Record<keyof RepaymentBankAccount, string>> = {
-  bankName: "Bank",
-  branchName: "Branch",
-  accountName: "Account name",
-  accountNumber: "Account number",
-  routingNumber: "Routing number",
-};
-
 const BANK_FIELDS: readonly (keyof RepaymentBankAccount)[] = [
   "bankName",
   "branchName",
@@ -1481,17 +1515,8 @@ export function ConfigFieldsEditor({
   );
 }
 
-/** NTF-06 (D-212): "24:00" closes the window at midnight; a time input cannot show it. */
-export const UNTIL_MIDNIGHT = "24:00";
 /** The latest a time input can close the window before midnight is ticked. */
 const LAST_MINUTE = "23:59";
-
-/** "09:00–20:00, Dhaka time" or "09:00 to midnight, Dhaka time". */
-export function sendWindowText(window: SendWindow): string {
-  return window.to === UNTIL_MIDNIGHT
-    ? `${window.from} to midnight, Dhaka time`
-    : `${window.from}–${window.to}, Dhaka time`;
-}
 
 /** NTF-06: the hours promotional messages may go out, Asia/Dhaka. */
 export function SendWindowEditor({

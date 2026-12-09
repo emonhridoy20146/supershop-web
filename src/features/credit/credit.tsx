@@ -20,6 +20,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  BellRing,
   BookOpen,
   CreditCard,
   Eraser,
@@ -85,6 +86,7 @@ import { StatementPdfButton, WriteOffForm } from "./reports";
 import { AccountLimitReview } from "./limit-review";
 import { AccountMonthInvoices } from "./month-invoices";
 import { AccountMandates } from "./mandates";
+import { DueReminderDialog } from "./due-reminder";
 import { AccountOnlinePayments, SendStatementForm } from "./remote-history";
 import { AccountTransferClaims } from "./transfer-claims";
 import { limitChangeReason } from "./limit-review-model";
@@ -1117,6 +1119,7 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
   const [preset, setPreset] = useState<LimitPreset | null>(null);
   const [writingOff, setWritingOff] = useState(false);
   const [sendingStatement, setSendingStatement] = useState(false);
+  const [reminding, setReminding] = useState(false);
   const account = useQuery({
     queryKey: creditKeys.account(customerId),
     queryFn: () => api.get<CreditAccountDto>(`/credit-accounts/${customerId}`),
@@ -1225,6 +1228,9 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
                   onSelect: () => setSendingStatement(true),
                 },
               ]
+            : []),
+          ...(can("credit.collect") && data.balancePaisa > 0
+            ? [{ label: "Send due reminder", icon: BellRing, onSelect: () => setReminding(true) }]
             : []),
           ...(manage
             ? [
@@ -1410,6 +1416,7 @@ export function CreditAccountPage({ customerId }: { customerId: string }) {
           ) : null}
         </DialogContent>
       </Dialog>
+      <DueReminderDialog account={data} open={reminding} onOpenChange={setReminding} />
       <Dialog open={writingOff} onOpenChange={setWritingOff}>
         <DialogContent className="md:max-w-xl">
           <WriteOffForm key={dialogKey} account={data} onDone={() => setWritingOff(false)} />

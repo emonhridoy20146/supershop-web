@@ -14,7 +14,12 @@ export interface ConfigField {
 }
 
 export type ConfigKind =
-  "forecasting" | "assortmentRules" | "scoreWeights" | "darkStoreSla" | "courierRisk";
+  | "forecasting"
+  | "assortmentRules"
+  | "scoreWeights"
+  | "darkStoreSla"
+  | "courierRisk"
+  | "dueReminders";
 
 export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
   "inventory.forecasting": "forecasting",
@@ -22,6 +27,7 @@ export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
   "purchasing.supplierScoreWeights": "scoreWeights",
   "online.darkStoreSla": "darkStoreSla",
   "online.courierRiskCheck": "courierRisk",
+  "credit.dueReminders": "dueReminders",
 };
 
 export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>> = {
@@ -75,6 +81,15 @@ export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>>
     { key: "minParcels", label: "Parcels needed before a record counts", kind: "int" },
     { key: "reuseHours", label: "Reuse a check for (hours, 0 = always ask)", kind: "int" },
   ],
+  dueReminders: [
+    { key: "enabled", label: "Send due reminders by SMS", kind: "switch" },
+    { key: "daysBefore", label: "Days before the due date (0 = on the day)", kind: "int" },
+    {
+      key: "overdueEveryDays",
+      label: "Repeat while overdue every (days, 0 = once)",
+      kind: "int",
+    },
+  ],
 };
 
 export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
@@ -85,6 +100,7 @@ export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
   scoreWeights: "Each weight from 0 to 100 %, together 100 %",
   darkStoreSla: "1–240 minutes for each stage, and 0–720 minutes of lead for slot orders",
   courierRisk: "High risk from 10 to 95 %, 1–50 parcels, and 0–168 hours",
+  dueReminders: "0–30 days before the due date, and a repeat every 0–30 days",
 };
 
 type ConfigValue = Readonly<Record<string, number | boolean>>;
@@ -174,7 +190,22 @@ export function configSummary(kind: ConfigKind, value: ConfigValue): string {
     return value.enabled
       ? `Checked before COD parcels · high risk under ${percent("highBelowBp")} delivered · from ${number("minParcels")} parcels · reused for ${number("reuseHours")} h`
       : "Not checked";
+  if (kind === "dueReminders")
+    return value.enabled
+      ? dueRemindersSummary(number("daysBefore"), number("overdueEveryDays"))
+      : "Off";
   if (kind === "darkStoreSla")
     return `Pick within ${number("acceptMinutes")} min · pick in ${number("pickMinutes")} min · out in ${number("handoverMinutes")} min · slots start ${number("scheduledLeadMinutes")} min ahead`;
   return `On time ${percent("onTimeBp")} · fill ${percent("fillRateBp")} · quality ${percent("qualityBp")} · price ${percent("priceBp")} · claims ${percent("claimsBp")}`;
+}
+
+/** CRD-08: "2 days before it is due · when overdue, then every 7 days". */
+function dueRemindersSummary(before: number, every: number): string {
+  const lead =
+    before === 0 ? "On the due date" : `${before} day${before === 1 ? "" : "s"} before it is due`;
+  const repeat =
+    every === 0
+      ? "once when overdue"
+      : `when overdue, then every ${every} day${every === 1 ? "" : "s"}`;
+  return `${lead} · ${repeat}`;
 }

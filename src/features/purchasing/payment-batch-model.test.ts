@@ -37,6 +37,18 @@ describe("railPreview", () => {
     );
     expect(preview.rails.get("a")).toBe("npsb");
   });
+
+  it("totals the transfers but chooses no rail while the limits load", () => {
+    const amount = paisa(40_000);
+    const preview = railPreview(
+      [{ key: "a", supplier: acme, amountPaisa: amount, urgency: null }],
+      "normal",
+      null,
+    );
+    expect(preview.rails.size).toBe(0);
+    expect(preview.byRail.npsb.count).toBe(0);
+    expect(preview.totalPaisa).toBe(amount);
+  });
 });
 
 describe("checks", () => {

@@ -4,11 +4,13 @@ import { z } from "zod";
 import {
   choicesOf,
   kindOf,
+  OWN_SCREEN,
   parseSettingInput,
   settingDescription,
   settingLabel,
 } from "./operating-rules";
-import { geofenceOf, sendWindowText } from "./structured-settings";
+import { configSummary } from "./config-fields";
+import { geofenceOf, roleNames, sendWindowText } from "./structured-settings";
 
 describe("kindOf", () => {
   it("picks the editor from the key and default value", () => {
@@ -504,5 +506,57 @@ describe("promotional send window (NTF-06)", () => {
     objects.forEach(([key, definition]) =>
       expect(kindOf(key, definition.defaultValue), key).not.toBe("text"),
     );
+  });
+});
+
+describe("sign-in security and due reminders (AUTH-03, CRD-08, D-228)", () => {
+  it("edits every setting stored as an object or a list as that value, never as typed text", () => {
+    const values = Object.entries(SETTING_DEFINITIONS).filter(
+      ([key, definition]) =>
+        typeof definition.defaultValue === "object" &&
+        definition.defaultValue !== null &&
+        // Settings with a screen of their own are edited there, not here.
+        !(key in OWN_SCREEN),
+    );
+    expect(values.map(([key]) => key)).toEqual(
+      expect.arrayContaining(["credit.dueReminders", "security.staffSecondFactorRoles"]),
+    );
+    values.forEach(([key, definition]) =>
+      expect(
+        parseSettingInput(
+          key,
+          kindOf(key, definition.defaultValue),
+          "",
+          null,
+          definition.defaultValue,
+        ),
+        key,
+      ).toEqual({ value: definition.defaultValue }),
+    );
+  });
+
+  it("picks the role list and the reminder fields, and words them", () => {
+    const roles = SETTING_DEFINITIONS["security.staffSecondFactorRoles"].defaultValue;
+    expect(kindOf("security.staffSecondFactorRoles", roles)).toBe("staffRoles");
+    expect(roleNames(roles)).toBe("Owner, Manager, Area manager, System administrator");
+    expect(roleNames([])).toBe("");
+    const reminders = SETTING_DEFINITIONS["credit.dueReminders"].defaultValue;
+    expect(kindOf("credit.dueReminders", reminders)).toBe("dueReminders");
+    expect(configSummary("dueReminders", reminders)).toBe(
+      "2 days before it is due · when overdue, then every 7 days",
+    );
+    expect(
+      configSummary("dueReminders", { ...reminders, daysBefore: 0, overdueEveryDays: 1 }),
+    ).toBe("On the due date · when overdue, then every 1 day");
+    expect(configSummary("dueReminders", { ...reminders, overdueEveryDays: 0 })).toBe(
+      "2 days before it is due · once when overdue",
+    );
+    expect(configSummary("dueReminders", { ...reminders, enabled: false })).toBe("Off");
+    expect(
+      kindOf(
+        "security.trustedDeviceDays",
+        SETTING_DEFINITIONS["security.trustedDeviceDays"].defaultValue,
+      ),
+    ).toBe("number");
   });
 });

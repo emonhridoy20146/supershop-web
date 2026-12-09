@@ -1,6 +1,12 @@
 "use client";
 
-import type { LoginResultDto, MeDto, SecondStepRequiredDto, SessionDto } from "@supershop/shared";
+import type {
+  LoginResultDto,
+  MeDto,
+  SecondStepRequiredDto,
+  SessionDto,
+  TrustedDeviceDto,
+} from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query";
@@ -43,11 +49,19 @@ export function useLogin() {
   });
 }
 
-/** AUTH-13: the second step of a portal sign-in — the code from the SMS. */
+/**
+ * AUTH-13 / AUTH-03: the second step of a sign-in — the code from the SMS. Staff may ask for the
+ * device to be remembered; the API then sets an httpOnly cookie that skips the code next time.
+ */
 export function useLoginVerify() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { identifier: string; code: string; audience: PortalAudience }) =>
+    mutationFn: (body: {
+      identifier: string;
+      code: string;
+      audience: "staff" | PortalAudience;
+      rememberDevice?: boolean;
+    }) =>
       api.post<LoginResultDto>(
         "/auth/login/verify",
         { ...body, client: "web" },
@@ -104,6 +118,27 @@ export function useRevokeAllSessions() {
   return useMutation({
     mutationFn: () =>
       api.post<{ ended: number }>("/auth/sessions/revoke-all", { keepCurrent: true }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessions });
+      // AUTH-03: signing out everywhere also forgets the remembered devices.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trustedDevices });
+    },
+  });
+}
+
+/** AUTH-03: the devices that skip the sign-in code. */
+export function useTrustedDevices() {
+  return useQuery({
+    queryKey: queryKeys.trustedDevices,
+    queryFn: () => api.get<TrustedDeviceDto[]>("/auth/trusted-devices"),
+  });
+}
+
+/** AUTH-03: forget every remembered device; each one asks for a code at its next sign-in. */
+export function useForgetTrustedDevices() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.delete<{ forgotten: number }>("/auth/trusted-devices"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.trustedDevices }),
   });
 }

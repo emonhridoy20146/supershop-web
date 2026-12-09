@@ -32,6 +32,7 @@ export function createQueryClient(): QueryClient {
 export const queryKeys = {
   me: ["auth", "me"] as const,
   sessions: ["auth", "sessions"] as const,
+  trustedDevices: ["auth", "trusted-devices"] as const,
   business: ["business"] as const,
   branches: (query?: object) => (query ? (["branches", query] as const) : (["branches"] as const)),
   branch: (id: string) => ["branches", "detail", id] as const,

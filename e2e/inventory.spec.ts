@@ -63,6 +63,8 @@ test("cycle count: scan, correct, review and post", async ({ page, browser }) =>
     roleKey: "manager",
     permissions: ["stock.view", "stock.count", "stock.count.post"],
     label: "Manager",
+    // AUTH-03: a manager confirms sign-in with a code sent to their own mobile.
+    phone: `0175${String(Date.now()).slice(-7)}`,
   });
   await manager.goto(`/inventory/counts/${count.id}`);
   await manager.getByRole("button", { name: "Post count" }).click();

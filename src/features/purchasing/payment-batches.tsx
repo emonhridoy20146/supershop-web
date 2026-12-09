@@ -6,7 +6,6 @@ import {
   paisa,
   PAYMENT_RAIL_LABELS,
   PAYMENT_RAILS,
-  SETTING_DEFINITIONS,
   uuidv7,
   type BankFileFormatKey,
   type PaymentBatchDto,
@@ -134,19 +133,22 @@ function useBatchMutation<T>() {
   });
 }
 
-/** The rail limits in force; their defaults when the viewer cannot read settings. */
-function useRailLimits(): RailLimits {
+/**
+ * The rail limits in force (PAY-08), from the settings the viewer may read; null while they load,
+ * or when the viewer cannot read settings — the API then chooses each rail when the batch is
+ * prepared, and the preview says so rather than guess from defaults the owner may have changed.
+ */
+function useRailLimits(): { limits: RailLimits | null; readable: boolean } {
   const { can } = useSession();
+  const readable = can("settings.view");
   const settings = useQuery({
     queryKey: queryKeys.settings(),
     queryFn: () => api.get<SettingDto[]>("/settings"),
-    enabled: can("settings.view"),
+    enabled: readable,
     staleTime: 60_000,
   });
-  const value = settings.data?.find((setting) => setting.key === "payments.railLimits")?.value;
-  return (
-    (value as RailLimits | undefined) ?? SETTING_DEFINITIONS["payments.railLimits"].defaultValue
-  );
+  const row = settings.data?.find((setting) => setting.key === "payments.railLimits");
+  return { limits: row ? (row.value as RailLimits) : null, readable };
 }
 
 const columns: ColumnDef<PaymentBatchDto>[] = [
@@ -307,7 +309,7 @@ export function PaymentBatchNew() {
   const router = useRouter();
   const { activeBranch } = useSession();
   const mutation = useBatchMutation<PaymentBatchDto>();
-  const limits = useRailLimits();
+  const { limits, readable: limitsReadable } = useRailLimits();
   const [id] = useState(uuidv7);
   const [today] = useState(batchToday);
   const [accountId, setAccountId] = useState("");
@@ -535,7 +537,11 @@ export function PaymentBatchNew() {
             <Plus aria-hidden />
             Add a supplier
           </Button>
-          <RailSummary byRail={preview.byRail} totalPaisa={preview.totalPaisa} />
+          <RailSummary
+            byRail={preview.byRail}
+            totalPaisa={preview.totalPaisa}
+            railsShown={limitsReadable}
+          />
         </FormSection>
       </FormLayout>
     </>
@@ -545,16 +551,25 @@ export function PaymentBatchNew() {
 function RailSummary({
   byRail,
   totalPaisa,
+  railsShown = true,
 }: {
   byRail: Readonly<
     Record<keyof typeof PAYMENT_RAIL_LABELS, { count: number; amountPaisa: number }>
   >;
   totalPaisa: number;
+  /** False when the viewer cannot read the rail limits: the rails are chosen on preparing. */
+  railsShown?: boolean;
 }) {
   return (
     <section aria-label="By rail" className="rounded-md border p-3 text-sm">
+      {railsShown ? null : (
+        <p className="mb-2 text-muted-foreground">
+          Each transfer goes by RTGS, NPSB or BEFTN under the owner&apos;s rail limits; the rails
+          are chosen when the batch is prepared.
+        </p>
+      )}
       <dl className="grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1">
-        {PAYMENT_RAILS.map((rail) => (
+        {(railsShown ? PAYMENT_RAILS : []).map((rail) => (
           <div key={rail} className="contents">
             <dt className="text-muted-foreground">{PAYMENT_RAIL_LABELS[rail]}</dt>
             <dd className="text-right tabular-nums text-muted-foreground">{byRail[rail].count}</dd>

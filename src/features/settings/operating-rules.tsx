@@ -41,9 +41,11 @@ import {
   type CourierProvider,
   CREDIT_ACCOUNT_TYPE_LABELS,
   type CreditAccountType,
+  type Role,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, RotateCcw } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -55,6 +57,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
@@ -62,34 +65,12 @@ import { closedDaysText } from "@/features/supplier-proposals/model";
 import { errorMessage, isStale, useAllBranches } from "./common";
 import { SelectControl } from "./form-controls";
 import {
-  AccountsEditor,
-  ImageEditor,
-  GeofenceEditor,
-  GradeFactorsEditor,
-  DockConfigEditor,
-  SendWindowEditor,
-  sendWindowText,
-  ColdMonitoringEditor,
-  ColdDispatchCheckEditor,
-  ProductionPlanningEditor,
-  MatchToleranceEditor,
-  RailLimitsEditor,
-  ImagesEditor,
-  ChannelsEditor,
-  MethodsEditor,
-  CourierAllowedEditor,
-  type Geofence,
-  QrImagesEditor,
-  type QrImage,
-  CouriersEditor,
-  DistrictSelect,
-  GatewaysEditor,
-  QrMerchantEditor,
-  BankAccountEditor,
   BANK_ACCOUNT_FIELD_LABELS,
-  ConfigFieldsEditor,
-  AccountTypesEditor,
-} from "./structured-settings";
+  type Geofence,
+  type QrImage,
+  roleNames,
+  sendWindowText,
+} from "./structured-settings-model";
 import { CONFIG_ERRORS, CONFIG_SETTINGS, configSummary, type ConfigKind } from "./config-fields";
 import { TicketSlaEditor } from "./ticket-sla";
 import { TICKET_SLA_ERROR, ticketSlaSummary } from "./ticket-sla-model";
@@ -98,6 +79,87 @@ import { PAY_LINK_CHANNEL_LABELS } from "@/features/orders/pay-link-model";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
+
+/**
+ * The structured editors (lists, pictures, objects) load in a chunk of their own after the page
+ * shows its rules (05 §11): the route's first load stays within its JavaScript allowance.
+ */
+const loadEditors = () => import("./structured-settings");
+const editorLoading = () => <Skeleton className="h-10 w-full" />;
+const AccountsEditor = dynamic(() => loadEditors().then((m) => m.AccountsEditor), {
+  loading: editorLoading,
+});
+const ImageEditor = dynamic(() => loadEditors().then((m) => m.ImageEditor), {
+  loading: editorLoading,
+});
+const GeofenceEditor = dynamic(() => loadEditors().then((m) => m.GeofenceEditor), {
+  loading: editorLoading,
+});
+const GradeFactorsEditor = dynamic(() => loadEditors().then((m) => m.GradeFactorsEditor), {
+  loading: editorLoading,
+});
+const DockConfigEditor = dynamic(() => loadEditors().then((m) => m.DockConfigEditor), {
+  loading: editorLoading,
+});
+const SendWindowEditor = dynamic(() => loadEditors().then((m) => m.SendWindowEditor), {
+  loading: editorLoading,
+});
+const ColdMonitoringEditor = dynamic(() => loadEditors().then((m) => m.ColdMonitoringEditor), {
+  loading: editorLoading,
+});
+const ColdDispatchCheckEditor = dynamic(
+  () => loadEditors().then((m) => m.ColdDispatchCheckEditor),
+  { loading: editorLoading },
+);
+const ProductionPlanningEditor = dynamic(
+  () => loadEditors().then((m) => m.ProductionPlanningEditor),
+  { loading: editorLoading },
+);
+const MatchToleranceEditor = dynamic(() => loadEditors().then((m) => m.MatchToleranceEditor), {
+  loading: editorLoading,
+});
+const RailLimitsEditor = dynamic(() => loadEditors().then((m) => m.RailLimitsEditor), {
+  loading: editorLoading,
+});
+const ImagesEditor = dynamic(() => loadEditors().then((m) => m.ImagesEditor), {
+  loading: editorLoading,
+});
+const MethodsEditor = dynamic(() => loadEditors().then((m) => m.MethodsEditor), {
+  loading: editorLoading,
+});
+const CourierAllowedEditor = dynamic(() => loadEditors().then((m) => m.CourierAllowedEditor), {
+  loading: editorLoading,
+});
+const QrImagesEditor = dynamic(() => loadEditors().then((m) => m.QrImagesEditor), {
+  loading: editorLoading,
+});
+const CouriersEditor = dynamic(() => loadEditors().then((m) => m.CouriersEditor), {
+  loading: editorLoading,
+});
+const DistrictSelect = dynamic(() => loadEditors().then((m) => m.DistrictSelect), {
+  loading: editorLoading,
+});
+const GatewaysEditor = dynamic(() => loadEditors().then((m) => m.GatewaysEditor), {
+  loading: editorLoading,
+});
+const QrMerchantEditor = dynamic(() => loadEditors().then((m) => m.QrMerchantEditor), {
+  loading: editorLoading,
+});
+const BankAccountEditor = dynamic(() => loadEditors().then((m) => m.BankAccountEditor), {
+  loading: editorLoading,
+});
+const ConfigFieldsEditor = dynamic(() => loadEditors().then((m) => m.ConfigFieldsEditor), {
+  loading: editorLoading,
+});
+const AccountTypesEditor = dynamic(() => loadEditors().then((m) => m.AccountTypesEditor), {
+  loading: editorLoading,
+});
+const StaffRolesEditor = dynamic(() => loadEditors().then((m) => m.StaffRolesEditor), {
+  loading: editorLoading,
+});
+const ChannelsEditor = dynamic(() => loadEditors().then((m) => m.ChannelsEditor<string>), {
+  loading: editorLoading,
+});
 
 export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; description: string }>> =
   {
@@ -153,6 +215,11 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
       description:
         "Whether a branch sells medicines, how long a prescription stays valid, shelf life on receipt and returns of medicines.",
     },
+    security: {
+      title: "Sign-in security",
+      description:
+        "Which staff roles confirm a sign-in with a code by SMS, and how long a confirmed device is remembered.",
+    },
     assistant: {
       title: "Staff AI assistant",
       description:
@@ -174,6 +241,7 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "hr",
   "sms",
   "pharmacy",
+  "security",
   "assistant",
 ];
 
@@ -214,6 +282,7 @@ type Kind =
   | "intakeBranch"
   | "pilotBranch"
   | "sendWindow"
+  | "staffRoles"
   | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
@@ -347,6 +416,7 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "online.whatsappIntakeBranchId") return "intakeBranch";
   if (key === "inventory.shelfCameraPilotBranchId") return "pilotBranch";
   if (key === "sms.promoSendWindow") return "sendWindow";
+  if (key === "security.staffSecondFactorRoles") return "staffRoles";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
   if (CHOICE_KEYS.has(key)) return "choice";
@@ -409,7 +479,9 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "scoreWeights",
   "darkStoreSla",
   "courierRisk",
+  "dueReminders",
   "sendWindow",
+  "staffRoles",
 ]);
 
 /** Settings with a screen of their own (a table of values), linked from here instead. */
@@ -603,6 +675,8 @@ export function settingLabel(text: string): string {
 function show(setting: SettingDto, value: unknown) {
   const kind = kindOf(setting.key, setting.defaultValue);
   if (kind === "boolean") return value ? "On" : "Off";
+  if (kind === "staffRoles")
+    return roleNames(value as Role[]) || "No role (no SMS code at sign-in)";
   if (kind === "accountTypes") {
     const types = value as CreditAccountType[];
     return types.length > 0
@@ -828,6 +902,16 @@ function SettingRow({
               <CourierAllowedEditor
                 id={id}
                 value={structured as CourierAllowableReason[]}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "staffRoles" ? (
+              <StaffRolesEditor
+                id={id}
+                value={structured as Role[]}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);

@@ -1,9 +1,16 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { expect, type Browser, type Page } from "@playwright/test";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 /** Shared steps for the end-to-end tests: sign-in, API set-up through the browser's session. */
 export const username = process.env.E2E_USERNAME ?? "owner";
 export const password = process.env.E2E_PASSWORD ?? "";
+/**
+ * AUTH-03 (D-228): the owner's own mobile, where the sign-in code goes — the API's
+ * SEED_OWNER_PHONE (the e2e command loads the API's .env), or E2E_OWNER_PHONE.
+ */
+export const ownerPhone = process.env.E2E_OWNER_PHONE ?? process.env.SEED_OWNER_PHONE ?? "";
 
 export function uuidv7(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -54,11 +61,73 @@ export function apiOf(page: Page, branchId: () => string | null) {
   };
 }
 
+/** How long a sign-in may take on a cold dev server. */
+const SIGN_IN_TIMEOUT_MS = 60_000;
+
+type DeviceCookie = Parameters<BrowserContext["addCookies"]>[0][number];
+
+/** AUTH-03: the remembered-device cookie the API sets after a code with "Remember this device". */
+const DEVICE_COOKIE = "tdv";
+
+/** Where a user's remembered-device cookie is kept between tests (and runs) on this machine. */
+function deviceFile(user: string): string {
+  const host = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000").host;
+  return join(tmpdir(), `supershop-e2e-device-${`${host}-${user}`.replace(/\W/g, "_")}.json`);
+}
+
+function rememberedDevice(user: string): DeviceCookie | null {
+  const file = deviceFile(user);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as DeviceCookie) : null;
+}
+
+async function keepDevice(page: Page, user: string): Promise<void> {
+  const cookie = (await page.context().cookies()).find((entry) => entry.name === DEVICE_COOKIE);
+  if (cookie) writeFileSync(deviceFile(user), JSON.stringify(cookie));
+}
+
+function onLoginPage(page: Page): boolean {
+  return new URL(page.url()).pathname === "/login";
+}
+
+/**
+ * A staff sign-in on the page as it stands (the sign-in form showing). Roles that confirm with an
+ * SMS code (AUTH-03, `security.staffSecondFactorRoles`) get the real second step: the device
+ * remembered last time is offered first, else the code is read from the API's development SMS log
+ * and "Remember this device" is ticked, so later sign-ins skip it — the control stays as shipped.
+ * Ends once the page has left /login (the dashboard, `next`, or change-password).
+ */
+export async function staffSignIn(
+  page: Page,
+  account: { username: string; password: string; phone?: string },
+): Promise<void> {
+  const device = rememberedDevice(account.username);
+  if (device) await page.context().addCookies([device]);
+  const from = apiLogMark();
+  await page.getByLabel("Phone number or username").fill(account.username);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const codeStep = page.getByRole("heading", { name: "Enter the code" });
+  await expect
+    .poll(async () => (await codeStep.isVisible()) || !onLoginPage(page), {
+      timeout: SIGN_IN_TIMEOUT_MS,
+    })
+    .toBe(true);
+  if (!onLoginPage(page)) return;
+  if (!account.phone)
+    throw new Error(
+      `${account.username} must confirm with an SMS code: give the account's mobile (for the owner, SEED_OWNER_PHONE of the API or E2E_OWNER_PHONE)`,
+    );
+  await page.getByLabel("Code from the SMS").fill(await smsCodeAfter(from, account.phone));
+  await page.getByLabel("Remember this device").check();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: SIGN_IN_TIMEOUT_MS });
+  await keepDevice(page, account.username);
+}
+
+/** The seeded owner, signed in on the dashboard. */
 export async function signIn(page: Page) {
   await page.goto("/login");
-  await page.getByLabel("Phone number or username").fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await staffSignIn(page, { username, password, phone: ownerPhone });
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
@@ -224,7 +293,7 @@ export async function staffUser(
   browser: Browser,
   page: Page,
   branchId: string,
-  options: { roleKey: string; permissions: readonly string[]; label: string },
+  options: { roleKey: string; permissions: readonly string[]; label: string; phone?: string },
 ) {
   return (await staffMember(browser, page, branchId, options)).page;
 }
@@ -266,9 +335,7 @@ export async function staffMember(
   const context = await browser.newContext();
   const other = await context.newPage();
   await other.goto("/login");
-  await other.getByLabel("Phone number or username").fill(username);
-  await other.getByLabel("Password", { exact: true }).fill(password);
-  await other.getByRole("button", { name: "Sign in" }).click();
+  await staffSignIn(other, { username, password, phone: options.phone });
   await expect(other).toHaveURL(/\/dashboard$|\/change-password/, { timeout: 60_000 });
   if (other.url().includes("change-password")) {
     const next = `${password}2`;
@@ -314,6 +381,9 @@ export async function e2eLeaveType(page: Page): Promise<{ id: string; name: stri
 /** The API's log, where the development SMS provider prints each text (AUTH-13 codes). */
 const apiLog = () => process.env.E2E_API_LOG ?? "/tmp/api.log";
 
+/** The last 10 digits of a Bangladeshi mobile, the same however it is spelt (+880…, 01…). */
+const PHONE_TAIL = 10;
+
 /** Where the API log ends now, to read only what is written after. */
 export function apiLogMark(): number {
   return existsSync(apiLog()) ? statSync(apiLog()).size : 0;
@@ -332,6 +402,16 @@ export async function smsCodeAfter(from: number, phone: string): Promise<string>
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error(`No sign-in code for ${phone} in ${apiLog()}`);
+}
+
+/** Whether the development SMS provider logged any text to this mobile after `from`. */
+export function smsSentAfter(from: number, phone: string): boolean {
+  const last10 = phone.replace(/\D/g, "").slice(-PHONE_TAIL);
+  return readFileSync(apiLog())
+    .subarray(from)
+    .toString("utf8")
+    .split("\n")
+    .some((line) => line.startsWith("[dev SMS to ") && line.includes(last10));
 }
 
 /**

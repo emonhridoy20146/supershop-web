@@ -28,7 +28,8 @@ export interface DraftTransfer {
 export function railPreview(
   lines: readonly DraftTransfer[],
   batchUrgency: PaymentUrgency,
-  limits: RailLimits,
+  /** The limits in force; null while they load (the total is kept, no rail is chosen yet). */
+  limits: RailLimits | null,
 ): {
   rails: Map<string, PaymentRail>;
   byRail: Record<PaymentRail, { count: number; amountPaisa: Paisa }>;
@@ -41,6 +42,10 @@ export function railPreview(
   let total = paisa(0);
   for (const line of lines) {
     if (line.amountPaisa === null || line.amountPaisa <= 0) continue;
+    if (!limits) {
+      total = addPaisa(total, line.amountPaisa);
+      continue;
+    }
     const rail = chooseRail({
       amountPaisa: line.amountPaisa,
       urgency: line.urgency ?? batchUrgency,

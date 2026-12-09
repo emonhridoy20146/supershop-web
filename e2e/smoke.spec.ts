@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
-
-const username = process.env.E2E_USERNAME ?? "owner";
-const password = process.env.E2E_PASSWORD ?? "";
+import { ownerPhone, password, staffSignIn, username } from "./helpers";
 
 test.beforeAll(() => {
   if (!password) throw new Error("Set E2E_PASSWORD to the seeded owner's password");
@@ -12,9 +10,7 @@ test("a visitor is sent to sign-in and returns to the page asked for", async ({ 
   await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fusers/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
-  await page.getByLabel("Phone number or username").fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await staffSignIn(page, { username, password, phone: ownerPhone });
   await expect(page).toHaveURL(/\/settings\/users$/);
   await expect(page.getByRole("heading", { name: "Users", level: 1 })).toBeVisible();
 });
@@ -36,9 +32,7 @@ test("sign in → dashboard shell → sign out", async ({ page, isMobile }) => {
   });
 
   await page.goto("/login");
-  await page.getByLabel("Phone number or username").fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await staffSignIn(page, { username, password, phone: ownerPhone });
 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Owner");
