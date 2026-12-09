@@ -62,14 +62,8 @@ import {
   useUserMutation,
   useUserSessions,
 } from "./api";
-import {
-  errorMessage,
-  isStale,
-  SecretDialog,
-  useAllBranches,
-  useEveryRole,
-  ViewOnlyNotice,
-} from "./common";
+import { errorMessage, isStale, SecretDialog, useAllBranches, useEveryRole } from "./common";
+import { ViewOnlyNotice } from "./view-only-notice";
 import { useActiveRegions } from "./branches-list";
 import { DetailList } from "./detail-list";
 import { CheckboxList } from "./form-controls";

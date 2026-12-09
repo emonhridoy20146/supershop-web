@@ -47,7 +47,8 @@ import { formatDate, formatPhone } from "@/lib/format";
 import { useBranchMutation } from "./api";
 import { regionLabel, useActiveRegions } from "./branches-list";
 import { useLegalEntities } from "./legal-entities";
-import { isStale, ViewOnlyNotice } from "./common";
+import { isStale } from "./common";
+import { ViewOnlyNotice } from "./view-only-notice";
 import { SelectControl, SwitchRow } from "./form-controls";
 import { blankToNull, changedValues, wholeNumber } from "./form-values";
 

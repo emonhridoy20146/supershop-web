@@ -29,7 +29,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { formatDate, formatPercent, formatPhone } from "@/lib/format";
 import { useBusiness, useUpdateBusiness, useUpload } from "./api";
-import { errorMessage, isStale, ViewOnlyNotice } from "./common";
+import { errorMessage, isStale } from "./common";
+import { ViewOnlyNotice } from "./view-only-notice";
 import { SwitchRow } from "./form-controls";
 import { blankToNull, changedValues } from "./form-values";
 

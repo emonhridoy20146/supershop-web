@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  ERROR_HTTP_STATUS,
-  permissionInfo,
-  type BranchDto,
-  type Permission,
-  type RoleListItemDto,
-} from "@supershop/shared";
+import { ERROR_HTTP_STATUS, type BranchDto, type RoleListItemDto } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Eye } from "lucide-react";
 import { useState } from "react";
@@ -73,14 +67,6 @@ export function errorMessage(error: unknown): string {
 }
 
 /** Shown on edit screens to people who may look but not change. */
-export function ViewOnlyNotice({ permission }: { permission: Permission }) {
-  return (
-    <Alert tone="info" title="View only">
-      Changing this needs the “{permissionInfo(permission).label}” permission.
-    </Alert>
-  );
-}
-
 /**
  * A secret shown exactly once, with copy: a temporary password (AUTH-08), an API key or a webhook
  * signing secret (INT-05). Never stored by the web app.
