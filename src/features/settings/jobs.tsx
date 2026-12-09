@@ -156,6 +156,22 @@ export function BackgroundJobs() {
       ),
       meta: { label: "What it did", csv: (entry) => runDetail(entry.detail) },
     },
+    {
+      id: "reference",
+      header: "Reference",
+      // 8.2b (D-233): the id on this run's log lines and error reports.
+      cell: ({ row }) =>
+        row.original.correlationId ? (
+          <span className="font-mono text-xs break-all">{row.original.correlationId}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+      meta: {
+        label: "Reference",
+        lowPriority: true,
+        csv: (entry) => entry.correlationId ?? "",
+      },
+    },
   ];
 
   return (

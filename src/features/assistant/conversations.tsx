@@ -1,7 +1,6 @@
 "use client";
 
-import type { AssistantConversationDto, UserDto, UserListItemDto } from "@supershop/shared";
-import { useQuery } from "@tanstack/react-query";
+import type { AssistantAskerDto, AssistantConversationDto } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { History, MessageSquarePlus } from "lucide-react";
 import Link from "next/link";
@@ -25,10 +24,11 @@ import { ASSISTANT, conversationHref, questionsInThreadText } from "./model";
 
 const USER_PICKER_SIZE = 20;
 
-const searchUsers = async (q: string) =>
+/** D-234: the staff who have asked the assistant, readable with assistant.review alone. */
+const searchAskers = async (q: string) =>
   (
-    await api.list<UserListItemDto>("/users", {
-      query: { q, status: "all", pageSize: USER_PICKER_SIZE, sort: "name" },
+    await api.list<AssistantAskerDto>("/assistant/askers", {
+      query: { q, pageSize: USER_PICKER_SIZE },
     })
   ).data;
 
@@ -115,12 +115,12 @@ function StaffFilter({
         id="assistant-review-user"
         value={value}
         onChange={onChange}
-        search={searchUsers}
+        search={searchAskers}
         getKey={(user) => user.id}
         renderOption={(user) => user.name}
         renderValue={(user) => user.name}
         placeholder="Your own conversations"
-        queryKey={["users", "picker"]}
+        queryKey={[...assistantKeys.all, "askers"]}
       />
     </div>
   );
@@ -130,7 +130,6 @@ export function AssistantConversations() {
   const router = useRouter();
   const { can, me } = useSession();
   const review = can("assistant.review");
-  const findStaff = can("user.view");
   const [reviewed, setReviewed] = useState<{ id: string; name: string } | null>(null);
   const screen = useListScreen<AssistantConversationDto>({
     screen: "assistant.conversations",
@@ -142,13 +141,9 @@ export function AssistantConversations() {
   const { state, update } = screen;
   const userId = state.filters.userId ?? "";
   const someoneElse = userId !== "" && userId !== me.user.id;
-  // After a reload only the id is in the address: load the name for the picker.
-  const named = useQuery({
-    queryKey: ["users", "one", userId],
-    queryFn: () => api.get<UserDto>(`/users/${userId}`),
-    enabled: findStaff && someoneElse && reviewed?.id !== userId,
-  });
-  const shown = reviewed?.id === userId ? reviewed : (named.data ?? null);
+  // After a reload only the id is in the address: the listed conversations name their asker.
+  const listed = screen.result.data?.data.find((row) => row.user.id === userId)?.user ?? null;
+  const shown = reviewed?.id === userId ? reviewed : listed;
   const ask = (
     <Button asChild>
       <Link href={ASSISTANT}>
@@ -168,12 +163,7 @@ export function AssistantConversations() {
         }
         primaryAction={ask}
       />
-      {review && !findStaff ? (
-        <p className="mb-4 text-sm text-muted-foreground">
-          Choosing another staff member needs the “View users” permission as well.
-        </p>
-      ) : null}
-      {review && findStaff ? (
+      {review ? (
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <StaffFilter
             value={someoneElse ? shown : null}
