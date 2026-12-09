@@ -69,7 +69,7 @@ import {
   useVariantStock,
 } from "./api";
 import { LineItemsEditor, lineErrors, type ItemLine } from "./line-items";
-import { itemName } from "./stock-list";
+import { itemName } from "./item-name";
 
 const STATUS: Readonly<Record<DestructionStatus, { status: Status; label: string }>> = {
   draft: { status: "pending", label: "Awaiting approval" },

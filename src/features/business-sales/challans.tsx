@@ -63,8 +63,7 @@ import {
   type ChallanLine,
 } from "./doc-model";
 import { AddressSelect, ChallanStatusBadge } from "./doc-ui";
-import { B2B_ROOT } from "./nav";
-import { ORDERS } from "./orders";
+import { B2B_ROOT, ORDERS } from "./nav";
 
 const CHALLANS = `${B2B_ROOT}/challans`;
 /** How long to wait for the phone's position when marking a delivery. */

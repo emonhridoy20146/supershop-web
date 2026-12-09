@@ -17,7 +17,7 @@ import { BundleTab, QuantityPricesTab } from "./product-extras";
 import { ProductForm } from "./product-form";
 import { BranchesTab, ImagesTab, PricesTab } from "./product-tabs";
 import { StatusDialog, VariantsTab } from "./product-variants";
-import { ProductStatusBadge, ProductThumb } from "./products-list";
+import { ProductStatusBadge, ProductThumb } from "./product-parts";
 
 const crumbs = [{ label: "Products", href: "/products" }];
 

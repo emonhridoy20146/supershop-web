@@ -46,8 +46,7 @@ import {
   useActiveSuppliers,
   useProcurementMutation,
 } from "./api";
-
-export const debitNoteRoute = (id: string) => `/purchasing/debit-notes/${id}`;
+import { debitNoteRoute } from "./debit-note-route";
 
 /** What a debit note settles: a claim, a rebate, or a stand-alone allowance. */
 function sourceText(note: DebitNoteDto): string {

@@ -23,7 +23,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { errorMessage } from "@/features/settings/common";
 import { AddressFields, placeToAddress } from "@/features/store/address";
 import { AddressSearch } from "@/features/store/address-search";
-import { SUBSTITUTION_NOTES } from "@/features/store/checkout";
+import { SUBSTITUTION_NOTES } from "@/features/store/checkout-model";
 import type { StoreBranchDto } from "@supershop/shared";
 import { api, ApiError } from "@/lib/api";
 import {

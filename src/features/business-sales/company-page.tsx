@@ -48,7 +48,7 @@ import {
   editBuyerBody,
   emptyBuyer,
   type BuyerForm,
-} from "./customer-model";
+} from "./buyer-model";
 import { B2B_ROOT } from "./nav";
 
 const LIST = `${B2B_ROOT}/customers`;

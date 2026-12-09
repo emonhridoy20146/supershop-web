@@ -12,6 +12,7 @@ import {
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { History, Pencil, Scale, Send } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -50,9 +51,11 @@ import {
   whereText,
   type ScaleRefusal,
 } from "./model";
-import { ScaleDialog } from "./scale-form";
-import { ScaleStateBadge } from "./scales";
-import { SendToScaleDialog } from "./send-dialog";
+import { ScaleStateBadge } from "./state-badge";
+
+// Changing the scale and sending to it bring their forms; they load when opened (05 §11).
+const ScaleDialog = dynamic(async () => (await import("./scale-form")).ScaleDialog);
+const SendToScaleDialog = dynamic(async () => (await import("./send-dialog")).SendToScaleDialog);
 
 const CRUMB = { label: "Label scales", href: LABEL_SCALES };
 const PLU_PAGE_SIZE = 25;

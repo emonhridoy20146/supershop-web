@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { apiOf, requirePassword, signIn } from "./helpers";
+import { apiOf, productWithStock, requirePassword, signIn, uuidv7 } from "./helpers";
 
 /**
  * Task 8.E2 web (VAT-21, D-241): a legal hold placed from a customer's own page and one on a sale
  * from the list, both shown on System health; the placer cannot release their own hold while the
- * two-person rule is on, and can once it is turned off on the rules page. Every hold this test
- * places is released and the rule goes back to what it was in `finally`.
+ * two-person rule is on, and can once it is turned off on the rules page. A supplier invoice is
+ * found in the picker by typing part of its number. Every hold this test places is released and
+ * the rule goes back to what it was in `finally`.
  */
 test.beforeEach(requirePassword);
 test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
@@ -13,6 +14,10 @@ test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
 const FIRST_LOAD_MS = 60_000;
 const ROUND_TRIP_MS = 20_000;
 const LONG_TEST_MS = 240_000;
+/** The receipt `productWithStock` posts: 20 pieces at ৳40. */
+const RECEIPT_PAISA = 80_000;
+/** Typed into the picker: the last digits of the case number and "-inv", in lower case. */
+const TYPED_DIGITS = -6;
 const TWO_PERSON_KEY = "security.legalHoldTwoPersonRelease";
 const RULE_LABEL = "A legal hold is released by someone else";
 
@@ -25,6 +30,10 @@ const HOLDS_ACTIVE = /\d+ legal holds? (is|are) active/;
 
 type Setting = { key: string; value: unknown };
 type Hold = { id: string; reference: string; status: "active" | "released" };
+type Invoice = { id: string; invoiceNo: string; supplier: { name: string } };
+
+/** Today in Dhaka, as the API's business date: "2026-12-09". */
+const businessToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
 
 /** Runs a page-header action, from its button or from the "More actions" menu. */
 async function headerAction(page: Page, name: string) {
@@ -133,6 +142,39 @@ test("legal holds: placed from a record and from the list, kept from the placer,
       page.getByRole("heading", { name: `Sale · ${invoiceNo}`, level: 1 }),
     ).toBeVisible();
     await expect(page.getByText("1 Feb 2026 to 30 Jun 2026")).toBeVisible();
+
+    // A supplier invoice, found by typing part of its number.
+    const { receiptId } = await productWithStock(page);
+    const invoice = await api.post<Invoice>("/supplier-invoices", {
+      id: uuidv7(),
+      goodsReceiptId: receiptId,
+      invoiceNo: `${reference}-INV`,
+      invoiceDate: businessToday(),
+      subtotalPaisa: RECEIPT_PAISA,
+      vatPaisa: 0,
+    });
+    const invoiceLabel = `${invoice.invoiceNo} · ${invoice.supplier.name}`;
+    await page.goto("/compliance/legal-holds/new");
+    await choose(page, "Hold", "Document");
+    await choose(page, "Kind of document", "Supplier invoice");
+    await page.getByRole("combobox", { name: "Supplier invoice" }).click();
+    await page.getByPlaceholder("Search…").fill(`${reference.slice(TYPED_DIGITS)}-inv`);
+    const found = page.getByRole("option", { name: invoiceLabel, exact: true });
+    await expect(found).toBeVisible({ timeout: ROUND_TRIP_MS });
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await found.click();
+    await page.getByLabel("From").fill("2026-01-01");
+    await page.getByLabel("Case, notice or letter number").fill(`${reference}-I`);
+    await page.getByLabel("Reason").fill("VAT audit asks for this purchase bill.");
+    await page.getByRole("button", { name: "Place hold" }).click();
+    await expect(page.getByText("Legal hold placed")).toBeVisible({ timeout: ROUND_TRIP_MS });
+    await expect(
+      page.getByRole("heading", { name: `Supplier invoice · ${invoice.invoiceNo}`, level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open the held record" })).toHaveAttribute(
+      "href",
+      `/purchasing/invoices/${invoice.id}`,
+    );
 
     // System health says active holds override the periods.
     await page.goto("/system/health");

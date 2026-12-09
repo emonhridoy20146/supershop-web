@@ -1,10 +1,7 @@
 import { paisa, type BusinessCustomerDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
+import { addBuyerBody, buyerProblems, editBuyerBody, emptyBuyer } from "./buyer-model";
 import {
-  addBuyerBody,
-  buyerProblems,
-  editBuyerBody,
-  emptyBuyer,
   companyFields,
   companyForm,
   companyProblems,

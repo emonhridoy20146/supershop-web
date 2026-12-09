@@ -41,7 +41,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { searchSuppliers } from "@/features/procurement/api";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";

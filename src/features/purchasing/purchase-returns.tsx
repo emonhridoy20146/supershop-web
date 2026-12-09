@@ -63,7 +63,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { useFractionUnits, useLocations, useVariantStock } from "@/features/inventory/api";
 import { itemRefOf, searchResultName, type ItemRef } from "@/features/inventory/line-items";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { serialsRefusal, useSerialPrompt } from "@/features/serials/serial-prompt";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";

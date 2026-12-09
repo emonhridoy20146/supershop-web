@@ -64,7 +64,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
-import { Fact } from "@/features/compliance/registers";
+import { Fact } from "@/features/compliance/registers-parts";
 import { useLocations } from "@/features/inventory/api";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage, useAllBranches } from "@/features/settings/common";
@@ -84,7 +84,12 @@ import {
   variantName,
   yieldTone,
 } from "./model";
-import { productionKeys, recipeRoute, useActiveRecipes, useProductionMutation } from "./recipes";
+import {
+  productionKeys,
+  recipeRoute,
+  useActiveRecipes,
+  useProductionMutation,
+} from "./recipe-parts";
 
 const orderRoute = (id: string) => `/production/orders/${id}`;
 const today = () => businessDateOf(new Date());

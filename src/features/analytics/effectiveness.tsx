@@ -32,7 +32,7 @@ import {
   Tone,
   usePeriodState,
   useScopeText,
-} from "./insights";
+} from "./insight-parts";
 import { changeText, changeTone, periodQuery } from "./insights-model";
 
 /**

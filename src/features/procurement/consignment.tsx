@@ -35,7 +35,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";

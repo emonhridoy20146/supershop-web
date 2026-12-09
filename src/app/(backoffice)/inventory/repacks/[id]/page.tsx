@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { RepackPage } from "@/features/inventory/repacks";
+import { RepackPage } from "@/features/inventory/repack-page";
 
 export const metadata: Metadata = { title: "Repack" };
 

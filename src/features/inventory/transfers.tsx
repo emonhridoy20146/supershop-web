@@ -71,7 +71,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { useQuery } from "@tanstack/react-query";
 import { inventoryKeys, useFractionUnits, useInventoryMutation, useLocations } from "./api";
 import { LineItemsEditor, lineErrors, type ItemLine } from "./line-items";
-import { itemName } from "./stock-list";
+import { itemName } from "./item-name";
 
 const STATUS: Readonly<Record<TransferStatus, { status: Status; label: string }>> = {
   requested: { status: "pending", label: "Requested" },

@@ -57,7 +57,7 @@ import {
   zoneRuleProblems,
   zoneRulesBody,
 } from "./api";
-import { LocationSelect } from "./bins";
+import { LocationSelect } from "./bin-parts";
 import { WarehouseNav } from "./nav";
 
 const TASK_STATUS: Readonly<Record<PutawayStatus, { status: Status; label: string }>> = {

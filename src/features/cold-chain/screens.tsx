@@ -66,7 +66,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
-import { Fact, FileLinks, ScansField } from "@/features/compliance/registers";
+import { Fact, FileLinks, ScansField } from "@/features/compliance/registers-parts";
 import { errorMessage, useAllBranches } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";

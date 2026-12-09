@@ -27,7 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { PeriodFilters, periodText, usePeriodState } from "@/features/analytics/insights";
+import { PeriodFilters, periodText, usePeriodState } from "@/features/analytics/insight-parts";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";

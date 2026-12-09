@@ -32,7 +32,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";

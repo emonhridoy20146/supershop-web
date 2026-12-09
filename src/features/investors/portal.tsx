@@ -34,7 +34,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { useLogout, useMe } from "@/features/auth/api";
 import { PORTALS } from "@/features/auth/portals";
-import { periodText as rangeText } from "@/features/analytics/insights";
+import { periodText as rangeText } from "@/features/analytics/insight-parts";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { DateFilter, PortalList, Title, type Column } from "@/features/supplier-portal/pages";

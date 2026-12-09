@@ -1,18 +1,30 @@
 "use client";
 
 import {
+  BadgeCheck,
   CalendarClock,
   ClipboardList,
+  FileText,
   Gavel,
   LayoutDashboard,
   Lock,
+  Map as MapIcon,
   ScrollText,
+  TriangleAlert,
   Weight,
 } from "lucide-react";
 import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
-/** CMP-01…05 and VAT-21: the compliance module's sections, as far as the caller may open them. */
+/** CUS-09, 11, 14: the privacy sections (D-243), with icons the compliance pages already load. */
+const PRIVACY_TABS: SectionTab[] = [
+  { href: "/compliance/privacy/requests", label: "Data requests", icon: FileText },
+  { href: "/compliance/privacy/breaches", label: "Data breaches", icon: TriangleAlert },
+  { href: "/compliance/privacy/register", label: "Processing register", icon: BadgeCheck },
+  { href: "/compliance/privacy/data-map", label: "Data map", icon: MapIcon },
+];
+
+/** CMP-01…05, VAT-21 and CUS-09…14: the compliance module's sections, as far as the caller may open them. */
 export function ComplianceNav() {
   const { can } = useSession();
   const registers: SectionTab[] = [
@@ -33,6 +45,7 @@ export function ComplianceNav() {
     ...(can("legal_hold.view")
       ? [{ href: "/compliance/legal-holds", label: "Legal holds", icon: Lock }]
       : []),
+    ...(can("privacy.view") ? PRIVACY_TABS : []),
   ];
   if (tabs.length < 2) return null;
   return <SectionTabs label="Compliance" tabs={tabs} />;

@@ -21,7 +21,7 @@ import {
   Tone,
   usePeriodState,
   useScopeText,
-} from "@/features/analytics/insights";
+} from "@/features/analytics/insight-parts";
 import { periodQuery } from "@/features/analytics/insights-model";
 import { useSession } from "@/features/auth/session";
 import { api } from "@/lib/api";

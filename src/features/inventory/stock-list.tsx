@@ -4,7 +4,6 @@ import {
   formatQty,
   milliQty,
   paisa,
-  type LineVariantDto,
   type StockIntegrityDto,
   type StockItemDto,
 } from "@supershop/shared";
@@ -28,12 +27,7 @@ import { categoryOptions } from "@/features/catalog/category-tree";
 import { errorMessage } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
 import { useInventoryMutation, inventoryKeys, useLocations } from "./api";
-
-export function itemName(variant: Pick<LineVariantDto, "productName" | "name">): string {
-  return variant.name && variant.name !== variant.productName
-    ? `${variant.productName} · ${variant.name}`
-    : variant.productName;
-}
+import { itemName } from "./item-name";
 
 /** Stock state is never colour alone: an icon and a word go with it (05 §3). */
 export function StockState({ item }: { item: StockItemDto }) {

@@ -57,9 +57,8 @@ import {
   DocLinesEditor,
   DocLinesTable,
 } from "./doc-ui";
-import { B2B_ROOT } from "./nav";
+import { B2B_ROOT, ORDERS } from "./nav";
 
-export const ORDERS = `${B2B_ROOT}/orders`;
 const QUOTES = `${B2B_ROOT}/quotes`;
 const CHALLANS = `${B2B_ROOT}/challans`;
 

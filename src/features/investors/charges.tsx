@@ -38,7 +38,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
-import { FileLinks, ScansField } from "@/features/compliance/registers";
+import { FileLinks, ScansField } from "@/features/compliance/registers-parts";
 import { RefPicker } from "@/features/service/service-ui";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";

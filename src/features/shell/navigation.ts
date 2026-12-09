@@ -622,6 +622,18 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: Lock,
         anyOf: ["legal_hold.view"],
       },
+      {
+        href: "/compliance/privacy/requests",
+        label: "Privacy",
+        icon: ShieldCheck,
+        anyOf: ["privacy.view"],
+      },
+      {
+        href: "/compliance/privacy/breaches/new",
+        label: "Report a data breach",
+        icon: Flag,
+        anyOf: ["breach.report"],
+      },
     ],
   },
   {

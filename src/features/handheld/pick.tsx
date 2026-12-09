@@ -25,7 +25,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { useSession } from "@/features/auth/session";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { errorMessage } from "@/features/settings/common";
 import { stockLineText, warehouseKeys } from "@/features/warehouse/api";
 import { PICK_LIST_STATUS, pickProgress } from "@/features/warehouse/distribution";

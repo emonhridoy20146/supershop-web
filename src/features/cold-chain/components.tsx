@@ -28,7 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
-import { ScansField } from "@/features/compliance/registers";
+import { ScansField } from "@/features/compliance/registers-parts";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api, ApiError } from "@/lib/api";

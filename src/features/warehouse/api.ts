@@ -18,7 +18,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Status } from "@/components/status-badge";
 import { inventoryKeys } from "@/features/inventory/api";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 

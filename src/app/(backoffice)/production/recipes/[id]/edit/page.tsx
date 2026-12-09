@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { RecipeEdit } from "@/features/production/recipes";
+import { RecipeEdit } from "@/features/production/recipe-form";
 
 export const metadata: Metadata = { title: "Edit recipe" };
 

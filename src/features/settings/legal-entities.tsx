@@ -8,7 +8,7 @@ import {
   uuidv7,
   type LegalEntityDto,
 } from "@supershop/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Landmark, Pencil, Plus, Power, PowerOff } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -33,20 +33,7 @@ import { api } from "@/lib/api";
 import { formatPhone } from "@/lib/format";
 import { errorMessage, isStale } from "./common";
 import { SwitchRow } from "./form-controls";
-
-export const legalEntityKeys = {
-  all: ["legal-entities"] as const,
-};
-
-/** ORG-13: the companies the branches trade under; the main one is the business profile. */
-export function useLegalEntities(options: { enabled?: boolean } = {}) {
-  return useQuery({
-    queryKey: legalEntityKeys.all,
-    queryFn: () => api.get<LegalEntityDto[]>("/legal-entities"),
-    staleTime: 60_000,
-    enabled: options.enabled ?? true,
-  });
-}
+import { legalEntityKeys, useLegalEntities } from "./legal-entity-api";
 
 function useEntityMutation() {
   const queryClient = useQueryClient();

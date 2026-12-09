@@ -38,7 +38,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
-import { useLegalEntities } from "@/features/settings/legal-entities";
+import { useLegalEntities } from "@/features/settings/legal-entity-api";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";

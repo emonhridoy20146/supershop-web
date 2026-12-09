@@ -34,7 +34,7 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { addressLine } from "@/features/store/address";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { scheduleKeys, useStaffSchedule, useStaffScheduleAction } from "./api";
-import { Runs } from "./customer";
+import { Runs } from "./runs";
 import {
   cadenceText,
   SCHEDULE_ACTION_LABELS,

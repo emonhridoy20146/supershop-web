@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { ScalePage } from "@/features/compliance/registers";
+import { ScalePage } from "@/features/compliance/scale-page";
 
 export const metadata: Metadata = { title: "Scale" };
 

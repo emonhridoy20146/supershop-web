@@ -15,9 +15,6 @@ import {
   type PaymentAccount,
   type EReceiptChannel,
   type PaymentMethod,
-  parsePercentBp,
-  parseQty,
-  SETTING_DEFINITIONS,
   type Paisa,
   type SettingDto,
   type SettingGroup,
@@ -65,19 +62,16 @@ import { closedDaysText } from "@/features/supplier-proposals/model";
 import { errorMessage, isStale, useAllBranches } from "./common";
 import { SelectControl } from "./form-controls";
 import {
-  BANK_ACCOUNT_FIELD_LABELS,
   type Geofence,
   type QrImage,
   roleNames,
   sendWindowText,
 } from "./structured-settings-model";
-import { CONFIG_ERRORS, CONFIG_SETTINGS, configSummary, type ConfigKind } from "./config-fields";
+import { CONFIG_SETTINGS, configSummary, type ConfigKind } from "./config-fields";
 import { TicketSlaEditor } from "./ticket-sla";
-import { TICKET_SLA_ERROR, ticketSlaSummary } from "./ticket-sla-model";
+import { ticketSlaSummary } from "./ticket-sla-model";
 import {
-  IP_ALLOWLIST_ERROR,
   ipAllowListSummary,
-  ROLE_LIFETIMES_ERROR,
   roleLifetimesSummary,
   type IpAllowList,
   type RoleLifetime,
@@ -261,7 +255,7 @@ const GROUP_ORDER: readonly SettingGroup[] = [
   "assistant",
 ];
 
-type Kind =
+export type Kind =
   | "money"
   | "percent"
   | "boolean"
@@ -451,7 +445,7 @@ export function kindOf(key: string, value: unknown): Kind {
 
 const CONFIG_KINDS: ReadonlySet<Kind> = new Set(Object.values(CONFIG_SETTINGS));
 
-function isConfigKind(kind: Kind): kind is ConfigKind {
+export function isConfigKind(kind: Kind): kind is ConfigKind {
   return CONFIG_KINDS.has(kind);
 }
 
@@ -467,7 +461,7 @@ const CHOICE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** Kinds edited as a value (a list or a file) rather than typed text. */
-const STRUCTURED: ReadonlySet<Kind> = new Set([
+export const STRUCTURED: ReadonlySet<Kind> = new Set([
   "methods",
   "accounts",
   "image",
@@ -525,7 +519,7 @@ export const OWN_SCREEN: Readonly<Record<string, { href: string; screen: string 
   "credit.provisionRatesBp": { href: "/credit/provisions", screen: "Doubtful-debt provision" },
 };
 
-const NUMERIC_CHOICES = new Set(["sales.cashRoundingStepPaisa", "receipt.paperWidthMm"]);
+export const NUMERIC_CHOICES = new Set(["sales.cashRoundingStepPaisa", "receipt.paperWidthMm"]);
 
 const CHOICES: Readonly<Record<string, readonly { value: string; label: string }[]>> = {
   "receipt.paperWidthMm": [
@@ -581,117 +575,6 @@ const CHOICES: Readonly<Record<string, readonly { value: string; label: string }
 /** The fixed list a "choice" setting is picked from (empty for any other setting). */
 export const choicesOf = (key: string): readonly { value: string; label: string }[] =>
   CHOICES[key] ?? [];
-
-/** The merchant account's fields, to name the one the schema refused. */
-const QR_FIELD_LABELS: Readonly<Record<string, string>> = {
-  tag: "Account tag",
-  guid: "Acquirer id",
-  merchantId: "Merchant id",
-  mcc: "Category code",
-  merchantName: "Merchant name",
-  city: "City",
-  subMerchantId: "Outlet (sub-merchant) id",
-};
-
-/** The value typed in the editor, as the setting stores it; an error message when it is not valid. */
-export function parseSettingInput(
-  key: string,
-  kind: Kind,
-  text: string,
-  money: Paisa | null,
-  structured?: unknown,
-): { value?: unknown; error?: string } {
-  let value: unknown;
-  if (STRUCTURED.has(kind)) value = structured;
-  else if (kind === "money") value = money;
-  else if (kind === "percent") {
-    try {
-      value = parsePercentBp(text);
-    } catch {
-      return { error: "Write a percentage, e.g. 10 or 12.5" };
-    }
-  } else if (kind === "qty") {
-    try {
-      value = parseQty(text);
-    } catch {
-      return { error: "Write a quantity, e.g. 1 or 0.5" };
-    }
-  } else if (kind === "number") {
-    if (!/^\d+$/.test(text.trim())) return { error: "Enter a whole number" };
-    value = Number(text);
-  } else if (kind === "choice") value = NUMERIC_CHOICES.has(key) ? Number(text) : text;
-  else if (kind === "warehouse") value = text;
-  else value = text.trim();
-  const definition = SETTING_DEFINITIONS[key as keyof typeof SETTING_DEFINITIONS];
-  const parsed = definition.schema.safeParse(value);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    if (kind === "accounts" && issue && issue.path.length > 1) {
-      const field = issue.path[1];
-      const message =
-        field === "label" && issue.code === "too_small"
-          ? "give it a label"
-          : field === "number" && issue.code === "too_small"
-            ? "enter the number"
-            : issue.message;
-      return { error: `Line ${Number(issue.path[0]) + 1}: ${message}` };
-    }
-    if (kind === "geofence")
-      return {
-        error:
-          "Latitude 20–27, longitude 88–93 and a radius of 20–2,000 metres, or clear all three",
-      };
-    if (kind === "grades") return { error: "Write each grade as a percentage from 0 to 200" };
-    if (kind === "railLimits") return { error: "Enter all three amounts" };
-    if (kind === "bankAccount") {
-      const field = String(issue?.path[0] ?? "") as keyof RepaymentBankAccount;
-      return {
-        error: `${BANK_ACCOUNT_FIELD_LABELS[field] ?? "Bank account"}: fill it in`,
-      };
-    }
-    if (kind === "settlementAccount") return { error: "Choose an active bank account" };
-    if (kind === "intakeBranch" || kind === "pilotBranch") return { error: "Choose a branch" };
-    if (kind === "qrMerchant") {
-      const field = String(issue?.path[0] ?? "");
-      return {
-        error: `${QR_FIELD_LABELS[field] ?? "Merchant account"}: ${issue?.message ?? "check it"}`,
-      };
-    }
-    if (kind === "matchTolerance")
-      return { error: "A cost tolerance of 0 to 50 % and an amount, or 0" };
-    if (kind === "dock")
-      return {
-        error:
-          issue?.path[0] === "closesAt"
-            ? "Closing must be after opening"
-            : "1–20 bays, slots of 15–240 minutes, and booking 1–90 days ahead",
-      };
-    if (kind === "coldMonitoring")
-      return {
-        error:
-          "A margin of 0.1–20 °C, escalation after 5–1,440 minutes and a grace of 0–240 minutes",
-      };
-    if (kind === "productionPlanning")
-      return { error: "1 to 12 weeks, and a margin of 0 to 100 %" };
-    if (kind === "ticketSla") return { error: TICKET_SLA_ERROR };
-    if (kind === "ipAllowList") return { error: IP_ALLOWLIST_ERROR };
-    if (kind === "roleLifetimes") return { error: ROLE_LIFETIMES_ERROR };
-    if (kind === "sendWindow")
-      return { error: "Choose both times; the window ends after it starts, on the same day" };
-    if (isConfigKind(kind)) return { error: CONFIG_ERRORS[kind] };
-    if (kind === "coldDispatch")
-      return {
-        error:
-          issue?.path[0] === "chilledMaxDeci"
-            ? "The highest chilled temperature must be above the lowest"
-            : "A check counts for 5–480 minutes; temperatures from −40 to 60 °C",
-      };
-    if (issue && "minimum" in issue) return { error: `At least ${String(issue.minimum)}` };
-    if (issue && "maximum" in issue) return { error: `At most ${String(issue.maximum)}` };
-    return { error: issue?.message ?? "Check the value" };
-  }
-  return { value: parsed.data };
-}
 
 /** The description as shown: no feature code in front, no storage units the editor hides. */
 export function settingDescription(text: string): string {
@@ -932,10 +815,12 @@ function SettingRow({
             className={cn("flex w-full gap-2", wide ? "flex-col items-start" : "md:justify-end")}
             onSubmit={(event) => {
               event.preventDefault();
-              const parsed = parseSettingInput(setting.key, kind, text, money, structured);
-              if (parsed.error) return setError(parsed.error);
-              setError(null);
-              commit(parsed.value);
+              void import("./setting-input").then(({ parseSettingInput }) => {
+                const parsed = parseSettingInput(setting.key, kind, text, money, structured);
+                if (parsed.error) return setError(parsed.error);
+                setError(null);
+                commit(parsed.value);
+              });
             }}
           >
             {kind === "courierAllowed" ? (

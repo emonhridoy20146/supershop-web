@@ -19,7 +19,7 @@ import {
   slotKey,
   slotsByDay,
   type CheckoutForm,
-} from "./checkout";
+} from "./checkout-model";
 import { itemOfCard, unitLabel } from "./model";
 import { orderSteps, stepIndex } from "./order-page";
 import {

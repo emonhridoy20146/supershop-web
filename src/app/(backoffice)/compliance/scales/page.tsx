@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { ScalesList } from "@/features/compliance/registers";
+import { ScalesList } from "@/features/compliance/scales";
 
 export const metadata: Metadata = { title: "Weighing scales" };
 

@@ -30,7 +30,7 @@ import { useSession } from "@/features/auth/session";
 import { PlacementsCard } from "@/features/shelf/placements";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useStockCard, useVariantStock } from "./api";
-import { itemName } from "./stock-list";
+import { itemName } from "./item-name";
 
 const PAGE_SIZE = 50;
 const crumbs = [{ label: "Stock", href: "/inventory" }];

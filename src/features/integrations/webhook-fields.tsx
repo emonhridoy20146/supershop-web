@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
 import { useSession } from "@/features/auth/session";
 import { CheckboxList, SwitchRow } from "@/features/settings/form-controls";
-import { BranchChoice } from "./api-keys";
+import { BranchChoice } from "./branch-choice";
 import { useWebhookEvents } from "./api";
 import { eventGroups, type WebhookForm } from "./webhook-model";
 

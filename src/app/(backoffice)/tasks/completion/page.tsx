@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { TaskCompletion } from "@/features/workflow/tasks";
+import { TaskCompletion } from "@/features/workflow/task-completion";
 
 export const metadata: Metadata = { title: "Task completion" };
 

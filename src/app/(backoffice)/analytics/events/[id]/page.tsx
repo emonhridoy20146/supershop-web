@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { EventPage } from "@/features/analytics/forecast-events";
+import { EventPage } from "@/features/analytics/forecast-event-page";
 
 export const metadata: Metadata = { title: "Forecast event" };
 

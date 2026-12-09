@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { api } from "@/lib/api";
-import { useLegalEntities } from "./legal-entities";
+import { useLegalEntities } from "./legal-entity-api";
 import { formatPhone } from "@/lib/format";
 import { queryKeys } from "@/lib/query";
 import { useBranchAction } from "./api";

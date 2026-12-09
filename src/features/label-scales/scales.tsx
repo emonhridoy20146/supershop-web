@@ -15,17 +15,13 @@ import { DataTable } from "@/components/data-table/data-table";
 import { FilterBar } from "@/components/filter-bar";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
 import { scaleKeys } from "./api";
-import { capacityText, loadText, scaleHref, STATE_TONES, whereText } from "./model";
+import { capacityText, loadText, scaleHref, whereText } from "./model";
 import { ScaleDialog } from "./scale-form";
-
-export function ScaleStateBadge({ scale }: { scale: Pick<LabelScaleDto, "state"> }) {
-  return <Badge tone={STATE_TONES[scale.state]}>{LABEL_SCALE_STATE_LABELS[scale.state]}</Badge>;
-}
+import { ScaleStateBadge } from "./state-badge";
 
 const makeText = (scale: LabelScaleDto) =>
   [LABEL_SCALE_VENDOR_LABELS[scale.vendor], scale.model].filter(Boolean).join(" ");

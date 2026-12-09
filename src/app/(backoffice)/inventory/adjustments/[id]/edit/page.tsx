@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { AdjustmentEdit } from "@/features/inventory/adjustments";
+import { AdjustmentEdit } from "@/features/inventory/adjustment-form";
 
 export const metadata: Metadata = { title: "Edit adjustment" };
 

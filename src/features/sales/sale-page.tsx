@@ -39,7 +39,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
-import { useWarrantySlip, WarrantySlipSheet } from "@/features/serials/serials";
+import { useWarrantySlip, WarrantySlipSheet } from "@/features/serials/warranty-slip";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api, ApiError } from "@/lib/api";

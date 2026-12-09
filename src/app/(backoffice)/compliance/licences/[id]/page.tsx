@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { LicencePage } from "@/features/compliance/registers";
+import { LicencePage } from "@/features/compliance/licence-page";
 
 export const metadata: Metadata = { title: "Licence" };
 

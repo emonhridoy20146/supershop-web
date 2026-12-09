@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
-import { partsText } from "@/features/settings/sms";
+import { partsText } from "@/features/settings/sms-text";
 import { useCouponPromotions } from "./api";
 import { PLACEHOLDER_HINTS, placeholderTypos, previewOf, type MessageForm } from "./model";
 

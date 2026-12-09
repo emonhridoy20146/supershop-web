@@ -6,7 +6,7 @@ import {
   type ShelfCameraReportDayDto,
 } from "@supershop/shared";
 import { ReportLayout, type ReportColumn } from "@/components/report/report-layout";
-import { PeriodFilters, periodText, usePeriodState } from "@/features/analytics/insights";
+import { PeriodFilters, periodText, usePeriodState } from "@/features/analytics/insight-parts";
 import { formatDate } from "@/lib/format";
 import { usePilotReport } from "./api";
 import { countsText, minutesText, osaText, SHELF_CAMERAS } from "./model";

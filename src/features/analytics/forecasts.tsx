@@ -2,16 +2,14 @@
 
 import { formatQty, milliQty, type ForecastRowDto } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Boxes, LineChart, Play } from "lucide-react";
+import { Boxes, LineChart } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
 import { FilterBar } from "@/components/filter-bar";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
@@ -19,7 +17,7 @@ import { categoryOptions } from "@/features/catalog/category-tree";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { FORECASTING, forecastKeys, useForecastDetail, useForecastRun } from "./forecast-api";
+import { FORECASTING, forecastKeys, useForecastDetail } from "./forecast-api";
 import {
   accuracyText,
   biasText,
@@ -32,15 +30,12 @@ import {
   runsShort,
   totalMilli,
 } from "./forecast-model";
+import { NoBranches, RunButton, useDefaultBranch } from "./forecast-parts";
 
 export const FORECASTS = "/analytics/forecasts";
 
 function qty(value: number): string {
   return formatQty(milliQty(value));
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : "That did not work. Try again.";
 }
 
 function forecastHref(variantId: string, branchId: string): string {
@@ -137,58 +132,6 @@ function forecastColumns(days: number): ColumnDef<ForecastRowDto>[] {
       },
     },
   ];
-}
-
-/** The run button's toast: "Forecast for 412 products at 3 branches". */
-function runMessage(result: { branches: number; variants: number }, what: string): string {
-  const many = (count: number, one: string, more: string) =>
-    `${count.toLocaleString("en-US")} ${count === 1 ? one : more}`;
-  return `${what} for ${many(result.variants, "product", "products")} at ${many(result.branches, "branch", "branches")}`;
-}
-
-export function RunButton({
-  what,
-  branchId,
-  label,
-  done,
-}: {
-  what: "forecasts" | "assortment";
-  branchId: string;
-  label: string;
-  done: string;
-}) {
-  const run = useForecastRun(what);
-  return (
-    <Button
-      onClick={() =>
-        run.mutate(branchId, {
-          onSuccess: (result) => toast.success(runMessage(result, done)),
-          onError: (caught) => toast.error(errorText(caught)),
-        })
-      }
-      disabled={run.isPending}
-      aria-busy={run.isPending}
-    >
-      <Play aria-hidden />
-      {run.isPending ? "Working it out…" : label}
-    </Button>
-  );
-}
-
-/** The branch the screen opens on: the active one, else the first the person may see. */
-export function useDefaultBranch(): string {
-  const { me, activeBranch } = useSession();
-  return activeBranch?.id ?? me.branches[0]?.id ?? "";
-}
-
-export function NoBranches() {
-  return (
-    <EmptyState
-      icon={Boxes}
-      title="No branch to show"
-      description="You are not assigned to a branch. Ask an administrator to add you to one."
-    />
-  );
 }
 
 /** BIZ-03: what each product is expected to sell at a branch, and whether stock lasts. */

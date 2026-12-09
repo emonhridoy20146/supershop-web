@@ -47,7 +47,7 @@ const PERSONAL_OPTIONS = [
   {
     value: "masked",
     label: "Masked",
-    note: "NID, bank and wallet account numbers show only their last four characters.",
+    note: "NID, phone, bank and wallet account numbers show only their last four characters.",
   },
   {
     value: "full",
@@ -185,7 +185,7 @@ function ExportForm({ tables }: { tables: readonly MasterDataTableDto[] }) {
           />
           <Choices
             name="personal"
-            legend="Identity and bank numbers"
+            legend="Identity, phone and bank numbers"
             value={personal}
             options={PERSONAL_OPTIONS}
             onChange={setPersonal}
@@ -211,7 +211,7 @@ function ExportForm({ tables }: { tables: readonly MasterDataTableDto[] }) {
         open={confirming}
         onOpenChange={setConfirming}
         title="Export numbers in full?"
-        description="The file will hold whole NID, bank and wallet account numbers. Keep it somewhere only you can open, and delete it when you are done. The export is recorded in the audit log."
+        description="The file will hold whole NID, phone, bank and wallet account numbers. Keep it somewhere only you can open, and delete it when you are done. The export is recorded in the audit log."
         confirmLabel="Download with full numbers"
         onConfirm={() => void download()}
       />

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { PhoneOrderNew } from "@/features/orders/phone-order";
+import { OrderNew } from "@/features/orders/order-new";
 import { prefillLines } from "@/features/whatsapp/model";
-import { WhatsappOrderNew } from "@/features/whatsapp/order-start";
 
 export const metadata: Metadata = { title: "Phone order" };
 
@@ -15,11 +14,10 @@ export default async function Page({ searchParams }: PageProps<"/online-orders/n
   const [conversation] = asList(query.conversation);
   return (
     <RequirePermission anyOf={["order.create"]}>
-      {conversation ? (
-        <WhatsappOrderNew conversationId={conversation} lines={prefillLines(asList(query.line))} />
-      ) : (
-        <PhoneOrderNew />
-      )}
+      <OrderNew
+        conversationId={conversation ?? null}
+        lines={conversation ? prefillLines(asList(query.line)) : []}
+      />
     </RequirePermission>
   );
 }

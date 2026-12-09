@@ -41,7 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { PeriodFilters, periodText } from "@/features/analytics/insights";
+import { PeriodFilters, periodText } from "@/features/analytics/insight-parts";
 import { PortalUsersCard } from "@/features/auth/portal-users";
 import { PORTALS } from "@/features/auth/portals";
 import { useSession } from "@/features/auth/session";

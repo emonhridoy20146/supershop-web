@@ -44,7 +44,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
-import { Fact, FileLinks, ScansField } from "@/features/compliance/registers";
+import { Fact, FileLinks, ScansField } from "@/features/compliance/registers-parts";
 import { LineItemsEditor } from "@/features/inventory/line-items";
 import { errorMessage, useAllBranches } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";

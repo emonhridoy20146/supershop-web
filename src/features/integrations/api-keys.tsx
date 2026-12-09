@@ -28,12 +28,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/misc";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
-import { errorMessage, useAllBranches } from "@/features/settings/common";
+import { errorMessage } from "@/features/settings/common";
 import { SecretDialog } from "@/features/settings/secret-dialog";
-import { CheckboxList, SelectControl, SwitchRow } from "@/features/settings/form-controls";
+import { CheckboxList, SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate, formatDateTime } from "@/lib/format";
 import {
@@ -49,6 +48,7 @@ import {
   type ApiKeyForm,
   type ExpiryChoice,
 } from "./api-key-model";
+import { BranchChoice } from "./branch-choice";
 import { API_KEYS, integrationKeys, useApiKey, useIntegrationMutation } from "./api";
 
 /**
@@ -264,78 +264,6 @@ function ScopePicker({
         );
       })}
     </div>
-  );
-}
-
-export function BranchChoice({
-  id,
-  allBranches,
-  branchIds,
-  onChange,
-  error,
-  allLabel,
-  allDescription,
-}: {
-  id: string;
-  allBranches: boolean;
-  branchIds: readonly string[];
-  onChange: (patch: { allBranches?: boolean; branchIds?: string[] }) => void;
-  error: string | undefined;
-  allLabel: string;
-  allDescription: string;
-}) {
-  return (
-    <div className="flex flex-col gap-3 md:col-span-2">
-      <SwitchRow
-        id={`${id}-all`}
-        label={allLabel}
-        description={allDescription}
-        checked={allBranches}
-        onCheckedChange={(checked) => onChange({ allBranches: checked })}
-      />
-      {allBranches ? null : (
-        <BranchList
-          id={id}
-          value={branchIds}
-          onChange={(next) => onChange({ branchIds: next })}
-          error={error}
-        />
-      )}
-    </div>
-  );
-}
-
-function BranchList({
-  id,
-  value,
-  onChange,
-  error,
-}: {
-  id: string;
-  value: readonly string[];
-  onChange: (branchIds: string[]) => void;
-  error: string | undefined;
-}) {
-  const branches = useAllBranches("active");
-  if (branches.isPending) return <Skeleton className="h-24" />;
-  return (
-    <CheckboxList
-      id={id}
-      legend="Branches"
-      columns
-      value={value}
-      onChange={onChange}
-      error={error}
-      empty="No active branches."
-      options={(branches.data ?? []).map((branch) => ({
-        value: branch.id,
-        label: (
-          <>
-            <span className="font-mono">{branch.code}</span> · {branch.name}
-          </>
-        ),
-      }))}
-    />
   );
 }
 

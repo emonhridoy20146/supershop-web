@@ -3,13 +3,12 @@
 import {
   formatQty,
   milliQty,
-  ORDER_SCHEDULE_RUN_OUTCOME_LABELS,
   ORDER_SCHEDULE_STATUS_LABELS,
   uuidv7,
   type OrderScheduleDto,
   type StoreBranchDto,
 } from "@supershop/shared";
-import { CalendarClock, CalendarSync, ChevronRight, Pencil, ShoppingCart } from "lucide-react";
+import { CalendarSync, ChevronRight, Pencil, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -26,14 +25,14 @@ import { errorMessage } from "@/features/settings/common";
 import { addressLine } from "@/features/store/address";
 import { useStore } from "@/features/store/store-state";
 import { ApiError } from "@/lib/api";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { Runs } from "./runs";
 import { myActionPath, useMySchedule, useMyScheduleMutation, useMySchedules } from "./api";
 import {
   cadenceText,
   createScheduleBody,
   emptyScheduleForm,
   linesFromCart,
-  RUN_OUTCOME_TONES,
   SCHEDULE_ACTION_LABELS,
   SCHEDULE_PAYMENT_LABELS,
   scheduleActions,
@@ -383,58 +382,3 @@ function ScheduleDetails({ schedule }: { schedule: OrderScheduleDto }) {
 
 /** Quantities as typed: "× 2", "× 1.5". */
 const formatScheduleQty = (qtyMilli: number) => `× ${formatQty(milliQty(qtyMilli))}`;
-
-/** What each run did, newest first, with the order it placed. */
-export function Runs({
-  schedule,
-  orderHref,
-}: {
-  schedule: OrderScheduleDto;
-  orderHref: (orderId: string) => string;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Past orders</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {schedule.runs.length === 0 ? (
-          <EmptyState
-            icon={CalendarClock}
-            title="Nothing placed yet"
-            description={
-              schedule.nextRunOn
-                ? `The first order is placed on ${formatDate(schedule.nextRunOn)}.`
-                : "No order was placed."
-            }
-          />
-        ) : (
-          <ol className="flex flex-col divide-y" aria-label="Past orders">
-            {schedule.runs.map((entry) => (
-              <li key={`${entry.runOn}-${entry.at}`} className="flex flex-col gap-1 py-3 text-sm">
-                <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{formatDate(entry.runOn)}</span>
-                  <Badge tone={RUN_OUTCOME_TONES[entry.outcome]}>
-                    {ORDER_SCHEDULE_RUN_OUTCOME_LABELS[entry.outcome]}
-                  </Badge>
-                </span>
-                {entry.order ? (
-                  <Link
-                    href={orderHref(entry.order.id)}
-                    className="self-start font-mono text-primary underline-offset-4 hover:underline"
-                  >
-                    {entry.order.number}
-                  </Link>
-                ) : null}
-                {entry.message ? (
-                  <span className="text-muted-foreground">{entry.message}</span>
-                ) : null}
-                <span className="text-xs text-muted-foreground">{formatDateTime(entry.at)}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </CardContent>
-    </Card>
-  );
-}

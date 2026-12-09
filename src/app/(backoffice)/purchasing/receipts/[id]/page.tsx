@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { GoodsReceiptPage } from "@/features/purchasing/goods-receipts";
+import { GoodsReceiptPage } from "@/features/purchasing/goods-receipt-page";
 
 export const metadata: Metadata = { title: "Goods receipt" };
 

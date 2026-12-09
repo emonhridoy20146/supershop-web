@@ -8,7 +8,7 @@ import {
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { EntityPicker } from "@/components/entity-picker";
-import { usePeriodState } from "@/features/analytics/insights";
+import { usePeriodState } from "@/features/analytics/insight-parts";
 import type { InsightPeriod } from "@/features/analytics/insights-model";
 import { Money } from "@/components/money";
 import { Badge } from "@/components/ui/badge";

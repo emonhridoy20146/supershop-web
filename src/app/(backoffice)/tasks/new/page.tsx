@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
 import { docRefTypeOf } from "@/features/workflow/model";
-import { TaskNew } from "@/features/workflow/tasks";
+import { TaskNew } from "@/features/workflow/task-new";
 
 export const metadata: Metadata = { title: "New task" };
 

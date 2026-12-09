@@ -1,15 +1,9 @@
 import { paisa, SETTING_DEFINITIONS } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import {
-  choicesOf,
-  kindOf,
-  OWN_SCREEN,
-  parseSettingInput,
-  settingDescription,
-  settingLabel,
-} from "./operating-rules";
+import { choicesOf, kindOf, OWN_SCREEN, settingDescription, settingLabel } from "./operating-rules";
 import { configSummary } from "./config-fields";
+import { parseSettingInput } from "./setting-input";
 import { geofenceOf, roleNames, sendWindowText } from "./structured-settings";
 import { IP_ALLOWLIST_ERROR, ROLE_LIFETIMES_ERROR } from "./access-rules-model";
 

@@ -32,7 +32,7 @@ import { searchCatalog } from "@/features/suppliers/api";
 import { formatDate, formatPercent } from "@/lib/format";
 import { FORECASTING, forecastKeys } from "./forecast-api";
 import { ACTION_BADGES, LIFT_CHOICES, liftText, PAIR_CHOICES } from "./forecast-model";
-import { NoBranches, RunButton, useDefaultBranch } from "./forecasts";
+import { NoBranches, RunButton, useDefaultBranch } from "./forecast-parts";
 
 function qty(value: number): string {
   return formatQty(milliQty(value));

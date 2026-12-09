@@ -46,7 +46,7 @@ import { AddressSearch } from "@/features/store/address-search";
 import { formatDate, formatPhone } from "@/lib/format";
 import { useBranchMutation } from "./api";
 import { regionLabel, useActiveRegions } from "./branches-list";
-import { useLegalEntities } from "./legal-entities";
+import { useLegalEntities } from "./legal-entity-api";
 import { isStale } from "./common";
 import { ViewOnlyNotice } from "./view-only-notice";
 import { SelectControl, SwitchRow } from "./form-controls";

@@ -69,7 +69,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { inventoryKeys, useFractionUnits, useInventoryMutation, useLocations } from "./api";
 import { searchResultName } from "./line-items";
-import { itemName } from "./stock-list";
+import { itemName } from "./item-name";
 
 const STATUS: Readonly<Record<StockCountStatus, { status: Status; label: string }>> = {
   open: { status: "pending", label: "Counting" },

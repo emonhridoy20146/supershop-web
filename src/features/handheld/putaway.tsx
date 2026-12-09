@@ -17,7 +17,7 @@ import { EmptyState, ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { useSession } from "@/features/auth/session";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { receiveScan } from "@/features/purchasing/receipt-lines";
 import { fetchAllPages } from "@/features/settings/api";
 import { errorMessage } from "@/features/settings/common";

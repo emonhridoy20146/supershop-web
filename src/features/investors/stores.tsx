@@ -56,9 +56,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { PeriodFilters, periodText } from "@/features/analytics/insights";
+import { PeriodFilters, periodText } from "@/features/analytics/insight-parts";
 import { useSession } from "@/features/auth/session";
-import { FileLinks, ScansField } from "@/features/compliance/registers";
+import { FileLinks, ScansField } from "@/features/compliance/registers-parts";
 import { monthLabel } from "@/features/finance/assets-model";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";

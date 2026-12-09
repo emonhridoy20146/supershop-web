@@ -60,7 +60,7 @@ import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { formatPercent } from "@/lib/format";
 import { useAllUnits, useProductMutation } from "./api";
-import { ProductStatusBadge } from "./products-list";
+import { ProductStatusBadge } from "./product-parts";
 
 type Mutation = ReturnType<typeof useProductMutation>;
 

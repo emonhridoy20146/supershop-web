@@ -22,7 +22,7 @@ import {
   periodText,
   usePeriodState,
   useScopeText,
-} from "@/features/analytics/insights";
+} from "@/features/analytics/insight-parts";
 import { periodQuery, pick } from "@/features/analytics/insights-model";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { api } from "@/lib/api";

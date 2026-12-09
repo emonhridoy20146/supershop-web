@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Switch } from "@/components/ui/switch";
 import { useCustomerGate } from "@/features/schedules/customer";
 import { consentEventText } from "@/features/messaging/model";
+import { MyDataRequests } from "./my-data-requests";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -58,7 +59,9 @@ export function PrivacyLink() {
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col gap-1">
           <CardTitle className="text-base">Privacy and messages</CardTitle>
-          <CardDescription>Choose what we send you and whether you collect points.</CardDescription>
+          <CardDescription>
+            Choose what we send you and whether you collect points, or ask for your data.
+          </CardDescription>
         </div>
         <Button asChild variant="outline" size="sm">
           <Link href={MY_PRIVACY}>
@@ -271,6 +274,7 @@ export function MyConsents() {
           </ol>
         )}
       </section>
+      <MyDataRequests />
     </div>
   );
 }

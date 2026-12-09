@@ -24,7 +24,8 @@ import { useSession } from "@/features/auth/session";
 import { useAllBranches } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useCalendarMutation, useForecastCalendar } from "./forecast-api";
-import { ConfirmDatesDialog, EVENTS } from "./forecast-events";
+import { ConfirmDatesDialog } from "./forecast-confirm-dates";
+import { EVENTS } from "./forecast-event-parts";
 import {
   CALENDAR_DAY_CHOICES,
   calendarMonths,

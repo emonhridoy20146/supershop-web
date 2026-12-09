@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { TaskPage } from "@/features/workflow/tasks";
+import { TaskPage } from "@/features/workflow/task-page";
 
 export const metadata: Metadata = { title: "Task" };
 

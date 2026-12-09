@@ -26,7 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session";
 import { searchResultName } from "@/features/inventory/line-items";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { SelectControl } from "@/features/settings/form-controls";
 import { searchCatalog } from "@/features/suppliers/api";
 import { RasterText } from "@/components/raster-text";

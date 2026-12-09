@@ -51,7 +51,6 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { procurementKeys, searchSuppliers, useProcurementMutation } from "./api";
-import { debitNoteRoute } from "./debit-notes";
 import {
   CLAIM_STATUS,
   CLAIM_TYPE_LABELS,
@@ -59,6 +58,7 @@ import {
   claimRefLabel,
   claimRefOf,
 } from "./trade-model";
+import { debitNoteRoute } from "./debit-note-route";
 
 const route = (id: string) => `/purchasing/claims/${id}`;
 

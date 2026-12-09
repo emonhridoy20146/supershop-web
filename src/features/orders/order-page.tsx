@@ -97,7 +97,7 @@ import { OrderStatusBadge, orderKind } from "./board";
 import { DeliveryProofCard, ProofFields } from "./delivery-proof";
 import { CustomerPhone, DoorQrPanel, OrderCalls } from "./door";
 import { cashPart } from "./door-model";
-import { OrderProblemsCard } from "./problems";
+import { OrderProblemsCard } from "./problems-card";
 import {
   codeAttemptsLeft,
   emptyProof,

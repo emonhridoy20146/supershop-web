@@ -65,7 +65,13 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { calendarWindow, FILING_STATUS, OUTCOME, periodLabel, TASK_STATUS } from "./model";
-import { complianceKeys, Fact, FileLinks, ScansField, useComplianceMutation } from "./registers";
+import {
+  complianceKeys,
+  Fact,
+  FileLinks,
+  ScansField,
+  useComplianceMutation,
+} from "./registers-parts";
 
 const today = () => businessDateOf(new Date());
 

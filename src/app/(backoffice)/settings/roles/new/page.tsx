@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { RoleNew } from "@/features/settings/role-page";
+import { RoleNew } from "@/features/settings/role-new";
 
 export const metadata: Metadata = { title: "Add role" };
 

@@ -38,7 +38,7 @@ import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { procurementKeys, useActiveSuppliers, useProcurementMutation } from "./api";
-import { debitNoteRoute } from "./debit-notes";
+import { debitNoteRoute } from "./debit-note-route";
 import { accrualPeriods, periodText, TERM_TYPE_LABELS } from "./trade-model";
 
 function settled(accrual: RebateAccrualDto) {

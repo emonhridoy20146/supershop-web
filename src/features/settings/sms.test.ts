@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { receiptSmsText, smsNumberProblem } from "@/features/sales/receipt-link-dialog";
-import { budgetTone, partsText, templateLabel, templatePreview, templateProblem } from "./sms";
+import { budgetTone, partsText, templateLabel, templatePreview, templateProblem } from "./sms-text";
 
 describe("SMS settings", () => {
   it("colours the budget by how much is used", () => {

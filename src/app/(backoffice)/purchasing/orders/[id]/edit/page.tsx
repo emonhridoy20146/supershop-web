@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { PurchaseOrderEdit } from "@/features/purchasing/purchase-orders";
+import { PurchaseOrderEdit } from "@/features/purchasing/purchase-order-form";
 
 export const metadata: Metadata = { title: "Edit purchase order" };
 

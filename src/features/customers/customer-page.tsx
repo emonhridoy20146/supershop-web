@@ -82,6 +82,11 @@ const CustomerTickets = dynamic(
   async () => (await import("@/features/service/tickets")).CustomerTickets,
 );
 
+/** CUS-09/10 (D-243): data requests and erasure; loads when the tab is opened. */
+const CustomerPrivacy = dynamic(
+  async () => (await import("@/features/privacy/customer-privacy")).CustomerPrivacy,
+);
+
 function Pager({
   page,
   total,
@@ -874,6 +879,15 @@ export function CustomerPage({ id }: { id: string }) {
                   value: "messages",
                   label: "Messages",
                   content: <CustomerMessages customerId={data.id} />,
+                },
+              ]
+            : []),
+          ...(can("privacy.view")
+            ? [
+                {
+                  value: "privacy",
+                  label: "Privacy",
+                  content: <CustomerPrivacy customer={data} />,
                 },
               ]
             : []),

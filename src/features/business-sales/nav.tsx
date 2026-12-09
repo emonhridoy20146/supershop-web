@@ -6,6 +6,8 @@ import { SectionTabs, type SectionTab } from "@/components/section-tabs";
 import { useSession } from "@/features/auth/session";
 
 export const B2B_ROOT = "/business-sales";
+/** The B2B sales orders list (B2B-05). */
+export const ORDERS = `${B2B_ROOT}/orders`;
 
 const TABS: readonly { readonly tab: SectionTab; readonly permission: Permission }[] = [
   {

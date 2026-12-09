@@ -25,7 +25,7 @@ import { QtyInput } from "@/components/qty-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { itemRefOf, searchResultName, type ItemRef } from "@/features/inventory/line-items";
-import { itemName } from "@/features/inventory/stock-list";
+import { itemName } from "@/features/inventory/item-name";
 import { SelectControl } from "@/features/settings/form-controls";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api, ApiError } from "@/lib/api";

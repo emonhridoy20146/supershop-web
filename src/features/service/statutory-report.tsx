@@ -9,7 +9,7 @@ import {
   periodText,
   usePeriodState,
   useScopeText,
-} from "@/features/analytics/insights";
+} from "@/features/analytics/insight-parts";
 import { api } from "@/lib/api";
 import { serviceKeys } from "./api";
 import { TICKETS } from "./nav";

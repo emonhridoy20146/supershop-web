@@ -55,7 +55,7 @@ import { AddressSearch } from "@/features/store/address-search";
 import { searchResultName } from "@/features/inventory/line-items";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
-import { blockedProblems, slotKey, slotsByDay } from "@/features/store/checkout";
+import { blockedProblems, slotKey, slotsByDay } from "@/features/store/checkout-model";
 import { courierUnsafeLines } from "@/features/store/membership-model";
 import { searchCatalog } from "@/features/suppliers/api";
 import { api } from "@/lib/api";

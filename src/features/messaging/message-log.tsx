@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
-import { SMS_PURPOSE_LABELS, templateLabel } from "@/features/settings/sms";
+import { SMS_PURPOSE_LABELS, templateLabel } from "@/features/settings/sms-text";
 import { docLink, docRefTypeOf } from "@/features/workflow/model";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";

@@ -4,7 +4,6 @@ import {
   addBusinessDays,
   businessDateOf,
   paisa,
-  permissionInfo,
   type SupplierLedgerEntryDto,
   type SupplierLedgerType,
 } from "@supershop/shared";
@@ -24,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
+import { PERMISSION_NAMES } from "@/lib/permission-names";
 import { formatDate } from "@/lib/format";
 import { useSupplierLedger } from "./api";
 
@@ -80,8 +80,8 @@ export function SupplierStatementTab({ supplierId }: { supplierId: string }) {
   if (!allowed)
     return (
       <p className="text-sm text-muted-foreground">
-        Seeing what is owed to a supplier needs the “{permissionInfo("supplier_payment.view").label}
-        ” permission.
+        Seeing what is owed to a supplier needs the “{PERMISSION_NAMES["supplier_payment.view"]}”
+        permission.
       </p>
     );
 
