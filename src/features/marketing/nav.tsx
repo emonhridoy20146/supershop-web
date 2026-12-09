@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  BadgeDollarSign,
   Gift,
   Megaphone,
   MessageSquareHeart,
@@ -43,6 +44,12 @@ export const MARKETING_TABS: readonly (SectionTab & { anyOf: readonly string[] }
     anyOf: ["display.manage"],
   },
   {
+    href: "/marketing/ad-bookings",
+    label: "Ad bookings",
+    icon: BadgeDollarSign,
+    anyOf: ["ad_booking.view"],
+  },
+  {
     href: "/marketing/display-plays",
     label: "Proof of play",
     icon: BarChart3,
@@ -55,7 +62,7 @@ export function marketingTabsFor(has: (permission: string) => boolean) {
   return MARKETING_TABS.filter((tab) => tab.anyOf.some((permission) => has(permission)));
 }
 
-/** Marketing's sections (MKT-03…10, CFD-09 screen ads, ADS-01 in-store screens). */
+/** Marketing's sections (MKT-03…10, CFD-09 screen ads, ADS-01 in-store screens and ad bookings). */
 export function MarketingNav() {
   const { permissions } = useSession();
   return (

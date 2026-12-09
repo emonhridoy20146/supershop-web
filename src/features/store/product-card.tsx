@@ -87,21 +87,37 @@ export function ProductCard({
   qtyMilli,
   pending,
   onChange,
+  label,
+  onTap,
 }: {
   item: StoreItem;
   href: string;
   qtyMilli: number;
   pending?: boolean;
   onChange: (qtyMilli: number) => void;
+  /** An ad's mark ("Sponsored"), always shown on the picture (ADS-01, D-224). */
+  label?: string;
+  /** Told when the shopper opens the product or changes its quantity (an ad's tap). */
+  onTap?: () => void;
 }) {
   const saving = savingLabel(item.pricePaisa, item.mrpPaisa);
+  const change = (qty: number) => {
+    onTap?.();
+    onChange(qty);
+  };
   const titleId = `store-item-${item.variantId}`;
   return (
     <article
       aria-labelledby={titleId}
       className="flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground"
     >
-      <Link href={href} tabIndex={-1} aria-hidden className="relative block aspect-square bg-muted">
+      <Link
+        href={href}
+        tabIndex={-1}
+        aria-hidden
+        onClick={onTap}
+        className="relative block aspect-square bg-muted"
+      >
         {item.imageUrl ? (
           <Image
             src={item.imageUrl}
@@ -121,10 +137,16 @@ export function ProductCard({
           </Badge>
         ) : null}
       </Link>
+      {label ? (
+        <p className="px-3 pt-2">
+          <Badge tone="neutral">{label}</Badge>
+        </p>
+      ) : null}
       <div className="flex flex-1 flex-col gap-1 p-3">
         <h2 id={titleId} className="line-clamp-2 text-sm leading-snug font-medium">
           <Link
             href={href}
+            onClick={onTap}
             className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
             {item.name}
@@ -148,7 +170,7 @@ export function ProductCard({
           ) : null}
         </p>
         <div className="pt-2">
-          <QtyStepper item={item} qtyMilli={qtyMilli} pending={pending} onChange={onChange} />
+          <QtyStepper item={item} qtyMilli={qtyMilli} pending={pending} onChange={change} />
         </div>
       </div>
     </article>

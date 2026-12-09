@@ -21,8 +21,9 @@ import {
   useStoreProducts,
 } from "./api";
 import { CartBar, CategoryNav, ProductGrid } from "./browse";
-import { itemOfCard, itemOfProduct, savingLabel } from "./model";
+import { itemOfCard, itemOfProduct, savingLabel, sponsoredQueryOf } from "./model";
 import { ProductCard, QtyStepper } from "./product-card";
+import { SponsoredProducts } from "./sponsored";
 import { useStore } from "./store-state";
 import { Money } from "@/components/money";
 import { paisa } from "@supershop/shared";
@@ -232,6 +233,14 @@ function Browse({ categoryId }: { categoryId: string | null }) {
           />
         </div>
       </div>
+      <SponsoredProducts
+        query={sponsoredQueryOf({
+          branchId: store.branch?.id ?? null,
+          categoryId,
+          q: params.q,
+          page: params.page,
+        })}
+      />
       <ProductGrid
         loading={products.isPending}
         error={products.error}

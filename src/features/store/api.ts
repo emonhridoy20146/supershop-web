@@ -13,7 +13,9 @@ import type {
   StoreProductDto,
   StoreQuoteDto,
   StoreSlotDto,
+  StoreSponsoredItemDto,
   StoreTierDto,
+  SponsoredSlot,
   StoreZoneDto,
   SubstitutionPreference,
 } from "@supershop/shared";
@@ -203,6 +205,40 @@ export function useMyOrders(page: number, enabled: boolean) {
   });
 }
 
+export interface SponsoredQuery {
+  readonly branchId: string;
+  readonly slot: SponsoredSlot;
+  readonly categoryId?: string;
+  readonly q?: string;
+}
+
+/**
+ * ADS-01 (D-224): the sponsored products of a page. The server counts a view each time it serves
+ * them, so they are fetched once per visit to the page: never again on focus, reconnect or a
+ * retry, and dropped when the page goes so the next visit is a new view.
+ */
+export function useStoreSponsored(query: SponsoredQuery | null) {
+  return useQuery({
+    queryKey: ["store", "sponsored", query ?? {}] as const,
+    queryFn: () =>
+      api.get<StoreSponsoredItemDto[]>("/store/sponsored", {
+        ...NO_BRANCH,
+        query: {
+          branchId: query?.branchId,
+          slot: query?.slot,
+          categoryId: query?.categoryId,
+          q: query?.q,
+        },
+      }),
+    enabled: query !== null,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
 export const storeApi = {
   cancelOrder: (id: string) =>
     api.post<StoreOrderDto>(`/store/orders/${encodeURIComponent(id)}/cancel`, {}, NO_BRANCH),
@@ -219,4 +255,7 @@ export const storeApi = {
   ) => api.put<StoreCartDto>("/store/cart", { branchId, lines }, NO_BRANCH),
   quote: (body: object) => api.post<StoreQuoteDto>("/store/checkout/quote", body, NO_BRANCH),
   checkout: (body: object) => api.post<StoreOrderDto>("/store/checkout", body, NO_BRANCH),
+  /** ADS-01 (D-224): a tap on a sponsored product, against the view it was served with. */
+  adTap: (impressionId: string, occurredAt: string) =>
+    api.post<unknown>("/store/ad-clicks", { clicks: [{ impressionId, occurredAt }] }, NO_BRANCH),
 };

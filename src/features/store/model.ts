@@ -130,3 +130,26 @@ export function trackingInterval(status: OrderStatus): number | false {
   if (FINAL.includes(status)) return false;
   return status === "out_for_delivery" ? TRACK_POLL_MS : SLOW_POLL_MS;
 }
+
+/**
+ * ADS-01 (D-224): which sponsored products a browse page asks for — search results when there is
+ * a search, else the category page, else the home page; on the first page only, with a branch.
+ */
+export function sponsoredQueryOf(page: {
+  readonly branchId: string | null;
+  readonly categoryId: string | null;
+  readonly q: string;
+  readonly page: number;
+}): {
+  readonly branchId: string;
+  readonly slot: "search" | "category" | "home";
+  readonly categoryId?: string;
+  readonly q?: string;
+} | null {
+  if (page.branchId === null || page.page !== 1) return null;
+  const q = page.q.trim();
+  const category = page.categoryId ? { categoryId: page.categoryId } : {};
+  if (q !== "") return { branchId: page.branchId, slot: "search", q, ...category };
+  if (page.categoryId) return { branchId: page.branchId, slot: "category", ...category };
+  return { branchId: page.branchId, slot: "home" };
+}
