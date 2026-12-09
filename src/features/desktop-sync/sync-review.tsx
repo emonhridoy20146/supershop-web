@@ -61,12 +61,17 @@ const counterText = (flag: SyncFlagDto): string =>
 
 function DocumentRef({ flag }: { flag: SyncFlagDto }) {
   const href = documentHref(flag);
-  const text = documentText(flag);
-  if (!href) return <span>{text}</span>;
+  // The number stays on one line; only the space after the document type may wrap.
+  const label = (
+    <>
+      {SYNC_DOCUMENT_TYPE_LABELS[flag.docType]}{" "}
+      {flag.docRef ? <span className="font-mono whitespace-nowrap">{flag.docRef}</span> : null}
+    </>
+  );
+  if (!href) return <span>{label}</span>;
   return (
     <Link href={href} className="text-primary hover:underline">
-      {SYNC_DOCUMENT_TYPE_LABELS[flag.docType]}{" "}
-      {flag.docRef ? <span className="font-mono">{flag.docRef}</span> : null}
+      {label}
     </Link>
   );
 }
@@ -76,9 +81,13 @@ const columns: ColumnDef<SyncFlagDto>[] = [
     id: "kind",
     header: "Flag",
     cell: ({ row }) => (
-      <span className="flex max-w-md flex-col">
+      <span className="flex max-w-md min-w-48 flex-col">
         <span className="font-medium">{SYNC_FLAG_KIND_LABELS[row.original.kind]}</span>
-        <span className="text-sm break-words text-muted-foreground">{row.original.message}</span>
+        {/* The message only says more when it is not the kind's own words again. */}
+        {row.original.message.toLowerCase() !==
+        SYNC_FLAG_KIND_LABELS[row.original.kind].toLowerCase() ? (
+          <span className="text-sm break-words text-muted-foreground">{row.original.message}</span>
+        ) : null}
       </span>
     ),
     meta: {

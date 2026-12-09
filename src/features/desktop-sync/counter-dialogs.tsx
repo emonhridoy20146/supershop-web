@@ -494,8 +494,7 @@ function UploadExportBody({
     if (fileSizeProblem(file, EXPORT_MAX_BYTES)) {
       setCheck({
         ok: false,
-        problem:
-          `The file is larger than the ${EXPORT_MAX_BYTES / (1024 * 1024)} MB the server takes. A signed export cannot be split; ask support to upload it.`,
+        problem: `The file is larger than the ${EXPORT_MAX_BYTES / (1024 * 1024)} MB the server takes. A signed export cannot be split; ask support to upload it.`,
       });
       return;
     }

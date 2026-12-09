@@ -157,14 +157,14 @@ function useColumns(now: Date, onOpen: Open): ColumnDef<TerminalSyncDto>[] {
         id: "counter",
         header: "Counter",
         cell: ({ row }) => (
-          <span className="flex flex-col">
-            <span className="font-medium">
-              <span className="font-mono">
-                {row.original.branch.code}-{row.original.code}
-              </span>{" "}
-              · {row.original.name}
+          <span className="flex min-w-0 flex-col">
+            <span className="font-mono font-medium whitespace-nowrap">
+              {row.original.branch.code}-{row.original.code}
             </span>
-            <span className="text-xs text-muted-foreground">{row.original.branch.name}</span>
+            <span className="truncate text-sm">{row.original.name}</span>
+            <span className="truncate text-xs text-muted-foreground">
+              {row.original.branch.name}
+            </span>
           </span>
         ),
         meta: { label: "Counter", csv: (counter) => counterTitle(counter) },
