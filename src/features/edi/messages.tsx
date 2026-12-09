@@ -174,6 +174,11 @@ export function EdiMessagesTable({
       exportName={exportName}
       toolbar={
         <FilterBar
+          search={{
+            value: state.q,
+            onChange: (q) => update({ q }),
+            placeholder: "Search reference or document number",
+          }}
           filters={[
             {
               key: "direction",
@@ -223,7 +228,7 @@ export function EdiMessagesTable({
           title={screen.filtered ? "No messages match" : "No EDI messages yet"}
           description={
             screen.filtered
-              ? "Try another direction, document or status."
+              ? "Try another direction, document or status, or clear the search."
               : "Orders sent to EDI suppliers and the documents they send back show here."
           }
         />

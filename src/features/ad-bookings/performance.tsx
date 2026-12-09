@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { RequestOptions } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { useAdPerformance } from "./api";
 import { adUnitsText, clickThroughText, guaranteeView, playedText } from "./bills-model";
@@ -113,7 +114,7 @@ function PerformanceBody({ performance }: { performance: AdPerformanceDto }) {
           : ". A view counts when the shop showed the product to a shopper."}
       </p>
       <section aria-label="Delivery" className="flex flex-col gap-2">
-        <dl className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+        <dl className={cn("grid grid-cols-2 gap-2", plays ? "xl:grid-cols-4" : "xl:grid-cols-5")}>
           <Tile label={unitLabel}>{count(performance.delivered)}</Tile>
           <Tile
             label="Delivered so far"
@@ -130,6 +131,12 @@ function PerformanceBody({ performance }: { performance: AdPerformanceDto }) {
             </>
           ) : (
             <>
+              <Tile
+                label="Excluded (repeat views)"
+                hint="Shown again to the same shopper soon after; not counted or billed"
+              >
+                {count(performance.excluded)}
+              </Tile>
               <Tile label="Taps">{count(performance.clicks)}</Tile>
               <Tile label="Tap-through" hint="Taps as a share of views">
                 {clickThroughText(performance.clickThroughBp)}
@@ -175,7 +182,12 @@ function PerformanceBody({ performance }: { performance: AdPerformanceDto }) {
                   <TableRow>
                     <TableHead>Day</TableHead>
                     <TableHead className="text-right">{unitLabel}</TableHead>
-                    {plays ? null : <TableHead className="text-right">Taps</TableHead>}
+                    {plays ? null : (
+                      <>
+                        <TableHead className="text-right">Excluded</TableHead>
+                        <TableHead className="text-right">Taps</TableHead>
+                      </>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -184,9 +196,14 @@ function PerformanceBody({ performance }: { performance: AdPerformanceDto }) {
                       <TableCell>{formatDate(day.date)}</TableCell>
                       <TableCell className="text-right tabular-nums">{count(day.units)}</TableCell>
                       {plays ? null : (
-                        <TableCell className="text-right tabular-nums">
-                          {count(day.clicks)}
-                        </TableCell>
+                        <>
+                          <TableCell className="text-right tabular-nums">
+                            {count(day.excluded)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {count(day.clicks)}
+                          </TableCell>
+                        </>
                       )}
                     </TableRow>
                   ))}
@@ -205,7 +222,12 @@ function PerformanceBody({ performance }: { performance: AdPerformanceDto }) {
                   <TableRow>
                     <TableHead>Branch</TableHead>
                     <TableHead className="text-right">{unitLabel}</TableHead>
-                    {plays ? null : <TableHead className="text-right">Taps</TableHead>}
+                    {plays ? null : (
+                      <>
+                        <TableHead className="text-right">Excluded</TableHead>
+                        <TableHead className="text-right">Taps</TableHead>
+                      </>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -214,9 +236,14 @@ function PerformanceBody({ performance }: { performance: AdPerformanceDto }) {
                       <TableCell>{row.branch.name}</TableCell>
                       <TableCell className="text-right tabular-nums">{count(row.units)}</TableCell>
                       {plays ? null : (
-                        <TableCell className="text-right tabular-nums">
-                          {count(row.clicks)}
-                        </TableCell>
+                        <>
+                          <TableCell className="text-right tabular-nums">
+                            {count(row.excluded)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {count(row.clicks)}
+                          </TableCell>
+                        </>
                       )}
                     </TableRow>
                   ))}

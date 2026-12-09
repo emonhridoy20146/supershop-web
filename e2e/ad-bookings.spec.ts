@@ -151,6 +151,10 @@ test("a sponsored product shows, marked, in the shop's search until cancelled", 
   await pick(page, "ab-product", card.name);
   await expect(page.getByRole("list", { name: "Sponsored products" })).toContainText(card.name);
   await page.getByLabel("Search words").fill(word);
+  // Search results only: a view counts once per visitor, booking and product (D-227), so a home
+  // page showing the same product first would make the search view a repeat whose tap is ignored.
+  await page.getByLabel("Category pages").uncheck();
+  await page.getByLabel("Home page").uncheck();
   const id = await saveAndBook(page);
 
   try {

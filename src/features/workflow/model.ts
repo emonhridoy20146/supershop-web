@@ -612,6 +612,8 @@ export const DOC_REF_ROUTES: Readonly<Record<DocRefType, string>> = {
   supplier: "/suppliers",
   product: "/products",
   task: "/tasks",
+  // INT-17 (D-227): a floor task raised from a shelf camera links to the picture it came from.
+  shelf_capture: "/inventory/shelf-cameras/pictures",
 };
 
 export const docLink = (refType: DocRefType, refId: string) =>

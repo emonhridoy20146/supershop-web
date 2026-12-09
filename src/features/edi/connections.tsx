@@ -191,6 +191,11 @@ export function EdiConnectionsList() {
         exportName="edi-connections"
         toolbar={
           <FilterBar
+            search={{
+              value: state.q,
+              onChange: (q) => update({ q }),
+              placeholder: "Search supplier or partner id",
+            }}
             filters={[
               {
                 key: "status",

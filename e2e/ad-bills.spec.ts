@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { StoreSponsoredItemDto } from "@supershop/shared";
-import { portalSignIn, requirePassword, signIn, uuidv7 } from "./helpers";
+import { apiOf, portalSignIn, requirePassword, signIn, uuidv7 } from "./helpers";
 import { sponsoredSetup } from "./sponsored-setup";
 import { FIRST_LOAD_MS, LONG_TEST_MS, ROUND_TRIP_MS } from "./online-payment-flow";
 
 /**
  * Task 7.E20 part 3 (ADS-02, D-225): a sponsored-product booking priced per 1,000 views is
- * shown twice and tapped once in the shop. Its page shows the proof of play against the promise
+ * shown twice to the same shopper and tapped once in the shop; the second showing is a repeat
+ * within the window and is excluded, not counted or billed (D-227). Its page shows the proof of play against the promise
  * and what is not billed yet; the supplier is billed (a tax invoice with its PDF), a second bill
  * with nothing new is refused, and the bill is cancelled. The supplier's portal user sees the
  * ad, its proof of play and the bill.
@@ -32,6 +33,25 @@ const BOOKING_CANCEL = "End of the test";
  * not. https://regex101.com/?regex=%5C%2Fsupplier%5C%2Fchange-password&testString=%2Fsupplier%2Fchange-password
  */
 const CHANGE_PASSWORD = /\/supplier\/change-password/u;
+
+const REGISTER_PAGE = 100;
+
+/** The register page (of REGISTER_PAGE rows, same order as the screen) that lists a document. */
+async function pageHolding(
+  api: ReturnType<typeof apiOf>,
+  query: string,
+  documentNumber: string,
+): Promise<number> {
+  const fetchPage = async (page: number): Promise<number> => {
+    const batch = await api.get<{ documentNumber: string }[]>(
+      `/vat/sales-register?${query}&page=${page}`,
+    );
+    if (batch.some((row) => row.documentNumber === documentNumber)) return page;
+    if (batch.length < REGISTER_PAGE) throw new Error(`${documentNumber} is not in the register`);
+    return fetchPage(page + 1);
+  };
+  return fetchPage(1);
+}
 
 const stamp = () => Date.now().toString(BASE36).toLowerCase().slice(-CODE_CHARS);
 const dhakaToday = () =>
@@ -101,7 +121,8 @@ test("a booked ad's proof of play is billed to the supplier, cancelled, and seen
   await api.post(`/ad-bookings/${booking.id}/confirm`, { note: null });
 
   try {
-    // The shop serves it twice for its word; one of those views is tapped.
+    // The shop serves it twice for its word to the same visitor (this test's network address):
+    // the first view counts and is tapped, the second is a repeat and is excluded (D-227).
     const served = `/store/sponsored?branchId=${shop.id}&slot=search&q=${word}`;
     const [first] = await api.get<StoreSponsoredItemDto[]>(served);
     await api.get<StoreSponsoredItemDto[]>(served);
@@ -110,21 +131,23 @@ test("a booked ad's proof of play is billed to the supplier, cancelled, and seen
       clicks: [{ impressionId: first.impressionId, occurredAt: new Date().toISOString() }],
     });
 
-    // Proof of play: two views against the hundred promised, one tap, ৳2.00 not billed yet.
+    // Proof of play: one view against the hundred promised, one repeat excluded, one tap,
+    // ৳1.00 not billed yet.
     await page.goto(`${BOOKINGS}/${booking.id}?tab=performance`);
     const proof = page.getByRole("tabpanel");
     const delivery = proof.getByRole("region", { name: "Delivery" });
     await expect(delivery.getByText("Views served")).toBeVisible({ timeout: FIRST_LOAD_MS });
-    await expect(delivery.getByText("2 views")).toBeVisible();
-    await expect(delivery.getByText("2% of 100 views promised")).toBeVisible();
-    await expect(delivery.getByText("50%")).toBeVisible();
+    await expect(delivery.getByText("1 view", { exact: true })).toBeVisible();
+    await expect(delivery.getByText("1% of 100 views promised")).toBeVisible();
+    await expect(delivery.getByText("Excluded (repeat views)").locator("..")).toContainText("1");
+    await expect(delivery.getByText("100%", { exact: true })).toBeVisible();
     const charge = proof.getByRole("region", { name: "Charge" });
-    await expect(charge.getByText("৳2.00").first()).toBeVisible();
+    await expect(charge.getByText("৳1.00").first()).toBeVisible();
     await expect(proof.getByRole("table", { name: "Delivered by branch" })).toContainText(
       shop.name,
     );
 
-    // Bill it: a tax invoice for ৳2.00 before VAT, with its PDF.
+    // Bill it: a tax invoice for ৳1.00 before VAT, with its PDF.
     await page.getByRole("button", { name: "Bill it" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Not billed yet, up to today")).toBeVisible({
@@ -136,11 +159,22 @@ test("a booked ad's proof of play is billed to the supplier, cancelled, and seen
       timeout: ROUND_TRIP_MS,
     });
     await expect(page.getByText("Issued").first()).toBeVisible({ timeout: FIRST_LOAD_MS });
-    await expect(page.getByText("2 views (delivered 0 to 2)")).toBeVisible();
+    await expect(page.getByText("1 view (delivered 0 to 1)")).toBeVisible();
     await expect(page.getByText("December views")).toBeVisible();
     const billUrl = page.url();
     const billNumber = (await page.getByRole("heading", { level: 1 }).innerText()).split(" · ")[0];
     if (!billNumber) throw new Error("The bill page has no number");
+
+    // The VAT sales register lists the bill as an ad bill; its number opens the bill (D-227).
+    // Today's register holds every e2e sale, and sorts by date only: find the bill's page first.
+    const registerQuery = `branchId=${shop.id}&from=${today}&to=${today}&sort=businessDate&pageSize=${REGISTER_PAGE}`;
+    const registerPage = await pageHolding(api, registerQuery, billNumber);
+    await page.goto(`/vat/sales?${registerQuery}&page=${registerPage}`);
+    const registerRow = page.getByRole("row").filter({ hasText: billNumber });
+    await expect(registerRow.first()).toContainText("Ad bill", { timeout: FIRST_LOAD_MS });
+    await registerRow.first().getByRole("link", { name: billNumber }).click();
+    await page.waitForURL(billUrl, { timeout: FIRST_LOAD_MS });
+    await expect(page.getByText("Issued").first()).toBeVisible({ timeout: FIRST_LOAD_MS });
     const pdf = page.waitForResponse(
       (response) => response.url().endsWith("/pdf") && response.request().method() === "GET",
     );
@@ -184,9 +218,9 @@ test("a booked ad's proof of play is billed to the supplier, cancelled, and seen
     await expect(portal.getByRole("heading", { name: "Proof of play" })).toBeVisible({
       timeout: FIRST_LOAD_MS,
     });
-    await expect(portal.getByRole("region", { name: "Delivery" }).getByText("2 views")).toBeVisible(
-      { timeout: FIRST_LOAD_MS },
-    );
+    await expect(
+      portal.getByRole("region", { name: "Delivery" }).getByText("1 view", { exact: true }),
+    ).toBeVisible({ timeout: FIRST_LOAD_MS });
     const bills = portal.getByRole("region", { name: "Bills for this ad" });
     await expect(bills.getByText(billNumber).first()).toBeVisible({ timeout: FIRST_LOAD_MS });
     await expect(bills.getByText("Cancelled").first()).toBeVisible();

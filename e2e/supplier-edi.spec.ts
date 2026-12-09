@@ -221,6 +221,17 @@ test("supplier EDI: connect, order out, documents in, resend, new key, switch of
     timeout: FIRST_LOAD_MS,
   });
   await expect(viewer.page.getByRole("link", { name: "Connect a supplier" })).toHaveCount(0);
+  // Search finds the connection by supplier name, and the despatch advice by its number.
+  await viewer.page.getByPlaceholder("Search supplier or partner id").fill(supplier.name);
+  await expect(viewer.page.getByRole("row").filter({ hasText: supplier.name }).first()).toBeVisible(
+    { timeout: FIRST_LOAD_MS },
+  );
+  await viewer.page.goto("/purchasing/edi/messages");
+  await viewer.page.getByPlaceholder("Search reference or document number").fill(`D-${stamp}`);
+  const found = viewer.page.getByRole("table", { name: "EDI messages" }).getByRole("row");
+  await expect(found.filter({ hasText: supplier.name }).first()).toBeVisible({
+    timeout: FIRST_LOAD_MS,
+  });
   await viewer.page.goto(`${new URL(connectionUrl).pathname}?tab=settings`);
   await expect(viewer.page.getByText("Read only")).toBeVisible({ timeout: FIRST_LOAD_MS });
 });

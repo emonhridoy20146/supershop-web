@@ -24,6 +24,7 @@ import { api } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 import { formatDate } from "@/lib/format";
 import { currentMonth, monthDates, rateLabel, vatKeys } from "./api";
+import { registerDocumentHref, registerRowNote } from "./register-model";
 
 /** The register's totals, which the list adds to its paging meta. */
 export function registerTotals(meta: object | undefined): VatRegisterTotalsDto | null {
@@ -72,6 +73,12 @@ const amountColumns = <
   },
 ];
 
+function RowNote({ row }: { row: SalesRegisterRowDto }) {
+  const note = registerRowNote(row);
+  if (!note) return null;
+  return <Badge tone={row.kind === "return" ? "warning" : "info"}>{note}</Badge>;
+}
+
 const salesColumns: ColumnDef<SalesRegisterRowDto>[] = [
   {
     id: "date",
@@ -86,22 +93,18 @@ const salesColumns: ColumnDef<SalesRegisterRowDto>[] = [
     header: "Invoice",
     cell: ({ row }) => (
       <span className="flex flex-wrap items-center gap-1">
-        <Link
-          href={
-            row.original.kind === "sale"
-              ? `/sales/${row.original.documentId}`
-              : `/sales/returns/${row.original.documentId}`
-          }
-          className="font-mono hover:underline"
-        >
+        <Link href={registerDocumentHref(row.original)} className="font-mono hover:underline">
           {row.original.documentNumber}
         </Link>
-        {row.original.kind === "return" ? <Badge tone="warning">Return</Badge> : null}
+        <RowNote row={row.original} />
       </span>
     ),
     meta: {
       label: "Invoice",
-      csv: (row) => `${row.documentNumber}${row.kind === "return" ? " (return)" : ""}`,
+      csv: (row) => {
+        const note = registerRowNote(row);
+        return note ? `${row.documentNumber} (${note.toLowerCase()})` : row.documentNumber;
+      },
     },
   },
   {
