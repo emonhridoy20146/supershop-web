@@ -6,9 +6,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Money } from "@/components/money";
 import { EmptyState, ErrorState } from "@/components/states";
-import { Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import type { StoreCategory } from "./model";
+import { ProductCardSkeleton } from "./product-card";
 
 /** 05 §10: category chips under the header, scrolling sideways on a phone. */
 export function CategoryNav({
@@ -81,12 +81,7 @@ export function ProductGrid({
     return (
       <div className={grid} role="status" aria-busy="true" aria-label="Loading products">
         {Array.from({ length: 10 }, (_, index) => (
-          <div key={index} className="flex flex-col gap-2 rounded-lg border bg-card p-3">
-            <Skeleton className="aspect-square w-full" />
-            <Skeleton className="h-4 w-4/5" />
-            <Skeleton className="h-3 w-1/2" />
-            <Skeleton className="h-10 w-full" />
-          </div>
+          <ProductCardSkeleton key={index} />
         ))}
       </div>
     );

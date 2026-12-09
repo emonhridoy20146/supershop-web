@@ -22,7 +22,7 @@ import {
 } from "./api";
 import { CartBar, CategoryNav, ProductGrid } from "./browse";
 import { itemOfCard, itemOfProduct, savingLabel, sponsoredQueryOf } from "./model";
-import { ProductCard, QtyStepper } from "./product-card";
+import { ProductCard, ProductCardSkeleton, QtyStepper } from "./product-card";
 import { SponsoredProducts } from "./sponsored";
 import { useStore } from "./store-state";
 import { Money } from "@/components/money";
@@ -583,11 +583,21 @@ function HomeSections() {
   const store = useStore();
   const home = useStoreHome(store.branch?.id ?? null, store.customer !== null);
   if (home.isPending)
+    // Shaped like one ProductRow, so the products below do not move when it arrives (05 §11).
     return (
-      <div className="flex gap-3 overflow-hidden" aria-busy="true" aria-label="Loading suggestions">
-        {Array.from({ length: ROW_SKELETONS }, (_, index) => (
-          <Skeleton key={index} className="h-56 w-40 shrink-0 sm:w-48" />
-        ))}
+      <div
+        className="flex min-w-0 flex-col gap-2"
+        aria-busy="true"
+        aria-label="Loading suggestions"
+      >
+        <Skeleton className="h-7 w-48" />
+        <div className="-mx-4 flex gap-3 overflow-hidden px-4 pb-1">
+          {Array.from({ length: ROW_SKELETONS }, (_, index) => (
+            <div key={index} className="w-40 shrink-0 sm:w-48">
+              <ProductCardSkeleton />
+            </div>
+          ))}
+        </div>
       </div>
     );
   if (home.isError)

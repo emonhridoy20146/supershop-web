@@ -3,12 +3,10 @@
 import {
   labelIssues,
   paisa,
-  SETTING_DEFINITIONS,
   type GoodsReceiptDto,
   type GoodsReceiptLineDto,
   type LabelCheckDto,
   type ProductDto,
-  type SettingDto,
   type VariantDto,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,26 +58,6 @@ export function useLabelChecks(receiptId: string) {
   });
 }
 
-/** The receiving rules that apply at the receipt's branch; their defaults when not readable. */
-function useReceivingRules(branchId: string) {
-  const { can } = useSession();
-  const settings = useQuery({
-    queryKey: queryKeys.settings(branchId),
-    queryFn: () => api.get<SettingDto[]>("/settings", { query: { branchId } }),
-    enabled: can("settings.view"),
-    staleTime: 60_000,
-  });
-  const value = <K extends keyof typeof SETTING_DEFINITIONS>(key: K) =>
-    settings.data?.find((setting) => setting.key === key)?.value ??
-    SETTING_DEFINITIONS[key].defaultValue;
-  return {
-    required: value("purchasing.labelCheckRequired") === true,
-    onFailure: value("purchasing.labelNonCompliance") === "block" ? "block" : "quarantine",
-    minDaysToExpiry: Number(value("purchasing.minDaysToExpiry")),
-    canSee: can("settings.view"),
-  } as const;
-}
-
 function LabelStateBadge({ check }: { check: LabelCheckDto | undefined }) {
   const state = labelStateOf(check);
   if (state === "unchecked")
@@ -109,7 +87,8 @@ function LabelStateBadge({ check }: { check: LabelCheckDto | undefined }) {
 export function LabelChecksPanel({ receipt }: { receipt: GoodsReceiptDto }) {
   const { can } = useSession();
   const checks = useLabelChecks(receipt.id);
-  const rules = useReceivingRules(receipt.branch.id);
+  // D-234: the receipt carries the rules in force at its branch, for staff without settings.view.
+  const rules = receipt.receivingRules;
   const [checking, setChecking] = useState<GoodsReceiptLineDto | null>(null);
   const draft = receipt.status === "draft";
   const editable = draft && can("grn.create");
@@ -129,14 +108,14 @@ export function LabelChecksPanel({ receipt }: { receipt: GoodsReceiptDto }) {
             summary.withIssues > 0 ? ` · ${summary.withIssues} with problems` : ""
           }`}
         >
-          {rules.required
+          {rules.labelCheckRequired
             ? "Every line's label must be checked before the receipt is posted. "
             : "Checking labels is optional here, but problems found are acted on at posting. "}
-          {rules.onFailure === "block"
+          {rules.onNonCompliance === "block"
             ? "A line with a label problem stops the posting until it is fixed or removed."
             : "Goods with a label problem are posted into quarantine for a quality check."}{" "}
           Goods expiring within {rules.minDaysToExpiry} days count as short-dated.
-          {rules.canSee ? (
+          {can("settings.view") ? (
             <>
               {" "}
               <Link href="/settings/rules#rules-purchasing" className="underline">

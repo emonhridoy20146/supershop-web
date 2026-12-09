@@ -17,7 +17,11 @@ export function StoreFrame({ children }: { children: ReactNode }) {
         <Suspense fallback={<HeaderFallback />}>
           <Header />
         </Suspense>
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6">{children}</main>
+        {/* At least a screen tall: the footer starts below the fold, so content arriving never
+            pushes a visible footer away (05 §11, CLS). */}
+        <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-1 flex-col px-4 py-6">
+          {children}
+        </main>
         <Footer />
       </div>
     </StoreProvider>

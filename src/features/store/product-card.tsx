@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Money } from "@/components/money";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { nextQty, qtyLabel, qtyStep, savingLabel, type StoreItem } from "./model";
 
@@ -174,5 +175,26 @@ export function ProductCard({
         </div>
       </div>
     </article>
+  );
+}
+
+/**
+ * A loading card with the real card's blocks and heights (05 §11: no layout shift when the
+ * products arrive): square picture, two lines of name, unit, price and the Add button.
+ */
+export function ProductCardSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground"
+    >
+      <Skeleton className="aspect-square w-full rounded-none" />
+      <div className="flex flex-1 flex-col gap-1 p-3">
+        <Skeleton className="h-9 w-4/5" />
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="mt-1 h-6 w-1/3" />
+        <Skeleton className="mt-2 h-11 w-full sm:h-9" />
+      </div>
+    </div>
   );
 }
