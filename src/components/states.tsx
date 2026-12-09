@@ -38,6 +38,17 @@ export function EmptyState({
   );
 }
 
+const HTTP_NOT_FOUND = 404;
+const HTTP_UNAVAILABLE = 503;
+
+function headingOf(error: ApiError | null, forbidden: boolean, networkRefused: boolean): string {
+  if (networkRefused) return "This network is not allowed";
+  if (forbidden) return "You do not have access to this";
+  if (error?.status === HTTP_NOT_FOUND) return "Not found";
+  if (error?.status === HTTP_UNAVAILABLE) return "Temporarily unavailable";
+  return "Something went wrong";
+}
+
 /** Error: what went wrong in plain words, a retry button, and the request id (05 §7). */
 export function ErrorState({
   error,
@@ -51,15 +62,11 @@ export function ErrorState({
   className?: string;
 }) {
   const apiError = error instanceof ApiError ? error : null;
-  const forbidden = apiError?.status === 403;
-  const Icon = forbidden ? Lock : AlertTriangle;
-  const heading =
-    title ??
-    (forbidden
-      ? "You do not have access to this"
-      : apiError?.status === 404
-        ? "Not found"
-        : "Something went wrong");
+  // 06 §12a: refused for the network, not the person; trying again from the office network works.
+  const networkRefused = apiError?.rule === "IP_NOT_ALLOWED";
+  const forbidden = apiError?.status === 403 && !networkRefused;
+  const Icon = forbidden || networkRefused ? Lock : AlertTriangle;
+  const heading = title ?? headingOf(apiError, forbidden, networkRefused);
   const message =
     apiError?.message ?? "The page could not be loaded. Check the connection and try again.";
   return (

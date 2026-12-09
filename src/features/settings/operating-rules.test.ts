@@ -11,6 +11,7 @@ import {
 } from "./operating-rules";
 import { configSummary } from "./config-fields";
 import { geofenceOf, roleNames, sendWindowText } from "./structured-settings";
+import { IP_ALLOWLIST_ERROR, ROLE_LIFETIMES_ERROR } from "./access-rules-model";
 
 describe("kindOf", () => {
   it("picks the editor from the key and default value", () => {
@@ -524,6 +525,8 @@ describe("sign-in security and due reminders (AUTH-03, CRD-08, D-228)", () => {
         "security.staffSecondFactorRoles",
         "security.totpRequiredRoles",
         "security.healthThresholds",
+        "security.backOfficeIpAllowList",
+        "security.roleSessionLifetimes",
       ]),
     );
     values.forEach(([key, definition]) =>
@@ -554,6 +557,25 @@ describe("sign-in security and due reminders (AUTH-03, CRD-08, D-228)", () => {
         SETTING_DEFINITIONS["security.smsSecondFactorFallback"].defaultValue,
       ),
     ).toBe("boolean");
+  });
+
+  it("edits the network allow-list and the role sign-in lifetimes (06 §12a, D-232)", () => {
+    const allowList = SETTING_DEFINITIONS["security.backOfficeIpAllowList"].defaultValue;
+    expect(kindOf("security.backOfficeIpAllowList", allowList)).toBe("ipAllowList");
+    const lifetimes = SETTING_DEFINITIONS["security.roleSessionLifetimes"].defaultValue;
+    expect(kindOf("security.roleSessionLifetimes", lifetimes)).toBe("roleLifetimes");
+    const on = { enabled: true, ranges: [], clients: ["web"] };
+    expect(
+      parseSettingInput("security.backOfficeIpAllowList", "ipAllowList", "", null, on),
+    ).toEqual({ error: IP_ALLOWLIST_ERROR });
+    const twice = [...lifetimes, lifetimes[0]];
+    expect(
+      parseSettingInput("security.roleSessionLifetimes", "roleLifetimes", "", null, twice),
+    ).toEqual({ error: ROLE_LIFETIMES_ERROR });
+    const tooShort = [{ role: "owner", idleMinutes: 1, absoluteMinutes: 60 }];
+    expect(
+      parseSettingInput("security.roleSessionLifetimes", "roleLifetimes", "", null, tooShort),
+    ).toEqual({ error: ROLE_LIFETIMES_ERROR });
   });
 
   it("picks the role list and the reminder fields, and words them", () => {

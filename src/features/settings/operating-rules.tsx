@@ -74,6 +74,14 @@ import {
 import { CONFIG_ERRORS, CONFIG_SETTINGS, configSummary, type ConfigKind } from "./config-fields";
 import { TicketSlaEditor } from "./ticket-sla";
 import { TICKET_SLA_ERROR, ticketSlaSummary } from "./ticket-sla-model";
+import {
+  IP_ALLOWLIST_ERROR,
+  ipAllowListSummary,
+  ROLE_LIFETIMES_ERROR,
+  roleLifetimesSummary,
+  type IpAllowList,
+  type RoleLifetime,
+} from "./access-rules-model";
 import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
 import { PAY_LINK_CHANNEL_LABELS } from "@/features/orders/pay-link-model";
 import { api } from "@/lib/api";
@@ -86,6 +94,14 @@ import { queryKeys } from "@/lib/query";
  */
 const loadEditors = () => import("./structured-settings");
 const editorLoading = () => <Skeleton className="h-10 w-full" />;
+// 06 §12a editors load with the setting that uses them (05 §11).
+const IpAllowListEditor = dynamic(async () => (await import("./access-rules")).IpAllowListEditor, {
+  loading: editorLoading,
+});
+const RoleLifetimesEditor = dynamic(
+  async () => (await import("./access-rules")).RoleLifetimesEditor,
+  { loading: editorLoading },
+);
 const AccountsEditor = dynamic(() => loadEditors().then((m) => m.AccountsEditor), {
   loading: editorLoading,
 });
@@ -218,7 +234,7 @@ export const GROUP_LABELS: Readonly<Record<SettingGroup, { title: string; descri
     security: {
       title: "Sign-in security",
       description:
-        "Which staff roles confirm a sign-in with a code by SMS or must use an authenticator app, how long a confirmed device is remembered, and when the system health page warns.",
+        "Which staff roles confirm a sign-in with a code by SMS or must use an authenticator app, how long a confirmed device is remembered, which networks the back office works from, how long sign-ins last for some roles, and when the system health page warns.",
     },
     assistant: {
       title: "Staff AI assistant",
@@ -283,6 +299,8 @@ type Kind =
   | "pilotBranch"
   | "sendWindow"
   | "staffRoles"
+  | "ipAllowList"
+  | "roleLifetimes"
   | ConfigKind;
 
 /** Settings typed as paragraphs: receipt texts and the published online terms (ONL-34). */
@@ -416,6 +434,8 @@ export function kindOf(key: string, value: unknown): Kind {
   if (key === "online.whatsappIntakeBranchId") return "intakeBranch";
   if (key === "inventory.shelfCameraPilotBranchId") return "pilotBranch";
   if (key === "sms.promoSendWindow") return "sendWindow";
+  if (key === "security.backOfficeIpAllowList") return "ipAllowList";
+  if (key === "security.roleSessionLifetimes") return "roleLifetimes";
   if (key in ROLE_LIST_SETTINGS) return "staffRoles";
   const config = CONFIG_SETTINGS[key];
   if (config) return config;
@@ -462,6 +482,8 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "coldDispatch",
   "productionPlanning",
   "ticketSla",
+  "ipAllowList",
+  "roleLifetimes",
   "gateways",
   "qrMerchant",
   "couriers",
@@ -651,6 +673,8 @@ export function parseSettingInput(
     if (kind === "productionPlanning")
       return { error: "1 to 12 weeks, and a margin of 0 to 100 %" };
     if (kind === "ticketSla") return { error: TICKET_SLA_ERROR };
+    if (kind === "ipAllowList") return { error: IP_ALLOWLIST_ERROR };
+    if (kind === "roleLifetimes") return { error: ROLE_LIFETIMES_ERROR };
     if (kind === "sendWindow")
       return { error: "Choose both times; the window ends after it starts, on the same day" };
     if (isConfigKind(kind)) return { error: CONFIG_ERRORS[kind] };
@@ -736,6 +760,8 @@ function show(setting: SettingDto, value: unknown) {
     return `Critical beyond ${formatTemperature(config.criticalMarginDeci)} · escalate after ${config.escalateAfterMinutes} min · ${config.missedLogGraceMinutes} min grace`;
   }
   if (kind === "ticketSla") return ticketSlaSummary(value as TicketSla);
+  if (kind === "ipAllowList") return ipAllowListSummary(value as IpAllowList);
+  if (kind === "roleLifetimes") return roleLifetimesSummary(value as RoleLifetime[]);
   if (kind === "sendWindow") return sendWindowText(value as SendWindow);
   if (kind === "productionPlanning") {
     const config = value as ProductionPlanningConfig;
@@ -1074,6 +1100,26 @@ function SettingRow({
               <ColdMonitoringEditor
                 id={id}
                 value={structured as ColdMonitoringConfig}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "ipAllowList" ? (
+              <IpAllowListEditor
+                id={id}
+                value={structured as IpAllowList}
+                onChange={(value) => {
+                  setError(null);
+                  setStructured(value);
+                }}
+                disabled={!editable}
+              />
+            ) : kind === "roleLifetimes" ? (
+              <RoleLifetimesEditor
+                id={id}
+                value={structured as RoleLifetime[]}
                 onChange={(value) => {
                   setError(null);
                   setStructured(value);
