@@ -255,6 +255,9 @@ export async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
+/** The category every `productWithStock` product goes in. */
+const E2E_CATEGORY = "E2E grocery";
+
 /**
  * A sellable product with stock at the first branch; returns its barcode. `locationId` receives
  * the goods into that location (default: the branch's receiving location).
@@ -276,10 +279,14 @@ export async function productWithStock(
   branch = me.branches[0]?.id ?? null;
   const units = await api.get<{ id: string; code: string }[]>("/units?pageSize=100");
   const unit = units.find((entry) => entry.code === "pc") ?? units[0];
-  let [category] = await api.get<{ id: string }[]>("/categories?pageSize=1");
+  // A category of the suite's own: the first one by name can be another spec's, e.g. one with a
+  // small open-to-buy budget (otb-allocations) that would hold a large purchase order.
+  let [category] = await api.get<{ id: string }[]>(
+    `/categories?pageSize=1&status=active&q=${encodeURIComponent(E2E_CATEGORY)}`,
+  );
   category ??= await api.post<{ id: string }>("/categories", {
     id: uuidv7(),
-    name: `E2E grocery ${Date.now()}`,
+    name: E2E_CATEGORY,
   });
   let suppliers = await api.get<{ id: string }[]>("/suppliers?pageSize=1&status=active");
   if (suppliers.length === 0) {
