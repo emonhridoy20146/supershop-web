@@ -20,7 +20,8 @@ export type ConfigKind =
   | "darkStoreSla"
   | "courierRisk"
   | "dueReminders"
-  | "healthThresholds";
+  | "healthThresholds"
+  | "dataRetention";
 
 export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
   "inventory.forecasting": "forecasting",
@@ -30,6 +31,7 @@ export const CONFIG_SETTINGS: Readonly<Record<string, ConfigKind>> = {
   "online.courierRiskCheck": "courierRisk",
   "credit.dueReminders": "dueReminders",
   "security.healthThresholds": "healthThresholds",
+  "security.dataRetention": "dataRetention",
 };
 
 export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>> = {
@@ -119,6 +121,29 @@ export const CONFIG_FIELDS: Readonly<Record<ConfigKind, readonly ConfigField[]>>
       kind: "int",
     },
   ],
+  dataRetention: [
+    {
+      key: "securityRecordsDays",
+      label: "Ended sign-ins, used codes and expired devices kept for (days)",
+      kind: "int",
+    },
+    {
+      key: "operationalLogMonths",
+      label: "Job runs, webhook deliveries, imports and notifications kept for (months)",
+      kind: "int",
+    },
+    {
+      key: "messageContentMonths",
+      label: "Text and address of sent messages kept for (months)",
+      kind: "int",
+    },
+    { key: "abandonedCartDays", label: "Abandoned carts kept for (days)", kind: "int" },
+    {
+      key: "archiveAfterMonths",
+      label: "Move a month to archive storage after (months)",
+      kind: "int",
+    },
+  ],
 };
 
 export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
@@ -132,6 +157,8 @@ export const CONFIG_ERRORS: Readonly<Record<ConfigKind, string>> = {
   dueReminders: "0–30 days before the due date, and a repeat every 0–30 days",
   healthThresholds:
     "A till offline after 1–1,440 minutes, behind after 5–10,080 minutes; a backup 1–168 hours old, a restore test 1–365 days old, jobs silent 2–1,440 minutes",
+  dataRetention:
+    "Sign-in records 30–3,650 days, logs 3–120 months, message text 6–144 months, carts 7–365 days, archive after 13–240 months",
 };
 
 type ConfigValue = Readonly<Record<string, number | boolean>>;
@@ -227,6 +254,8 @@ export function configSummary(kind: ConfigKind, value: ConfigValue): string {
       : "Off";
   if (kind === "healthThresholds")
     return `Till offline after ${number("terminalOfflineMinutes")} min · behind after ${number("syncStaleMinutes")} min · backup older than ${number("backupMaxAgeHours")} h · restore test older than ${number("restoreTestMaxAgeDays")} days · jobs silent ${number("workerSilentMinutes")} min`;
+  if (kind === "dataRetention")
+    return `Sign-in records ${number("securityRecordsDays")} days · logs ${number("operationalLogMonths")} months · message text ${number("messageContentMonths")} months · carts ${number("abandonedCartDays")} days · archive after ${number("archiveAfterMonths")} months · sales, stock, accounts and audit kept 12 years`;
   if (kind === "darkStoreSla")
     return `Pick within ${number("acceptMinutes")} min · pick in ${number("pickMinutes")} min · out in ${number("handoverMinutes")} min · slots start ${number("scheduledLeadMinutes")} min ahead`;
   return `On time ${percent("onTimeBp")} · fill ${percent("fillRateBp")} · quality ${percent("qualityBp")} · price ${percent("priceBp")} · claims ${percent("claimsBp")}`;

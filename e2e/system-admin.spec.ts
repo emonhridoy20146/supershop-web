@@ -6,7 +6,8 @@ import { apiOf, requirePassword, signIn } from "./helpers";
  * Task 8.2 web part (D-230). ADM-05: the system health page (the owner's alerts link to
  * /system/health) shows the overall level, the problems and each area; its thresholds sit on the
  * rules page. ADM-03: the data export page picks master tables and downloads a workbook or one
- * table as CSV, with a confirm before identity and bank numbers go out in full.
+ * table as CSV, with a confirm before identity and bank numbers go out in full. OPS-09 (8.2c): the
+ * data retention periods sit on the rules page too.
  */
 test.beforeEach(requirePassword);
 test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
@@ -26,6 +27,13 @@ const THRESHOLD_DEFAULTS = {
 const OFFLINE_LABEL = "A till is offline after (minutes unseen)";
 const THRESHOLD_ERROR =
   "A till offline after 1–1,440 minutes, behind after 5–10,080 minutes; a backup 1–168 hours old, a restore test 1–365 days old, jobs silent 2–1,440 minutes";
+const RETENTION_KEY = "security.dataRetention";
+const RECORDS_LABEL = "Ended sign-ins, used codes and expired devices kept for (days)";
+const RECORDS_DEFAULT_DAYS = 90;
+const RECORDS_TOO_SHORT_DAYS = 10;
+const RECORDS_SAVED_DAYS = 120;
+const RETENTION_ERROR =
+  "Sign-in records 30–3,650 days, logs 3–120 months, message text 6–144 months, carts 7–365 days, archive after 13–240 months";
 const HEALTH_AREAS = ["API", "Database", "Background jobs", "Backups", "Terminals"] as const;
 
 /**
@@ -111,6 +119,37 @@ test("the health warning thresholds on the rules page", async ({ page }) => {
     expect(saved?.value.terminalOfflineMinutes).toBe(OFFLINE_SAVED);
   } finally {
     await api.put("/settings/security.healthThresholds", { value: THRESHOLD_DEFAULTS });
+  }
+});
+
+test("the data retention periods on the rules page (OPS-09, D-235)", async ({ page }) => {
+  test.setTimeout(LONG_TEST_MS);
+  await signIn(page);
+  const api = apiOf(page, () => null);
+  const before = await api.get<{ key: string; value: unknown }[]>("/settings");
+  const original = before.find((setting) => setting.key === RETENTION_KEY)?.value;
+  try {
+    await page.goto("/settings/rules");
+    const row = page
+      .locator("#rules-security")
+      .getByRole("listitem")
+      .filter({ has: page.getByText("Data retention", { exact: true }) });
+    const records = row.getByLabel(RECORDS_LABEL);
+    await expect(records).toHaveValue(String(RECORDS_DEFAULT_DAYS), { timeout: FIRST_LOAD_MS });
+    await records.fill(String(RECORDS_TOO_SHORT_DAYS));
+    await row.getByRole("button", { name: "Save" }).click();
+    await expect(row.getByText(RETENTION_ERROR)).toBeVisible({ timeout: ROUND_TRIP_MS });
+    await records.fill(String(RECORDS_SAVED_DAYS));
+    await row.getByRole("button", { name: "Save" }).click();
+    await expect(row.getByRole("button", { name: "Save" })).toBeDisabled({
+      timeout: ROUND_TRIP_MS,
+    });
+    const settings =
+      await api.get<{ key: string; value: { securityRecordsDays: number } }[]>("/settings");
+    const saved = settings.find((setting) => setting.key === RETENTION_KEY);
+    expect(saved?.value.securityRecordsDays).toBe(RECORDS_SAVED_DAYS);
+  } finally {
+    await api.put(`/settings/${RETENTION_KEY}`, { value: original });
   }
 });
 

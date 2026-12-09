@@ -503,6 +503,7 @@ const STRUCTURED: ReadonlySet<Kind> = new Set([
   "courierRisk",
   "dueReminders",
   "healthThresholds",
+  "dataRetention",
   "sendWindow",
   "staffRoles",
 ]);

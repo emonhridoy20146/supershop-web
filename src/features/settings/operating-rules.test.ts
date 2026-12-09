@@ -551,6 +551,11 @@ describe("sign-in security and due reminders (AUTH-03, CRD-08, D-228)", () => {
     expect(configSummary("healthThresholds", thresholds)).toBe(
       "Till offline after 10 min · behind after 60 min · backup older than 26 h · restore test older than 35 days · jobs silent 10 min",
     );
+    const retention = SETTING_DEFINITIONS["security.dataRetention"].defaultValue;
+    expect(kindOf("security.dataRetention", retention)).toBe("dataRetention");
+    expect(configSummary("dataRetention", retention)).toBe(
+      "Sign-in records 90 days · logs 12 months · message text 24 months · carts 30 days · archive after 24 months · sales, stock, accounts and audit kept 12 years",
+    );
     expect(
       kindOf(
         "security.smsSecondFactorFallback",
