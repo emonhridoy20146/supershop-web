@@ -120,6 +120,10 @@ test("refund, settle and reconcile a gateway payment", async ({ page, browser })
     await expect(
       page.getByLabel("Totals of the lines").getByText("2", { exact: true }),
     ).toBeVisible();
+    // The paste says what it added beside the lines, not in a toast over the form's buttons.
+    await expect(
+      page.getByRole("status").filter({ hasText: "2 lines added; row 1 skipped" }),
+    ).toBeVisible();
 
     // A wrong net is caught before saving.
     await page.getByLabel("Net paid in").fill("1");

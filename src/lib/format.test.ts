@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatEta, formatPercent, formatRelative } from "./format";
+import {
+  formatDate,
+  formatDateTime,
+  formatEta,
+  formatPercent,
+  formatRelative,
+  pastedLinesText,
+} from "./format";
 
 describe("display formats (05 §8)", () => {
   it("shows dates and times in Asia/Dhaka", () => {
@@ -41,5 +48,19 @@ describe("formatEta", () => {
 
   it("gives any other time as a date and time", () => {
     expect(formatEta("2026-12-03T10:30:00.000Z")).toBe(formatDateTime("2026-12-03T10:30:00.000Z"));
+  });
+});
+
+describe("pastedLinesText", () => {
+  const PARCEL = { one: "parcel", other: "parcels" };
+  it("counts what was added, with the right word", () => {
+    expect(pastedLinesText(1, [], PARCEL)).toBe("1 parcel added");
+    expect(pastedLinesText(2, [], PARCEL)).toBe("2 parcels added");
+  });
+  it("names the rows it skipped", () => {
+    expect(pastedLinesText(2, [1], PARCEL)).toBe("2 parcels added; row 1 skipped");
+    expect(pastedLinesText(3, [1, 4], { one: "line", other: "lines" })).toBe(
+      "3 lines added; rows 1, 4 skipped",
+    );
   });
 });

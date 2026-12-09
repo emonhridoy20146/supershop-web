@@ -67,7 +67,7 @@ import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { fileSizeProblem } from "@/lib/file-limits";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, pastedLinesText } from "@/lib/format";
 import { api } from "@/lib/api";
 import {
   onlinePaymentKeys,
@@ -480,12 +480,14 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
 
 // A new settlement -------------------------------------------------------------------------------
 
+const LINE_WORDS = { one: "line", other: "lines" };
+
 function PasteDialog({
   onClose,
   onPaste,
 }: {
   onClose: () => void;
-  onPaste: (lines: readonly Omit<SettlementLineForm, "key">[]) => void;
+  onPaste: (lines: readonly Omit<SettlementLineForm, "key">[], skipped: readonly number[]) => void;
 }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -502,12 +504,7 @@ function PasteDialog({
               setProblem("No row could be read. Each row needs a transaction id and an amount.");
               return;
             }
-            onPaste(pasted.lines);
-            toast.success(
-              pasted.skipped.length > 0
-                ? `${pasted.lines.length} lines added; rows ${pasted.skipped.join(", ")} skipped`
-                : `${pasted.lines.length} lines added`,
-            );
+            onPaste(pasted.lines, pasted.skipped);
             onClose();
           }}
         >
@@ -635,6 +632,8 @@ export function NewSettlement() {
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
+  /** What the last paste added, said beside the lines (a toast would cover the form's actions). */
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
   const set = (patch: Partial<SettlementForm>) => setForm((current) => ({ ...current, ...patch }));
   const setLine = (key: string, patch: Partial<SettlementLineForm>) =>
     setForm((current) => ({
@@ -797,6 +796,11 @@ export function NewSettlement() {
                 Add a line
               </Button>
             </div>
+            {pasteNote ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {pasteNote}
+              </p>
+            ) : null}
             {problems.lines ? <FormError message={problems.lines} /> : null}
             <div
               className="hidden grid-cols-[minmax(0,1fr)_10rem_8rem_2.5rem] gap-2 text-xs font-medium text-muted-foreground sm:grid"
@@ -850,7 +854,8 @@ export function NewSettlement() {
       {pasting ? (
         <PasteDialog
           onClose={() => setPasting(false)}
-          onPaste={(lines) =>
+          onPaste={(lines, skipped) => {
+            setPasteNote(pastedLinesText(lines.length, skipped, LINE_WORDS));
             setForm((current) => {
               const kept = current.lines.filter(
                 (line) => line.transactionId !== "" || line.amount !== null || line.fee !== null,
@@ -859,8 +864,8 @@ export function NewSettlement() {
                 ...current,
                 lines: [...kept, ...lines.map((line) => ({ ...line, key: uuidv7() }))],
               };
-            })
-          }
+            });
+          }}
         />
       ) : null}
     </>

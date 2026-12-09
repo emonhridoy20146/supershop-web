@@ -207,6 +207,10 @@ test("a courier order is booked, printed, rebooked and its cash remitted", async
     await expect(
       page.getByLabel("Totals of the parcels").getByText("2", { exact: true }),
     ).toBeVisible();
+    // The paste says what it added beside the lines, not in a toast over the form's buttons.
+    await expect(
+      page.getByRole("status").filter({ hasText: "2 parcels added; row 1 skipped" }),
+    ).toBeVisible();
     await page.getByLabel("Net paid in").fill("1");
     await page.getByRole("button", { name: "Save and match" }).click();
     await expect(page.getByText("Does not equal the cash less the charges")).toBeVisible();

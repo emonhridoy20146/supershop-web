@@ -54,7 +54,7 @@ import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
 import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, pastedLinesText } from "@/lib/format";
 import { dhakaToday } from "@/features/online-payments/model";
 import { DetailList } from "@/features/online-payments/shared-ui";
 import { courierKeys, useCourierMutation, useRemittance } from "./api";
@@ -278,12 +278,14 @@ export function RemittancesList() {
 
 // A new remittance -------------------------------------------------------------------------------
 
+const PARCEL_WORDS = { one: "parcel", other: "parcels" };
+
 function PasteDialog({
   onClose,
   onPaste,
 }: {
   onClose: () => void;
-  onPaste: (lines: readonly Omit<RemittanceLineForm, "key">[]) => void;
+  onPaste: (lines: readonly Omit<RemittanceLineForm, "key">[], skipped: readonly number[]) => void;
 }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -300,12 +302,7 @@ function PasteDialog({
               setProblem("No row could be read. Each row needs a consignment id and the cash.");
               return;
             }
-            onPaste(pasted.lines);
-            toast.success(
-              pasted.skipped.length > 0
-                ? `${pasted.lines.length} parcels added; rows ${pasted.skipped.join(", ")} skipped`
-                : `${pasted.lines.length} parcels added`,
-            );
+            onPaste(pasted.lines, pasted.skipped);
             onClose();
           }}
         >
@@ -430,6 +427,8 @@ export function NewRemittance() {
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
+  /** What the last paste added, said beside the lines (a toast would cover the form's actions). */
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
   const set = (patch: Partial<RemittanceForm>) => setForm((current) => ({ ...current, ...patch }));
   const setLine = (key: string, patch: Partial<RemittanceLineForm>) =>
     setForm((current) => ({
@@ -589,6 +588,11 @@ export function NewRemittance() {
                 Add a parcel
               </Button>
             </div>
+            {pasteNote ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {pasteNote}
+              </p>
+            ) : null}
             {problems.lines ? <FormError message={problems.lines} /> : null}
             <div
               className="hidden grid-cols-[minmax(0,1fr)_10rem_8rem_2.5rem] gap-2 text-xs font-medium text-muted-foreground sm:grid"
@@ -642,7 +646,8 @@ export function NewRemittance() {
       {pasting ? (
         <PasteDialog
           onClose={() => setPasting(false)}
-          onPaste={(lines) =>
+          onPaste={(lines, skipped) => {
+            setPasteNote(pastedLinesText(lines.length, skipped, PARCEL_WORDS));
             setForm((current) => {
               const kept = current.lines.filter(
                 (line) => line.consignmentId !== "" || line.cod !== null || line.fee !== null,
@@ -651,8 +656,8 @@ export function NewRemittance() {
                 ...current,
                 lines: [...kept, ...lines.map((line) => ({ ...line, key: uuidv7() }))],
               };
-            })
-          }
+            });
+          }}
         />
       ) : null}
     </>
