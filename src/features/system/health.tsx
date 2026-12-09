@@ -36,6 +36,8 @@ import {
   runTook,
   TERMINAL_STATE_TEXT,
 } from "./health-model";
+import { RetentionCard } from "./retention";
+import { replicaText } from "./retention-model";
 
 /** The page looks again on its own every minute (the API checks live on each read). */
 const REFRESH_MS = 60_000;
@@ -237,6 +239,7 @@ function TerminalsCard({ health }: { health: SystemHealthDto }) {
 function HealthBody({ health }: { health: SystemHealthDto }) {
   const { can } = useSession();
   const { api: server, database, worker } = health;
+  const replica = replicaText(database.replica);
   return (
     <div className="flex flex-col gap-6">
       <Problems health={health} />
@@ -264,6 +267,10 @@ function HealthBody({ health }: { health: SystemHealthDto }) {
                     : database.migrationsApplied.toLocaleString("en-US"),
               },
               { label: "Last migration", value: when(database.lastMigrationAt, "—") },
+              {
+                label: "Reports replica",
+                value: <Badge tone={replica.tone}>{replica.label}</Badge>,
+              },
             ]}
           />
         </AreaCard>
@@ -302,6 +309,7 @@ function HealthBody({ health }: { health: SystemHealthDto }) {
       </div>
       <BackupCard health={health} />
       <TerminalsCard health={health} />
+      <RetentionCard />
       {can("settings.view") ? (
         <p className="text-sm text-muted-foreground">
           When a till counts as offline or behind, and how old a backup may be, are set under{" "}

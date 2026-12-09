@@ -6,8 +6,9 @@ import { apiOf, requirePassword, signIn } from "./helpers";
  * Task 8.2 web part (D-230). ADM-05: the system health page (the owner's alerts link to
  * /system/health) shows the overall level, the problems and each area; its thresholds sit on the
  * rules page. ADM-03: the data export page picks master tables and downloads a workbook or one
- * table as CSV, with a confirm before identity and bank numbers go out in full. OPS-09 (8.2c): the
- * data retention periods sit on the rules page too.
+ * table as CSV, with a confirm before identity and bank numbers go out in full. 8.2c (D-235): the
+ * health page shows the reports replica (OPS-06) and what is kept for how long (OPS-09); the
+ * retention periods sit on the rules page too.
  */
 test.beforeEach(requirePassword);
 test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
@@ -83,6 +84,22 @@ test("system health: the level, the problems and each area", async ({ page }) =>
   if (!health.backup.lastSucceededAt) {
     await expect(page.getByText("No backup recorded yet")).toBeVisible();
   }
+  // OPS-06: whether reports read a replica. None is set up here, so reports read the main one.
+  const database = page.locator("#health-database");
+  await expect(database.getByText("Reports replica")).toBeVisible();
+  await expect(database.getByText("Not set up; reports read the main database")).toBeVisible();
+  // OPS-09: what is kept for how long, grouped by kind, with the law-fixed periods marked.
+  const kept = page.locator("#health-retention");
+  await expect(kept.getByRole("heading", { name: "Data kept", level: 2 })).toBeVisible();
+  const security = kept.getByRole("region", { name: "Security records" });
+  const sessions = security.getByRole("listitem").filter({ hasText: "Ended sign-in sessions" });
+  await expect(sessions.getByText("90 days", { exact: true })).toBeVisible({
+    timeout: ROUND_TRIP_MS,
+  });
+  await expect(sessions.getByText("Deleted", { exact: true })).toBeVisible();
+  const financial = kept.getByRole("region", { name: "Financial and VAT records" });
+  await expect(financial.getByText("12 years (by law)").first()).toBeVisible();
+  await expect(kept.getByText("Archive storage.")).toBeVisible();
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByRole("button", { name: "Check again" })).toBeEnabled({
     timeout: ROUND_TRIP_MS,
