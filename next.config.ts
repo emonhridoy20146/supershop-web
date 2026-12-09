@@ -25,6 +25,9 @@ const nextConfig: NextConfig = {
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "X-Frame-Options", value: "DENY" },
+      // Another site's window cannot reach this one, even if it opened it (06 §5, 8.4). The
+      // customer display popup is the same origin, so the counter still talks to it.
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
       {
         key: "Permissions-Policy",
         value: "camera=(self), microphone=(), geolocation=(self), payment=()",

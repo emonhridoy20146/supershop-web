@@ -100,6 +100,15 @@ test("a buyer orders, the approver approves and accepts a quote", async ({ page,
   await buyer.getByRole("button", { name: `Add ${name}` }).click();
   const lines = buyer.getByRole("list", { name: "Order lines" });
   await expect(lines).toContainText(name);
+  // A sheet over 1 MB is refused before it is read or sent (8.4, 06 §7).
+  await buyer.getByLabel("Order sheet (CSV)").setInputFiles({
+    name: "huge.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.alloc(1024 * 1024 + 1, "a"),
+  });
+  await expect(
+    buyer.getByText("The file is larger than 1 MB. Split it and upload each part."),
+  ).toBeVisible();
   await buyer.getByLabel("Order sheet (CSV)").setInputFiles({
     name: "order.csv",
     mimeType: "text/csv",

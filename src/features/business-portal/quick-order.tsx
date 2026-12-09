@@ -30,6 +30,7 @@ import { defaultAddressId } from "@/features/business-sales/doc-model";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { fileSizeProblem } from "@/lib/file-limits";
 import { NO_BRANCH, useBusinessMutation } from "./api";
 import {
   addItem,
@@ -44,6 +45,11 @@ import {
 import { BuyerAllowed, PORTAL_ROOT, useBuyerContext } from "./shell";
 
 const RESULTS = 12;
+/**
+ * The API reads at most 200,000 characters of a sheet. A character takes at most 3 bytes in the
+ * file for each one it counts as, so a file over 1 MB is always too long: refused before reading.
+ */
+const MAX_ORDER_SHEET_BYTES = 1024 * 1024;
 
 /** B2B-03: the buyer finds products at the company's prices, or uploads a sheet, and orders. */
 export function QuickOrder() {
@@ -261,6 +267,7 @@ function SheetUpload({ onLines }: { onLines: (sheet: PortalSheetResultDto) => vo
   const [problems, setProblems] = useState<PortalSheetResultDto["problems"]>([]);
   /** A new key empties the file box, so the same sheet can be uploaded again. */
   const [inputKey, setInputKey] = useState(0);
+  const [tooLarge, setTooLarge] = useState<string | null>(null);
   const read = useMutation({
     mutationFn: (csv: string) =>
       api.post<PortalSheetResultDto>("/business-portal/orders/sheet", { csv }, NO_BRANCH),
@@ -273,7 +280,10 @@ function SheetUpload({ onLines }: { onLines: (sheet: PortalSheetResultDto) => vo
   const upload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     setInputKey((key) => key + 1);
-    if (file) read.mutate(await file.text());
+    // Checked before the sheet is read into the page: a huge file would stall the tab.
+    const problem = fileSizeProblem(file, MAX_ORDER_SHEET_BYTES);
+    setTooLarge(problem);
+    if (file && !problem) read.mutate(await file.text());
   };
   return (
     <Card>
@@ -295,7 +305,7 @@ function SheetUpload({ onLines }: { onLines: (sheet: PortalSheetResultDto) => vo
             onChange={(event) => void upload(event)}
           />
         </Field>
-        <FormError message={read.error ? errorMessage(read.error) : null} />
+        <FormError message={tooLarge ?? (read.error ? errorMessage(read.error) : null)} />
         {problems.length > 0 ? (
           <Alert tone="warning" title="Some rows were left out">
             <ul className="list-disc pl-4" aria-label="Sheet problems">
