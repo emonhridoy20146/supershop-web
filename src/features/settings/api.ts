@@ -185,7 +185,16 @@ export function useUserMutation() {
       body,
     }: {
       id: string;
-      kind: "update" | "roles" | "branches" | "scopes" | "deactivate" | "activate" | "pin";
+      kind:
+        | "update"
+        | "roles"
+        | "branches"
+        | "scopes"
+        | "deactivate"
+        | "activate"
+        | "pin"
+        | "card"
+        | "card-remove";
       body?: Record<string, unknown>;
     }) => {
       if (kind === "update") return api.patch<UserDto>(`/users/${id}`, body);
@@ -194,6 +203,9 @@ export function useUserMutation() {
       // AUTH-11: regions and legal entities granted besides branches.
       if (kind === "scopes") return api.put<UserDto>(`/users/${id}/scopes`, body);
       if (kind === "pin") return api.post<UserDto>(`/users/${id}/pin`, body);
+      // AUTH-17: the supervisor card that approves at the counter instead of the PIN.
+      if (kind === "card") return api.put<UserDto>(`/users/${id}/supervisor-card`, body);
+      if (kind === "card-remove") return api.delete<UserDto>(`/users/${id}/supervisor-card`);
       return api.post<UserDto>(`/users/${id}/${kind}`, body);
     },
     onSuccess: (_user, { id }) =>

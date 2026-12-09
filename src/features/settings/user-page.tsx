@@ -12,6 +12,7 @@ import {
 } from "@supershop/shared";
 import {
   Ban,
+  CreditCard,
   Eye,
   KeyRound,
   LaptopMinimal,
@@ -61,6 +62,9 @@ import dynamic from "next/dynamic";
 
 // The dialogs bring forms and the password field; they load when one is opened (05 §11).
 const SetPinDialog = dynamic(async () => (await import("./user-dialogs")).SetPinDialog);
+const SupervisorCardDialog = dynamic(
+  async () => (await import("./user-dialogs")).SupervisorCardDialog,
+);
 const ResetPasswordDialog = dynamic(
   async () => (await import("./user-dialogs")).ResetPasswordDialog,
 );
@@ -232,6 +236,7 @@ function DetailsTab({ user, canEdit }: { user: UserDto; canEdit: boolean }) {
                   : "Set"
                 : "Not set",
             },
+            { label: "Supervisor card", value: user.hasSupervisorCard ? "Enrolled" : "None" },
             ...(isLocked(user) && user.lockedUntil
               ? [
                   {
@@ -609,7 +614,8 @@ function SessionsTab({ user, onEndAll }: { user: UserDto; onEndAll: () => void }
 }
 
 // Page --------------------------------------------------------------------------------------
-type Dialogs = "status" | "password" | "pin" | "sessions" | "view" | "authenticator" | null;
+type Dialogs =
+  "status" | "password" | "pin" | "card" | "sessions" | "view" | "authenticator" | null;
 
 /** AUTH-07, AUTH-08: one staff account — details, access, sessions and history. */
 export function UserPage({ id }: { id: string }) {
@@ -690,6 +696,11 @@ export function UserPage({ id }: { id: string }) {
                         label: data.hasPin ? "Change PIN" : "Set PIN",
                         icon: ShieldCheck,
                         onSelect: () => setDialog("pin"),
+                      },
+                      {
+                        label: data.hasSupervisorCard ? "Supervisor card" : "Enrol supervisor card",
+                        icon: CreditCard,
+                        onSelect: () => setDialog("card"),
                       },
                     ]
                   : []),
@@ -830,6 +841,9 @@ export function UserPage({ id }: { id: string }) {
           onOpenChange={(open) => !open && setDialog(null)}
           onSecret={setSecret}
         />
+      ) : null}
+      {dialog === "card" ? (
+        <SupervisorCardDialog user={data} open onOpenChange={(open) => !open && setDialog(null)} />
       ) : null}
       {dialog === "pin" ? (
         <SetPinDialog user={data} open onOpenChange={(open) => !open && setDialog(null)} />

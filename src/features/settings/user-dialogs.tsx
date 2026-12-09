@@ -1,7 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { passwordSchema, pinSchema, type UserDto } from "@supershop/shared";
+import {
+  passwordSchema,
+  pinSchema,
+  setSupervisorCardBodySchema,
+  type UserDto,
+} from "@supershop/shared";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -205,6 +210,113 @@ export function ResetPasswordDialog({
             >
               {reset.isPending ? "Resetting…" : "Reset password"}
             </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type CardValues = z.input<typeof setSupervisorCardBodySchema>;
+
+/**
+ * AUTH-17: enrols the supervisor card that approves at the counter instead of the PIN (swiped on
+ * a reader at this computer), or removes a lost one. The number is never shown or kept as typed.
+ */
+export function SupervisorCardDialog({
+  user,
+  open,
+  onOpenChange,
+}: {
+  user: UserDto;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const mutation = useUserMutation();
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<CardValues>({
+    resolver: zodResolver(setSupervisorCardBodySchema),
+    defaultValues: { cardCode: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
+  const close = (next: boolean) => {
+    if (!next) {
+      form.reset();
+      setFormError(null);
+    }
+    onOpenChange(next);
+  };
+  const onSubmit = form.handleSubmit(async ({ cardCode }) => {
+    setFormError(null);
+    try {
+      await mutation.mutateAsync({ id: user.id, kind: "card", body: { cardCode } });
+      toast.success(`Supervisor card enrolled for ${user.name}`);
+      close(false);
+    } catch (error) {
+      form.setValue("cardCode", "");
+      setFormError(applyServerErrors(error, form.setError, ["cardCode"]));
+    }
+  });
+  const remove = async () => {
+    setFormError(null);
+    try {
+      await mutation.mutateAsync({ id: user.id, kind: "card-remove" });
+      toast.success(`${user.name}'s supervisor card no longer approves`);
+      close(false);
+    } catch (error) {
+      setFormError(errorMessage(error));
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent>
+        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>Supervisor card for {user.name}</DialogTitle>
+            <DialogDescription>
+              The card approves overrides at the counter instead of choosing a name and typing the
+              PIN, offline counters included. One card belongs to one person. A lost card is removed
+              here and stops working at the next sync.
+            </DialogDescription>
+          </DialogHeader>
+          <FormError message={formError} />
+          <Field
+            id="user-card"
+            label={user.hasSupervisorCard ? "Swipe the new card" : "Swipe the card"}
+            required
+            hint="Click here, then swipe or tap the card on the reader."
+            error={errors.cardCode?.message}
+          >
+            <Input
+              {...describedBy("user-card", errors.cardCode?.message)}
+              {...form.register("cardCode")}
+              type="password"
+              autoComplete="off"
+              autoFocus
+              maxLength={120}
+              className="font-mono"
+            />
+          </Field>
+          <DialogFooter className="sm:justify-between">
+            {user.hasSupervisorCard ? (
+              <Button
+                variant="destructive"
+                onClick={() => void remove()}
+                disabled={isSubmitting || mutation.isPending}
+              >
+                Remove card
+              </Button>
+            ) : (
+              <span />
+            )}
+            <span className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button variant="outline" onClick={() => close(false)} disabled={isSubmitting}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
+                {isSubmitting ? "Saving…" : user.hasSupervisorCard ? "Replace card" : "Enrol card"}
+              </Button>
+            </span>
           </DialogFooter>
         </form>
       </DialogContent>
