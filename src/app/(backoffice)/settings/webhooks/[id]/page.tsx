@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { WebhookPage } from "@/features/integrations/webhooks";
+import { WebhookPage } from "@/features/integrations/webhook-page";
 
 export const metadata: Metadata = { title: "Webhook" };
 

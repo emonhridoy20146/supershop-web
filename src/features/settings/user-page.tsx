@@ -62,7 +62,8 @@ import {
   useUserMutation,
   useUserSessions,
 } from "./api";
-import { errorMessage, isStale, SecretDialog, useAllBranches, useEveryRole } from "./common";
+import { errorMessage, isStale, useAllBranches, useEveryRole } from "./common";
+import { SecretDialog } from "./secret-dialog";
 import { ViewOnlyNotice } from "./view-only-notice";
 import { useActiveRegions } from "./branches-list";
 import { DetailList } from "./detail-list";

@@ -27,7 +27,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { errorMessage, SecretDialog } from "@/features/settings/common";
+import { errorMessage } from "@/features/settings/common";
+import { SecretDialog } from "@/features/settings/secret-dialog";
 import { api } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 

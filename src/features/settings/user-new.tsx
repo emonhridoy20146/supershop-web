@@ -23,7 +23,8 @@ import { PasswordInput } from "@/features/auth/password-input";
 import { useSession } from "@/features/auth/session";
 import { ApiError } from "@/lib/api";
 import { useCreateUser } from "./api";
-import { SecretDialog, useAllBranches, useEveryRole } from "./common";
+import { useAllBranches, useEveryRole } from "./common";
+import { SecretDialog } from "./secret-dialog";
 import { CheckboxList } from "./form-controls";
 import { blankToNull } from "./form-values";
 
