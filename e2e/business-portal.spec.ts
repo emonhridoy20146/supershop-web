@@ -109,6 +109,15 @@ test("a buyer orders, the approver approves and accepts a quote", async ({ page,
   await expect(
     buyer.getByText("The file is larger than 1 MB. Split it and upload each part."),
   ).toBeVisible();
+  // Under 1 MB but over the API's 200,000 characters: measured once read, still not sent.
+  await buyer.getByLabel("Order sheet (CSV)").setInputFiles({
+    name: "long.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.alloc(200_001, "a"),
+  });
+  await expect(
+    buyer.getByText("The file is longer than 200,000 characters. Split it and upload each part."),
+  ).toBeVisible();
   await buyer.getByLabel("Order sheet (CSV)").setInputFiles({
     name: "order.csv",
     mimeType: "text/csv",

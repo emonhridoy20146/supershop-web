@@ -9,6 +9,7 @@ import {
   type AttendanceSource,
   type AttendanceStatus,
   type EmployeeListItemDto,
+  MAX_IMPORT_FILE_BYTES,
 } from "@supershop/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -38,6 +39,7 @@ import { useSession } from "@/features/auth/session";
 import { detailedError } from "@/features/finance/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
+import { fileSizeProblem } from "@/lib/file-limits";
 import { api } from "@/lib/api";
 import { formatDate, formatTime } from "@/lib/format";
 import { hrKeys, useHrMutation } from "./api";
@@ -460,6 +462,7 @@ function ImportForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
   const [branchId, setBranchId] = useState(activeBranch?.id ?? me.branches[0]?.id ?? "");
   const [file, setFile] = useState<File | null>(null);
+  const [tooLarge, setTooLarge] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const upload = useMutation({
     mutationFn: () => {
@@ -477,7 +480,10 @@ function ImportForm({ onDone }: { onDone: () => void }) {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (file && branchId) upload.mutate();
+        // Said before the upload starts, not after a long wait for the API to refuse it.
+        const problem = fileSizeProblem(file, MAX_IMPORT_FILE_BYTES);
+        setTooLarge(problem);
+        if (file && branchId && !problem) upload.mutate();
       }}
     >
       <DialogHeader>
@@ -535,7 +541,7 @@ function ImportForm({ onDone }: { onDone: () => void }) {
           ) : null}
         </div>
       ) : null}
-      <FormError message={upload.isError ? detailedError(upload.error) : null} />
+      <FormError message={tooLarge ?? (upload.isError ? detailedError(upload.error) : null)} />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {result ? "Close" : "Cancel"}

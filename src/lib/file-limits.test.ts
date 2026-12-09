@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileSizeProblem } from "./file-limits";
+import { fileSizeProblem, textLengthProblem } from "./file-limits";
 
 const ONE_MB = 1024 * 1024;
 
@@ -16,6 +16,22 @@ describe("fileSizeProblem", () => {
     );
     expect(fileSizeProblem({ size: 10 * ONE_MB + 1 }, 10 * ONE_MB)).toBe(
       "The file is larger than 10 MB. Split it and upload each part.",
+    );
+  });
+});
+
+describe("textLengthProblem", () => {
+  it("lets text up to the limit through", () => {
+    expect(textLengthProblem("", 3)).toBeNull();
+    expect(textLengthProblem("abc", 3)).toBeNull();
+  });
+
+  it("refuses longer text, naming the limit", () => {
+    expect(textLengthProblem("abcd", 3)).toBe(
+      "The file is longer than 3 characters. Split it and upload each part.",
+    );
+    expect(textLengthProblem("x".repeat(200_001), 200_000)).toBe(
+      "The file is longer than 200,000 characters. Split it and upload each part.",
     );
   });
 });

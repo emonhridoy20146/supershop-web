@@ -14,6 +14,7 @@ import {
   type PaymentUrgency,
   type RailLimits,
   type SupplierListItemDto,
+  MAX_IMPORT_FILE_BYTES,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -69,6 +70,7 @@ import { useCashAccounts } from "@/features/cash/api";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
+import { fileSizeProblem } from "@/lib/file-limits";
 import { api, ApiError } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -937,6 +939,8 @@ function AnswerForm({ batch, onDone }: { batch: PaymentBatchDto; onDone: () => v
         event.preventDefault();
         setProblem(null);
         if (file) {
+          const tooLarge = fileSizeProblem(file, MAX_IMPORT_FILE_BYTES);
+          if (tooLarge) return setProblem(tooLarge);
           const form = new FormData();
           form.append("file", file);
           return mutation.mutate(

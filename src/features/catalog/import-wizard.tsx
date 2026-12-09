@@ -37,6 +37,7 @@ import { useSession } from "@/features/auth/session";
 import { inventoryKeys } from "@/features/inventory/api";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
+import { fileSizeProblem } from "@/lib/file-limits";
 import { ApiError, api } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 import { formatDateTime } from "@/lib/format";
@@ -324,8 +325,9 @@ function UploadStep({ onUploaded }: { onUploaded: (job: ImportJobDto) => void })
       setError("Use a CSV or XLSX file (the template is a good start)");
       return;
     }
-    if (file.size > MAX_IMPORT_FILE_BYTES) {
-      setError(`The file is larger than ${MAX_IMPORT_FILE_BYTES / 1024 / 1024} MB`);
+    const tooLarge = fileSizeProblem(file, MAX_IMPORT_FILE_BYTES);
+    if (tooLarge) {
+      setError(tooLarge);
       return;
     }
     upload.mutate(file, {

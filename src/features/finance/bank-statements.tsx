@@ -9,6 +9,7 @@ import {
   type BankStatementDto,
   type BankStatementLineDto,
   type Paisa,
+  MAX_IMPORT_FILE_BYTES,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -44,6 +45,7 @@ import { sourceLabel } from "@/features/accounting/journals";
 import { useCashAccounts } from "@/features/cash/api";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
+import { fileSizeProblem } from "@/lib/file-limits";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import {
@@ -273,6 +275,8 @@ function ImportForm({ onDone }: { onDone: (statement: BankStatementDto | null) =
         event.preventDefault();
         if (!cashAccountId) return setProblem("Choose the bank account");
         if (!file) return setProblem("Choose the statement file");
+        const tooLarge = fileSizeProblem(file, MAX_IMPORT_FILE_BYTES);
+        if (tooLarge) return setProblem(tooLarge);
         setProblem(null);
         upload.mutate();
       }}

@@ -12,6 +12,7 @@ import {
   type GatewaySettlementDto,
   type GatewaySettlementLineDto,
   type PaymentIntentProvider,
+  MAX_IMPORT_FILE_BYTES,
 } from "@supershop/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -65,6 +66,7 @@ import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
 import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
+import { fileSizeProblem } from "@/lib/file-limits";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { api } from "@/lib/api";
 import {
@@ -363,6 +365,8 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
               today,
               centralAccount: central !== null,
             });
+            const tooLarge = fileSizeProblem(file, MAX_IMPORT_FILE_BYTES);
+            if (!found.file && tooLarge) found.file = tooLarge;
             setProblems(found);
             if (Object.keys(found).length > 0 || !file) return;
             upload.mutate(file);

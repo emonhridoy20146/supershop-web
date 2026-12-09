@@ -4,6 +4,7 @@ import {
   formatQty,
   milliQty,
   paisa,
+  PORTAL_SHEET_MAX_CHARS,
   uuidv7,
   type BusinessPortalItemDto,
   type PortalSheetResultDto,
@@ -30,7 +31,7 @@ import { defaultAddressId } from "@/features/business-sales/doc-model";
 import { errorMessage } from "@/features/settings/common";
 import { api } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { fileSizeProblem } from "@/lib/file-limits";
+import { fileSizeProblem, textLengthProblem } from "@/lib/file-limits";
 import { NO_BRANCH, useBusinessMutation } from "./api";
 import {
   addItem,
@@ -46,8 +47,9 @@ import { BuyerAllowed, PORTAL_ROOT, useBuyerContext } from "./shell";
 
 const RESULTS = 12;
 /**
- * The API reads at most 200,000 characters of a sheet. A character takes at most 3 bytes in the
- * file for each one it counts as, so a file over 1 MB is always too long: refused before reading.
+ * The API reads at most PORTAL_SHEET_MAX_CHARS (200,000) characters of a sheet. A character takes
+ * at most 3 bytes in the file for each one it counts as, so a file over 1 MB is always too long:
+ * refused before reading. A smaller file is measured once read.
  */
 const MAX_ORDER_SHEET_BYTES = 1024 * 1024;
 
@@ -281,9 +283,13 @@ function SheetUpload({ onLines }: { onLines: (sheet: PortalSheetResultDto) => vo
     const file = event.target.files?.[0];
     setInputKey((key) => key + 1);
     // Checked before the sheet is read into the page: a huge file would stall the tab.
-    const problem = fileSizeProblem(file, MAX_ORDER_SHEET_BYTES);
-    setTooLarge(problem);
-    if (file && !problem) read.mutate(await file.text());
+    const sizeProblem = fileSizeProblem(file, MAX_ORDER_SHEET_BYTES);
+    setTooLarge(sizeProblem);
+    if (!file || sizeProblem) return;
+    const csv = await file.text();
+    const lengthProblem = textLengthProblem(csv, PORTAL_SHEET_MAX_CHARS);
+    setTooLarge(lengthProblem);
+    if (!lengthProblem) read.mutate(csv);
   };
   return (
     <Card>

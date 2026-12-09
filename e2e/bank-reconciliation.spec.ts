@@ -61,6 +61,16 @@ test("import → auto-match → book a charge → reconcile", async ({ page }) =
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: /^Bank account/ }).click();
   await page.getByRole("option", { name: bank.name }).click();
+  // A file over the 10 MB import limit is refused before it is uploaded (8.4, 06 §7).
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "huge.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.alloc(10 * 1024 * 1024 + 1, "a"),
+  });
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(
+    dialog.getByText("The file is larger than 10 MB. Split it and upload each part."),
+  ).toBeVisible();
   await dialog.locator('input[type="file"]').setInputFiles({
     name: "statement.csv",
     mimeType: "text/csv",
