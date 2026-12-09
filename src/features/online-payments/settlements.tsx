@@ -67,7 +67,8 @@ import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { fileSizeProblem } from "@/lib/file-limits";
-import { formatDate, formatDateTime, pastedLinesText } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { pastedLinesText } from "@/lib/pasted-lines";
 import { api } from "@/lib/api";
 import {
   onlinePaymentKeys,
