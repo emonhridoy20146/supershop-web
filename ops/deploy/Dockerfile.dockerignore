@@ -1,0 +1,17 @@
+# Build context: the workspace root. Only web/ and shared/ go in, without local state.
+*
+!web/
+!shared/
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+!**/.env.example
+**/.git
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+**/.eslintcache
+**/*.log

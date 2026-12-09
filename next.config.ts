@@ -1,7 +1,9 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const apiUrl = process.env.API_URL ?? "http://localhost:4000";
 const isProduction = process.env.NODE_ENV === "production";
+const standalone = process.env.WEB_STANDALONE === "1";
 
 /**
  * Pages render per request so each response carries a fresh CSP nonce (src/proxy.ts,
@@ -9,6 +11,12 @@ const isProduction = process.env.NODE_ENV === "production";
  * CSP cannot work with prerendered shells (D-039).
  */
 const nextConfig: NextConfig = {
+  // The production image (ops/deploy/Dockerfile, D-246) builds with WEB_STANDALONE=1 and runs
+  // `.next/standalone`. The trace starts at the workspace root because @supershop/shared is
+  // `file:../shared`. Without it the build is the usual one that `next start` serves.
+  ...(standalone
+    ? { output: "standalone", outputFileTracingRoot: path.join(import.meta.dirname, "..") }
+    : {}),
   // @supershop/shared and @supershop/pos-ui ship TypeScript source and are compiled by Next.
   transpilePackages: ["@supershop/shared", "@supershop/pos-ui"],
   poweredByHeader: false,
