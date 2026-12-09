@@ -161,6 +161,21 @@ export interface PosDataSource {
    * crash or power cut. Left out by the web.
    */
   readonly autosave?: PosCartAutosave;
+  /**
+   * INT-10 (D-254): the bank's card terminal on the counter's ECR link (desktop). Left out by the
+   * web, where the cashier types the approval code from the terminal's slip.
+   */
+  readonly cardTerminal?: PosCardTerminal;
+}
+
+export interface PosCardTerminal {
+  /** Whether one is set up on this counter now. */
+  configured(): Promise<boolean>;
+  /** Sends the amount to the terminal; resolves when the customer's card was approved. */
+  charge(request: { amountPaisa: number; saleId: string }): Promise<{
+    readonly approvalCode: string;
+    readonly cardBin: string | null;
+  }>;
 }
 
 export interface PosCartAutosave {

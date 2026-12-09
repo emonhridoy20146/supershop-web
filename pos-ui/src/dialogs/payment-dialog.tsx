@@ -92,6 +92,19 @@ function PaymentDialogBody({
   const [creditApproval, setCreditApproval] = useState(false);
   /** POS-23: a gift card number is being checked with the server. */
   const [checkingCard, setCheckingCard] = useState(false);
+  /** INT-10: a card terminal is set up, and a charge is waiting on the customer. */
+  const [terminalReady, setTerminalReady] = useState(false);
+  const [charging, setCharging] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void pos.source.cardTerminal
+      ?.configured()
+      .then((ready) => live && setTerminalReady(ready))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [pos.source.cardTerminal]);
   /** POS-32: the server asked for the buyer; holds the threshold it named. */
   const [buyerNeeded, setBuyerNeeded] = useState<{ thresholdPaisa: number | null } | null>(null);
   /** POS-25: paid QRs taken off the bill; the money is in, so they can be put back. */
@@ -203,6 +216,35 @@ function PaymentDialogBody({
     setAmount("");
     setReference("");
     setCardBin("");
+  };
+
+  /** INT-10: the amount goes to the bank's terminal; its approval code comes back. */
+  const chargeOnTerminal = async () => {
+    const terminal = pos.source.cardTerminal;
+    if (!terminal || charging) return;
+    setError(null);
+    const typed = amount.trim() === "" ? due : takaOf(amount);
+    if (typed === null || typed <= 0)
+      return setError(due > 0 ? "Enter the amount" : "Nothing is left to pay");
+    setCharging(true);
+    try {
+      const approval = await terminal.charge({ amountPaisa: typed, saleId: pos.cart.id });
+      setPayments((current) => [
+        ...current,
+        {
+          id: uuidv7(),
+          method: "card",
+          amountPaisa: typed,
+          reference: approval.approvalCode,
+          cardBin: approval.cardBin,
+        },
+      ]);
+      setAmount("");
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setCharging(false);
+    }
   };
 
   /** POS-25: a QR of the typed amount, or of everything still due. */
@@ -488,14 +530,27 @@ function PaymentDialogBody({
                     Fill {formatBDT(paisa(due))}
                   </PosButton>
                 ) : null}
+                {method === "card" && terminalReady ? (
+                  <PosButton
+                    size="lg"
+                    variant="primary"
+                    disabled={charging}
+                    aria-busy={charging}
+                    onClick={() => void chargeOnTerminal()}
+                  >
+                    {charging ? "Waiting for the card terminal…" : "Charge on the card terminal"}
+                  </PosButton>
+                ) : null}
                 <PosButton
                   size="lg"
                   variant="secondary"
                   type="submit"
-                  disabled={checkingCard || qr.busy}
+                  disabled={checkingCard || qr.busy || charging}
                   aria-busy={checkingCard || qr.busy}
                 >
-                  {submitLabel(dynamicQr, checkingCard, qr.busy)}
+                  {method === "card" && terminalReady
+                    ? "Add with a typed approval code"
+                    : submitLabel(dynamicQr, checkingCard, qr.busy)}
                 </PosButton>
               </div>
             </form>
