@@ -46,7 +46,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { EdiSourceLink } from "@/features/edi/messages";
+import { EdiSourceLink } from "@/features/edi/source-link";
 import { useSession } from "@/features/auth/session";
 import { itemName } from "@/features/inventory/stock-list";
 import { errorMessage } from "@/features/settings/common";

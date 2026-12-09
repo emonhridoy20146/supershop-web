@@ -88,6 +88,7 @@ import {
   type TicketForm,
   type TicketMove,
 } from "./ticket-model";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 /**
@@ -745,10 +746,11 @@ function TicketDocument({ ticket }: { ticket: TicketDetailDto }) {
         title={`Ticket ${ticket.number}`}
         breadcrumbs={[{ label: "Tickets", href: TICKETS }, { label: ticket.number }]}
         status={
-          <>
+          <span className="flex flex-wrap items-center gap-2">
             <TicketStatusBadge status={ticket.status} />
             <PriorityBadge priority={ticket.priority} />
-          </>
+            <LegalHoldBadge subjectType="document" subjectId={ticket.id} />
+          </span>
         }
         facts={[
           {

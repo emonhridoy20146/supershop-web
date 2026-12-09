@@ -52,6 +52,7 @@ import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { saleKeys, useMoneyMutation, useSale, useSaleReturn } from "./api";
 import { ApprovalDialog } from "./approval";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 /** Payment methods refunded as cash or store credit at the counter's choice (D-079). */
@@ -452,7 +453,12 @@ export function SaleReturnPage({ id }: { id: string }) {
           : [{ label: data.sale.invoiceNo }]),
         { label: data.number },
       ]}
-      status={<Badge tone="warning">Return</Badge>}
+      status={
+        <span className="flex flex-wrap items-center gap-2">
+          <Badge tone="warning">Return</Badge>
+          <LegalHoldBadge subjectType="document" subjectId={data.id} />
+        </span>
+      }
       facts={[
         { label: "Returned", value: formatDateTime(data.returnedAt) },
         { label: "Branch", value: data.branch.code },

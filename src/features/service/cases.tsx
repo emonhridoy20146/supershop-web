@@ -90,6 +90,7 @@ import {
 import { CONSUMER_CASES, TICKETS } from "./nav";
 import { RefPicker } from "./service-ui";
 import type { Ref } from "./ticket-model";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 /**
@@ -659,7 +660,12 @@ function CaseDocument({ consumerCase }: { consumerCase: ConsumerCaseDetailDto })
           { label: "Consumer cases", href: CONSUMER_CASES },
           { label: consumerCase.referenceNo },
         ]}
-        status={<CaseBadges consumerCase={consumerCase} />}
+        status={
+          <span className="flex flex-wrap items-center gap-2">
+            <CaseBadges consumerCase={consumerCase} />
+            <LegalHoldBadge subjectType="document" subjectId={consumerCase.id} />
+          </span>
+        }
         facts={[
           { label: "Authority", value: authorityText(consumerCase) },
           { label: "Notice", value: formatDate(consumerCase.receivedOn) },

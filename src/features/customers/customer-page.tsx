@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   formatBdPhone,
   paisa,
@@ -66,7 +67,6 @@ import { CustomerConsents } from "@/features/messaging/consents";
 import { CustomerMessages } from "@/features/messaging/message-log";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
-import { CustomerTickets } from "@/features/service/tickets";
 import { CustomerWallet } from "@/features/stored-value/wallet";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
@@ -74,7 +74,13 @@ import { CustomerInsights } from "./customer-insights";
 import { customerKeys, useCustomer, useCustomerMutation } from "./api";
 import { CREDIT_TONE } from "./customers-list";
 import { CustomerTier } from "./tiers";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
+
+/** The tickets tab brings the service desk list; it loads when opened (8.5). */
+const CustomerTickets = dynamic(
+  async () => (await import("@/features/service/tickets")).CustomerTickets,
+);
 
 function Pager({
   page,
@@ -769,7 +775,12 @@ export function CustomerPage({ id }: { id: string }) {
       <DocumentPage
         title={data.name}
         breadcrumbs={[...crumbs, { label: data.code }]}
-        status={<StatusBadge status={data.isActive ? "active" : "inactive"} />}
+        status={
+          <span className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={data.isActive ? "active" : "inactive"} />
+            <LegalHoldBadge subjectType="customer" subjectId={data.id} />
+          </span>
+        }
         facts={[
           { label: "Code", value: <span className="font-mono">{data.code}</span> },
           ...(data.phone ? [{ label: "Mobile", value: formatBdPhone(data.phone) }] : []),

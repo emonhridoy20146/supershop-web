@@ -43,7 +43,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { EdiSourceLink } from "@/features/edi/messages";
+import { EdiSourceLink } from "@/features/edi/source-link";
 import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -65,6 +65,7 @@ import {
   INVOICE_STATUS,
   MATCH_STATUS,
 } from "./model";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const keys = {
@@ -484,7 +485,12 @@ export function SupplierInvoicePage({ id }: { id: string }) {
       <DocumentPage
         title={<span className="font-mono">{data.invoiceNo}</span>}
         breadcrumbs={[...crumbs, { label: data.invoiceNo }]}
-        status={<InvoiceStatusBadge status={data.status} />}
+        status={
+          <span className="flex flex-wrap items-center gap-2">
+            <InvoiceStatusBadge status={data.status} />
+            <LegalHoldBadge subjectType="document" subjectId={data.id} />
+          </span>
+        }
         facts={[
           {
             label: "Supplier",

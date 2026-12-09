@@ -97,6 +97,7 @@ import {
   usePackLookup,
   type OrderLine,
 } from "./order-lines";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const STATUS: Readonly<Record<PurchaseOrderStatus, { status: Status; label: string }>> = {
@@ -1079,7 +1080,12 @@ export function PurchaseOrderPage({ id }: { id: string }) {
           data.number ? <span className="font-mono">{data.number}</span> : "Draft purchase order"
         }
         breadcrumbs={[...crumbs, { label: orderNumber(data) }]}
-        status={<PurchaseOrderStatusBadge status={data.status} />}
+        status={
+          <span className="flex flex-wrap items-center gap-2">
+            <PurchaseOrderStatusBadge status={data.status} />
+            <LegalHoldBadge subjectType="document" subjectId={data.id} />
+          </span>
+        }
         facts={[
           {
             label: "Supplier",

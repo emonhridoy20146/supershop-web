@@ -4,9 +4,7 @@ import {
   businessDateOf,
   formatBDT,
   formatQty,
-  isBdMobile,
   milliQty,
-  normalizeBdPhone,
   PAYMENT_METHOD_LABELS,
   paisa,
   subtractPaisa,
@@ -17,29 +15,21 @@ import {
   type SalePriceSource,
 } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Copy, Link2, Printer, ReceiptText, Send, ShieldCheck, Undo2 } from "lucide-react";
+import { Ban, Link2, Printer, ReceiptText, Send, ShieldCheck, Undo2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DocumentPage } from "@/components/document-page";
 import { PrintRoot } from "@/components/print-root";
-import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -68,7 +58,13 @@ import {
 } from "./receipt";
 import { paidWith, SaleStatus } from "./sales-list";
 import { SaleReview } from "./review";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
+
+/** Opened only from the "Receipt link" action, so it loads on demand. */
+const ReceiptLinkDialog = dynamic(
+  async () => (await import("./receipt-link-dialog")).ReceiptLinkDialog,
+);
 
 const PRICE_SOURCE_LABELS: Readonly<Record<SalePriceSource, string>> = {
   base: "Price",
@@ -430,29 +426,6 @@ function ReceiptTab({
   );
 }
 
-/** What happened to the receipt SMS, for the dialog once the link is made. */
-export function receiptSmsText(sms: ReceiptLinkDto["sms"]): { ok: boolean; text: string } | null {
-  if (!sms) return null;
-  if (sms.status === "sent" || sms.status === "delivered" || sms.status === "queued")
-    return {
-      ok: true,
-      text:
-        sms.channel === "whatsapp" ? "The link was sent by WhatsApp." : "The link was sent by SMS.",
-    };
-  if (sms.status === "skipped")
-    return { ok: false, text: "The SMS was not sent: this month's SMS budget is used up." };
-  return { ok: false, text: "The SMS could not be sent. Give the customer the link another way." };
-}
-
-/** Why the SMS number cannot be used, or null (an empty number sends no SMS). */
-export function smsNumberProblem(phone: string): string | null {
-  if (!phone.trim()) return null;
-  const normalised = normalizeBdPhone(phone);
-  return normalised !== null && isBdMobile(normalised)
-    ? null
-    : "Enter a Bangladeshi mobile number, such as 01712-345678";
-}
-
 /** PRC-19 (D-191): "৳12.00 funded by City Bank", or nothing when the shop bears it all. */
 export function fundedText(promotion: {
   fundedPaisa?: number;
@@ -467,112 +440,6 @@ export function changeCreditLabel(credit: NonNullable<SaleDto["changeCredit"]>):
   return credit.to === "wallet"
     ? "Change kept in the wallet"
     : `Change kept as ${credit.points ?? 0} points`;
-}
-
-function ReceiptLinkDialog({ sale, onClose }: { sale: SaleDto; onClose: () => void }) {
-  const [days, setDays] = useState("30");
-  const [phone, setPhone] = useState("");
-  const [tried, setTried] = useState(false);
-  const create = useMutation({
-    mutationFn: () =>
-      api.post<ReceiptLinkDto>(`/sales/${sale.id}/receipt-link`, {
-        validDays: Number(days),
-        ...(phone.trim() ? { smsTo: phone.trim() } : {}),
-      }),
-  });
-  const phoneProblem = smsNumberProblem(phone);
-  const sms = create.data ? receiptSmsText(create.data.sms) : null;
-  const url = create.data ? `${window.location.origin}${create.data.path}` : null;
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>Receipt link for the customer</DialogTitle>
-        <DialogDescription>
-          Anyone with the link can open this receipt (without the cashier&apos;s name) until it
-          lapses. It is shown only once.
-        </DialogDescription>
-      </DialogHeader>
-      {url && create.data ? (
-        <div className="flex flex-col gap-2">
-          <label htmlFor="receipt-link" className="text-sm font-medium">
-            Link
-          </label>
-          <div className="flex gap-2">
-            <Input id="receipt-link" readOnly value={url} className="font-mono text-xs" />
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Copy the link"
-              onClick={() =>
-                void navigator.clipboard
-                  .writeText(url)
-                  .then(() => toast.success("Link copied"))
-                  .catch(() => toast.error("Copy failed; select the link and copy it"))
-              }
-            >
-              <Copy aria-hidden />
-            </Button>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Opens until {formatDateTime(create.data.expiresAt)}.
-          </p>
-          {sms ? <Alert tone={sms.ok ? "success" : "warning"} title={sms.text} /> : null}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <Field id="receipt-link-days" label="Opens for">
-            <SelectControl
-              id="receipt-link-days"
-              value={days}
-              onChange={setDays}
-              placeholder="Days"
-              options={[
-                { value: "7", label: "7 days" },
-                { value: "30", label: "30 days" },
-                { value: "90", label: "90 days" },
-              ]}
-            />
-          </Field>
-          <Field
-            id="receipt-link-sms"
-            label="Also send by SMS to (optional)"
-            hint="The customer's mobile number. It counts towards the month's SMS budget."
-            error={tried && phoneProblem ? phoneProblem : undefined}
-          >
-            <Input
-              id="receipt-link-sms"
-              type="tel"
-              inputMode="tel"
-              autoComplete="off"
-              placeholder="01712-345678"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              aria-invalid={tried && phoneProblem ? true : undefined}
-            />
-          </Field>
-        </div>
-      )}
-      <FormError message={create.error ? errorMessage(create.error) : null} />
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
-          {url ? "Done" : "Cancel"}
-        </Button>
-        {url ? null : (
-          <Button
-            onClick={() => {
-              setTried(true);
-              if (!phoneProblem) create.mutate();
-            }}
-            disabled={create.isPending}
-            aria-busy={create.isPending}
-          >
-            <Link2 aria-hidden />
-            {phone.trim() ? "Make link and send" : "Make link"}
-          </Button>
-        )}
-      </DialogFooter>
-    </>
-  );
 }
 
 /** POS-08, 09, 10, VAT-02: one sale — its items, payments, receipt, and what can be done with it. */
@@ -680,7 +547,12 @@ export function SalePage({ id }: { id: string }) {
       <DocumentPage
         title={<span className="font-mono">{data.invoiceNo}</span>}
         breadcrumbs={[...crumbs, { label: data.invoiceNo }]}
-        status={<SaleStatus sale={data} />}
+        status={
+          <span className="flex flex-wrap items-center gap-2">
+            <SaleStatus sale={data} />
+            <LegalHoldBadge subjectType="document" subjectId={data.id} />
+          </span>
+        }
         facts={[
           { label: "Sold", value: formatDateTime(data.soldAt) },
           {

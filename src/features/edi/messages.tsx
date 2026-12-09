@@ -11,7 +11,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowDownLeft, ArrowUpRight, Copy, FileStack, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
@@ -27,13 +27,7 @@ import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDateTime } from "@/lib/format";
-import {
-  ediKeys,
-  useEdiMessage,
-  useEdiMutation,
-  useEdiSourceMessage,
-  usePurchaseOrderEdiMessages,
-} from "./api";
+import { ediKeys, useEdiMessage, useEdiMutation, usePurchaseOrderEdiMessages } from "./api";
 import {
   attemptText,
   canResend,
@@ -444,26 +438,5 @@ export function PurchaseOrderEdiMessages({ purchaseOrderId }: { purchaseOrderId:
         </li>
       ))}
     </ul>
-  );
-}
-
-/** "By EDI · ASN-…" linking the message a document came in, when it came by EDI. */
-export function EdiSourceLink({
-  entityId,
-  query,
-  fallback = null,
-}: {
-  entityId: string;
-  query: Record<string, string>;
-  fallback?: ReactNode;
-}) {
-  const { can } = useSession();
-  const source = useEdiSourceMessage(entityId, query, can("supplier.edi.view"));
-  if (!source.data) return fallback;
-  return (
-    <Link href={messageHref(source.data.id)} className="hover:underline">
-      By EDI ·{" "}
-      <span className="font-mono">{source.data.partnerDocumentNo ?? source.data.controlRef}</span>
-    </Link>
   );
 }

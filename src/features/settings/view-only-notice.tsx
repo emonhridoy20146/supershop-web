@@ -1,16 +1,18 @@
 "use client";
 
-import { permissionInfo, type Permission } from "@supershop/shared";
-import { Alert } from "@/components/ui/alert";
+import type { Permission } from "@supershop/shared";
+import dynamic from "next/dynamic";
 
 /**
- * Shown on edit screens to people who may look but not change. Its own module (8.5): `permissionInfo` loads the permission catalogue, so keeping this out of
- * `common.tsx` keeps the catalogue off the hundreds of screens that use only the common helpers.
+ * Shown on edit screens to people who may look but not change. Loaded when shown (8.5): the
+ * permission's label comes from the permission catalogue, which no screen otherwise needs, and
+ * most people who open these screens may change them.
  */
-export function ViewOnlyNotice({ permission }: { permission: Permission }) {
-  return (
-    <Alert tone="info" title="View only">
-      Changing this needs the “{permissionInfo(permission).label}” permission.
-    </Alert>
-  );
-}
+export const ViewOnlyNotice = dynamic<{ permission: Permission }>(
+  async () => (await import("./view-only-alert")).ViewOnlyAlert,
+);
+
+/** A sentence naming the permission something needs, loaded when shown (as above). */
+export const PermissionNeeded = dynamic<{ lead: string; permission: Permission }>(
+  async () => (await import("./view-only-alert")).PermissionNeededText,
+);

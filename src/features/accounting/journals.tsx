@@ -48,6 +48,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 /** What posted an entry, as people say it. */
@@ -376,7 +377,12 @@ export function JournalEntryPage({ id }: { id: string }) {
       <DocumentPage
         title={<span className="font-mono">{data.number}</span>}
         breadcrumbs={[...crumbs, { label: data.number }]}
-        status={<EntryStateBadge entry={data} />}
+        status={
+          <span className="flex flex-wrap items-center gap-2">
+            <EntryStateBadge entry={data} />
+            <LegalHoldBadge subjectType="document" subjectId={data.id} />
+          </span>
+        }
         facts={[
           { label: "Date", value: formatDate(data.businessDate) },
           { label: "From", value: sourceLabel(data.sourceType) },

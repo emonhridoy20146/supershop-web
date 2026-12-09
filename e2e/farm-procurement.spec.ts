@@ -184,4 +184,7 @@ test("farmer → benchmark → graded collection → bKash payout", async ({ pag
   await page.goto(collectionUrl);
   await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the payout" })).toBeVisible();
+
+  // The centre's code sorts before MN: left active, it becomes the first branch of later specs.
+  await owner.post(`/branches/${centre.id}/deactivate`, { reason: "End of the e2e test." });
 });

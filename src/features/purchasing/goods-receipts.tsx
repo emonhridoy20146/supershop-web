@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   businessDateOf,
   formatPercentBp,
@@ -87,7 +88,6 @@ import { useSupplier } from "@/features/suppliers/api";
 import { ApiError, api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { purchasingKeys, usePurchaseOrder, usePurchasingMutation } from "./api";
-import { ReceiptBillPanel } from "@/features/supplier-bills/staff";
 import { LabelChecksPanel, useLabelChecks } from "./label-checks";
 import { issueText, labelRefusalOf, labelSummary } from "./label-model";
 import { orderNumber } from "./purchase-orders";
@@ -101,7 +101,13 @@ import {
   serverReceiptErrors,
   type ReceiptLine,
 } from "./receipt-lines";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
+
+/** The bill tab brings the supplier-bill screens; it loads when opened (8.5). */
+const ReceiptBillPanel = dynamic(
+  async () => (await import("@/features/supplier-bills/staff")).ReceiptBillPanel,
+);
 
 export function ReceiptStatusBadge({ status }: { status: GoodsReceiptStatus }) {
   return status === "posted" ? (
@@ -1424,10 +1430,11 @@ export function GoodsReceiptPage({ id }: { id: string }) {
         }
         breadcrumbs={[...crumbs, { label: receiptNumber(data) }]}
         status={
-          <>
+          <span className="flex flex-wrap items-center gap-2">
             <ReceiptStatusBadge status={data.status} />
             {data.consignment ? <Badge tone="info">Consignment · not a bill</Badge> : null}
-          </>
+            <LegalHoldBadge subjectType="document" subjectId={data.id} />
+          </span>
         }
         facts={[
           {

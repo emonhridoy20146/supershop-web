@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { receiptSmsText, smsNumberProblem } from "@/features/sales/sale-page";
+import { receiptSmsText, smsNumberProblem } from "@/features/sales/receipt-link-dialog";
 import { budgetTone, partsText, templateLabel, templatePreview, templateProblem } from "./sms";
 
 describe("SMS settings", () => {

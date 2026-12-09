@@ -6,7 +6,6 @@ import {
   bdMobileSchema,
   emailSchema,
   passwordSchema,
-  permissionInfo,
   pinSchema,
   textSchema,
   usernameSchema,
@@ -64,7 +63,7 @@ import {
 } from "./api";
 import { errorMessage, isStale, useAllBranches, useEveryRole } from "./common";
 import { SecretDialog } from "./secret-dialog";
-import { ViewOnlyNotice } from "./view-only-notice";
+import { PermissionNeeded, ViewOnlyNotice } from "./view-only-notice";
 import { useActiveRegions } from "./branches-list";
 import { DetailList } from "./detail-list";
 import { CheckboxList } from "./form-controls";
@@ -72,6 +71,7 @@ import { blankToNull, changedValues } from "./form-values";
 import { useLegalEntities } from "./legal-entities";
 import { ChoiceSkeleton } from "./user-new";
 import { isLocked } from "./users-list";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 // Only this page clears an authenticator, so the hook stays out of the shared settings hooks (05 §11).
@@ -555,8 +555,10 @@ function SessionsTab({ user, onEndAll }: { user: UserDto; onEndAll: () => void }
   if (!allowed)
     return (
       <p className="text-sm text-muted-foreground">
-        Seeing where a user is signed in needs the “{permissionInfo("user.sessions.manage").label}”
-        permission.
+        <PermissionNeeded
+          lead="Seeing where a user is signed in needs"
+          permission="user.sessions.manage"
+        />
       </p>
     );
   if (sessions.isError)
@@ -841,12 +843,13 @@ export function UserPage({ id }: { id: string }) {
         title={data.name}
         breadcrumbs={[...crumbs, { label: data.name }]}
         status={
-          <>
+          <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={data.isActive ? "active" : "inactive"} />
             {data.isActive && isLocked(data) ? <StatusBadge status="locked" /> : null}
             {data.mustChangePassword ? <Badge tone="warning">Temporary password</Badge> : null}
             {isSelf ? <Badge tone="info">You</Badge> : null}
-          </>
+            <LegalHoldBadge subjectType="user" subjectId={data.id} />
+          </span>
         }
         facts={[
           { label: "Roles", value: data.roles.map((role) => role.name).join(", ") || "None" },

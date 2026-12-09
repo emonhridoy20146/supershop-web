@@ -25,6 +25,7 @@ import { SupplierPortalTab } from "./supplier-portal-users";
 import { SupplierProductsTab } from "./supplier-products";
 import { SupplierStatementTab } from "./supplier-statement";
 import { termsLabel } from "./suppliers-list";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const crumbs = [{ label: "Suppliers", href: "/suppliers" }];
@@ -63,10 +64,11 @@ export function SupplierPage({ id }: { id: string }) {
         title={data.name}
         breadcrumbs={[...crumbs, { label: data.code }]}
         status={
-          <>
+          <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={data.isActive ? "active" : "inactive"} />
             {data.isConsignment ? <Badge tone="info">Consignment</Badge> : null}
-          </>
+            <LegalHoldBadge subjectType="supplier" subjectId={data.id} />
+          </span>
         }
         facts={[
           { label: "Code", value: <span className="font-mono">{data.code}</span> },

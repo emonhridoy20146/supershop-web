@@ -14,6 +14,7 @@ import { BranchForm } from "./branch-form";
 import { BranchTerminalsTab, NumberSeriesTab } from "./branch-tabs";
 import { ClosingRuleBadge } from "./branches-list";
 import { errorMessage } from "./common";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 const crumbs = [
@@ -50,10 +51,11 @@ export function BranchPage({ id }: { id: string }) {
         title={`${data.code} · ${data.name}`}
         breadcrumbs={[...crumbs, { label: data.code }]}
         status={
-          <>
+          <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={data.isActive ? "active" : "inactive"} />
             <ClosingRuleBadge branch={data} />
-          </>
+            <LegalHoldBadge subjectType="branch" subjectId={data.id} />
+          </span>
         }
         facts={[
           { label: "Terminals", value: data.terminalCount },

@@ -107,6 +107,7 @@ import {
   proofProblem,
 } from "./proof";
 import { ORDER_PAYMENT_LABELS } from "./online-payment";
+import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 
 // The bay dialog lives with the dark-store board; it loads only when opened (05 §11).
@@ -302,7 +303,12 @@ export function StaffOrderPage({ id }: { id: string }) {
       <DocumentPage
         title={`Order ${data.number}`}
         breadcrumbs={[...crumbs, { label: data.number }]}
-        status={<OrderStatusBadge status={data.status} />}
+        status={
+          <span className="flex flex-wrap items-center gap-2">
+            <OrderStatusBadge status={data.status} />
+            <LegalHoldBadge subjectType="document" subjectId={data.id} />
+          </span>
+        }
         facts={[
           { label: "Placed", value: formatDateTime(data.placedAt) },
           { label: "How", value: orderKind(data) },

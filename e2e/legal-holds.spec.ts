@@ -99,6 +99,13 @@ test("legal holds: placed from a record and from the list, kept from the placer,
       await expect(page.getByRole("button", { name: "Release hold" })).toHaveCount(0);
     }
 
+    // The customer's page now carries the hold, linked.
+    await page.goto(`/customers/${customer.id}`);
+    const badge = page.getByRole("link", { name: "Legal hold", exact: true });
+    await expect(badge).toBeVisible({ timeout: FIRST_LOAD_MS });
+    await badge.click();
+    await expect(page).toHaveURL(customerHold);
+
     // From the list: a hold on one sale, found by typing.
     await page.goto("/compliance/legal-holds");
     await expect(page.getByRole("cell", { name: `${reference}-C` })).toBeVisible({
@@ -152,6 +159,9 @@ test("legal holds: placed from a record and from the list, kept from the placer,
     await expect(page.getByText("Released", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("The case was settled.", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Release hold" })).toHaveCount(0);
+    await page.goto(`/customers/${customer.id}`);
+    await expect(page.getByText(customer.code).first()).toBeVisible({ timeout: FIRST_LOAD_MS });
+    await expect(page.getByRole("link", { name: "Legal hold", exact: true })).toHaveCount(0);
 
     // The list keeps it under Released.
     await page.goto("/compliance/legal-holds");
