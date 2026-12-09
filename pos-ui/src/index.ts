@@ -20,3 +20,7 @@ export * from "./e-receipt-model";
 export * from "./display-ads";
 export * from "./change-credit-model";
 export * from "./guardian-model";
+// The POS building blocks, for hosts that frame the screens (the desktop's set-up and sign-in).
+export { PosButton } from "./ui/button";
+export { PosInput, PosField, PosAlert } from "./ui/field";
+export { PosDialog } from "./ui/dialog";

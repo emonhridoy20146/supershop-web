@@ -732,12 +732,16 @@ function Counter({
   onExit,
   onOpenDisplay,
   onOpenDevices,
+  embedded = false,
+  exitLabel = "Back office",
 }: {
   pos: PosController;
   devices: PosDevices;
   onExit?: () => void;
   onOpenDisplay?: (channel: string) => void;
   onOpenDevices?: () => void;
+  embedded?: boolean;
+  exitLabel?: string;
 }) {
   const shift = pos.shift;
   const [dialog, setDialog] = useState<DialogName | null>(null);
@@ -913,7 +917,12 @@ function Counter({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground lg:h-dvh">
+    <div
+      className={cn(
+        "flex flex-col bg-background text-foreground",
+        embedded ? "h-full min-h-0" : "min-h-dvh lg:h-dvh",
+      )}
+    >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
         <h1 className="sr-only">
           Point of sale · {session.branch.name} · Counter {shift.terminal.code}
@@ -924,13 +933,16 @@ function Counter({
           <span>Counter {shift.terminal.code}</span>
           <span className="text-muted-foreground">{session.user.name}</span>
           <span className="font-mono text-xs text-muted-foreground">{shift.number}</span>
-          <ConnectionPill
-            pos={pos}
-            online={queueState.online}
-            waiting={queued.waiting + queued.others}
-            refused={queued.refused}
-            onOpen={pos.source.offline ? () => open("offline") : undefined}
-          />
+          {/* The desktop shows its own sync state in its top bar (POS-19). */}
+          {pos.source.mode === "online" ? (
+            <ConnectionPill
+              pos={pos}
+              online={queueState.online}
+              waiting={queued.waiting + queued.others}
+              refused={queued.refused}
+              onOpen={pos.source.offline ? () => open("offline") : undefined}
+            />
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <PosButton
@@ -970,7 +982,7 @@ function Counter({
           {onExit ? (
             <PosButton variant="ghost" size="sm" onClick={onExit}>
               <LogOut aria-hidden />
-              Back office
+              {exitLabel}
             </PosButton>
           ) : null}
         </div>
@@ -1362,6 +1374,8 @@ export function PosScreen({
   onExit,
   onOpenDisplay,
   onOpenDevices,
+  embedded = false,
+  exitLabel = "Back office",
 }: {
   source: PosDataSource;
   devices: PosDevices;
@@ -1370,11 +1384,20 @@ export function PosScreen({
   onOpenDisplay?: (channel: string) => void;
   /** The host's printer, scale and scanner set-up (POS-29). */
   onOpenDevices?: () => void;
+  /** Inside a host's frame (the desktop's top bar): fill the parent instead of the window. */
+  embedded?: boolean;
+  /** What leaving the till is called: "Back office" on the web, "Sign out" on the desktop. */
+  exitLabel?: string;
 }): ReactNode {
   const pos = usePos(source, scale ? { scale } : {});
   if (pos.shift === undefined) {
     return (
-      <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+      <div
+        className={cn(
+          "flex flex-col items-center justify-center gap-3 p-6 text-center",
+          embedded ? "h-full" : "h-dvh",
+        )}
+      >
         {pos.shiftError ? (
           <>
             <PosAlert tone="destructive">{pos.shiftError}</PosAlert>
@@ -1388,13 +1411,13 @@ export function PosScreen({
   }
   if (pos.shift === null) {
     return (
-      <div className="h-dvh overflow-y-auto">
+      <div className={cn("overflow-y-auto", embedded ? "h-full" : "h-dvh")}>
         <OpenShiftScreen pos={pos} onOpened={(shift) => pos.setShift(shift)} />
         {onExit ? (
           <div className="mx-auto max-w-2xl px-6 pb-6">
             <PosButton variant="ghost" onClick={onExit}>
               <LogOut aria-hidden />
-              Back office
+              {exitLabel}
             </PosButton>
           </div>
         ) : null}
@@ -1408,6 +1431,8 @@ export function PosScreen({
       onExit={onExit}
       onOpenDisplay={onOpenDisplay}
       onOpenDevices={onOpenDevices}
+      embedded={embedded}
+      exitLabel={exitLabel}
     />
   );
 }

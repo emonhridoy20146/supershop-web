@@ -573,9 +573,9 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
     [cart, newBill, notify, source],
   );
 
-  const recall = useCallback(
-    async (held: HeldCartDto) => {
-      const taken = await source.recall(held.id);
+  /** Puts a held (or autosaved) bill back on the screen with its customer and coupons. */
+  const applyHeld = useCallback(
+    async (taken: HeldCartDto, message: string) => {
       let customer: PosCustomer | null = null;
       if (taken.cart.customerId) {
         try {
@@ -602,10 +602,46 @@ export function usePos(source: PosDataSource, options: { scale?: ScaleSetup } = 
         if (coupon) setCoupons((current) => new Map(current).set(code, coupon));
       }
       dispatch({ type: "recall", held: taken, customer, at: Date.now() });
-      notify("info", `Bill “${taken.label}” recalled`);
+      notify("info", message);
     },
     [notify, source],
   );
+
+  const recall = useCallback(
+    async (held: HeldCartDto) => {
+      const taken = await source.recall(held.id);
+      await applyHeld(taken, `Bill “${taken.label}” recalled`);
+    },
+    [applyHeld, source],
+  );
+
+  // docs/08 §7: where the host keeps the bill on the screen (the desktop's database), the bill
+  // in progress comes back after a crash or power cut, and is saved as it changes.
+  const restoring = useRef(false);
+  const [restoreDone, setRestoreDone] = useState(false);
+  const autosave = source.autosave;
+  useEffect(() => {
+    if (!autosave || restoring.current || !catalog || !shift) return;
+    restoring.current = true;
+    void autosave
+      .load()
+      .then(async (held) => {
+        if (held && held.cart.lines.length > 0) {
+          await applyHeld(held, "The bill that was open when the till stopped is back");
+        }
+      })
+      .finally(() => setRestoreDone(true));
+  }, [applyHeld, autosave, catalog, shift]);
+  useEffect(() => {
+    // Nothing is saved until the earlier bill was read back, so it is never overwritten.
+    if (!autosave || !restoreDone) return;
+    const timer = setTimeout(() => {
+      void autosave.save(
+        cart.lines.length > 0 ? toHoldBody(cart, uuidv7(), "Bill in progress") : null,
+      );
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [autosave, cart, restoreDone]);
 
   return {
     source,

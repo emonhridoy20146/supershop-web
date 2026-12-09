@@ -6,6 +6,10 @@
   "description": "POS screens shared by the web POS and the desktop POS (D-019, D-077). No Next.js imports.",
   "exports": {
     ".": "./src/index.ts",
+    "./offline": "./src/offline.ts",
+    "./returns": "./src/returns-model.ts",
+    "./escpos": "./src/hardware/escpos.ts",
+    "./scale": "./src/hardware/scale.ts",
     "./theme.css": "./src/theme.css"
   },
   "files": [

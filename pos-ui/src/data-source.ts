@@ -155,6 +155,19 @@ export interface PosDataSource {
    * them when it can. The desktop POS has its own local store and leaves this out.
    */
   readonly offline?: PosOfflineQueue;
+
+  /**
+   * docs/08 §7 (desktop): the bill on the screen, saved as it changes and given back after a
+   * crash or power cut. Left out by the web.
+   */
+  readonly autosave?: PosCartAutosave;
+}
+
+export interface PosCartAutosave {
+  /** The bill that was on the screen, as a held bill (null when none). */
+  load(): Promise<HeldCartDto | null>;
+  /** The bill now, or null once it is completed, held or cleared. */
+  save(cart: HoldCartBody | null): Promise<void>;
 }
 
 /** CFD-09: the counter's side of the screen ads. */
