@@ -10,6 +10,26 @@ test.skip(({ isMobile }) => isMobile, "Runs once, at desktop size");
 
 type Branch = { id: string; code: string; name: string };
 
+const DC_NAME = "E2E distribution centre";
+const DC_CODE_RADIX = 36;
+/** Three characters of the time after the "W": a branch code is 2 to 4 letters or digits. */
+const DC_CODE_DIGITS = -3;
+
+/** Switches off this spec's warehouses, so none is left among the signed-in user's branches. */
+test.afterEach(async ({ page }) => {
+  const owner = apiOf(page, () => null);
+  const centres = await owner.get<Branch[]>(
+    `/branches?q=${encodeURIComponent(DC_NAME)}&status=active&pageSize=100`,
+  );
+  await Promise.all(
+    centres
+      .filter((centre) => centre.name.startsWith(DC_NAME))
+      .map((centre) =>
+        owner.post(`/branches/${centre.id}/deactivate`, { reason: "End of the e2e test." }),
+      ),
+  );
+});
+
 async function headerAction(page: Page, name: string) {
   const button = page.getByRole("button", { name, exact: true });
   const more = page.getByRole("button", { name: "More actions" });
@@ -43,17 +63,17 @@ test("store request → warehouse approves, picks, ships → store receives shor
   let me = await owner.get<{ user: { id: string }; branches: Branch[] }>("/auth/me");
   const store = me.branches[0];
   if (!store) throw new Error("No branch");
-  let dc = me.branches.find((branch) => branch.code === "EDC2");
-  if (!dc) {
-    await owner.post("/branches", {
-      id: uuidv7(),
-      code: "EDC2",
-      name: "E2E distribution centre",
-      type: "warehouse",
-    });
-    me = await owner.get("/auth/me");
-    dc = me.branches.find((branch) => branch.code === "EDC2");
-  }
+  // A warehouse of this run's own, coded to sort after the stores ("W…") and switched off at the
+  // end: every spec works in the first branch, which must stay a store with counters.
+  const dcCode = `W${Date.now().toString(DC_CODE_RADIX).slice(DC_CODE_DIGITS).toUpperCase()}`;
+  await owner.post("/branches", {
+    id: uuidv7(),
+    code: dcCode,
+    name: `${DC_NAME} ${dcCode}`,
+    type: "warehouse",
+  });
+  me = await owner.get("/auth/me");
+  const dc = me.branches.find((branch) => branch.code === dcCode);
   if (!dc) throw new Error("No warehouse branch");
   const warehouse = dc;
 
