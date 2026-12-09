@@ -12,6 +12,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 const LINK_WAIT = 30_000;
+const WINDOW_KEY = "sms.promoSendWindow";
+/** The setting's default (DEFAULT_PROMO_SEND_WINDOW in shared), put back if none was set. */
+const DEFAULT_WINDOW = { from: "09:00", to: "20:00" };
+/** Open from midnight to midnight ("24:00" is allowed as the end). */
+const ALL_DAY = { from: "00:00", to: "24:00" };
 
 test("feedback link, opt-out link and the feedback screen", async ({ page }) => {
   const stamp = Date.now();
@@ -45,23 +50,32 @@ test("feedback link, opt-out link and the feedback screen", async ({ page }) => 
     channel: "sms",
     text: "Hi {name}, how did we do? {feedback}",
   });
-  await api.post(`/campaigns/${campaign.id}/actions`, { action: "launch" });
-  await api.post("/jobs/campaign-dispatch/run", {});
-
-  // The SMS as it went out carries both links.
+  // Campaigns go out only inside the promotional send window (NTF-06, 09:00–20:00 by default):
+  // open it all day while this one is sent, so the test does not depend on the Dhaka hour.
+  const settings = await api.get<{ key: string; value: unknown }[]>("/settings");
+  const before = settings.find((setting) => setting.key === WINDOW_KEY)?.value;
   let body = "";
-  await expect
-    .poll(
-      async () => {
-        const sent = await api.get<{ body: string }[]>(
-          `/messages?customerId=${customer.id}&pageSize=5`,
-        );
-        body = sent.find((message) => message.body.includes("/f/"))?.body ?? "";
-        return body;
-      },
-      { timeout: LINK_WAIT },
-    )
-    .toContain("/f/");
+  await api.put(`/settings/${WINDOW_KEY}`, { value: ALL_DAY });
+  try {
+    await api.post(`/campaigns/${campaign.id}/actions`, { action: "launch" });
+    await api.post("/jobs/campaign-dispatch/run", {});
+
+    // The SMS as it went out carries both links.
+    await expect
+      .poll(
+        async () => {
+          const sent = await api.get<{ body: string }[]>(
+            `/messages?customerId=${customer.id}&pageSize=5`,
+          );
+          body = sent.find((message) => message.body.includes("/f/"))?.body ?? "";
+          return body;
+        },
+        { timeout: LINK_WAIT },
+      )
+      .toContain("/f/");
+  } finally {
+    await api.put(`/settings/${WINDOW_KEY}`, { value: before ?? DEFAULT_WINDOW });
+  }
   const feedbackPath = /\/f\/[A-Za-z0-9_-]+/.exec(body)?.[0] ?? "";
   const unsubscribePath = /\/u\/[0-9a-f]+/.exec(body)?.[0] ?? "";
   expect(unsubscribePath).not.toBe("");
