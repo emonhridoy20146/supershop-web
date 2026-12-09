@@ -82,6 +82,28 @@ describe("DataTable", () => {
     expect(props.onOpen).toHaveBeenCalledWith({ id: "2", name: "Dal", amount: 200 });
   });
 
+  it("leaves a link inside a row to the link, by click and by Enter", async () => {
+    const props = renderTable({
+      columns: [
+        ...columns,
+        {
+          id: "link",
+          header: "Source",
+          cell: ({ row }) => <a href={`#source-${row.original.id}`}>Source {row.original.id}</a>,
+          meta: { label: "Source" },
+        },
+      ],
+    });
+    const table = screen.getByRole("table");
+    await userEvent.click(within(table).getByRole("link", { name: "Source 1" }));
+    expect(props.onOpen).not.toHaveBeenCalled();
+    within(table).getByRole("link", { name: "Source 2" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(props.onOpen).not.toHaveBeenCalled();
+    await userEvent.click(within(table).getByText("Rice"));
+    expect(props.onOpen).toHaveBeenCalledWith({ id: "1", name: "Rice", amount: 100 });
+  });
+
   it("shows the empty state, the loading skeleton and the error state", () => {
     const { unmount } = render(<></>);
     unmount();

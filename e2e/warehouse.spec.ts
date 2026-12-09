@@ -62,6 +62,19 @@ test("bins, put-away, quality check and quarantine, then the handheld", async ({
   await layout.getByRole("button", { name: "Make the bins" }).click();
   await expect(page.getByText("2 bins made")).toBeVisible();
 
+  // The list narrowed to the new zone: labels for its two bins, then the CSV export.
+  await page.getByRole("searchbox", { name: "Bin code" }).fill(zone);
+  await expect(page.getByRole("row").filter({ hasText: second })).toBeVisible();
+  await headerAction(page, "Print labels");
+  const print = page.getByRole("dialog");
+  await print.getByRole("button", { name: "Prepare labels" }).click();
+  await expect(print.getByRole("status")).toHaveText("2 labels ready.");
+  await print.getByRole("button", { name: "Close" }).first().click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("bins.csv");
+  await expect(page.getByText("Exported 2 rows")).toBeVisible();
+
   // A receipt into the binned location makes a put-away task for its 10 units.
   const { name, receiptId, variantId } = await productWithStock(page, {
     locationId: backroom.id,
@@ -72,7 +85,8 @@ test("bins, put-away, quality check and quarantine, then the handheld", async ({
   // WMS-03: put 4 away into the second bin; 6 stay waiting as a new task.
   await page.goto("/warehouse/putaway");
   await page.getByPlaceholder("Product or SKU").fill(name);
-  await taskRow(page, name, "10 pc").click();
+  // The product cell: the "From" cell links to the goods receipt.
+  await taskRow(page, name, "10 pc").getByRole("cell").first().click();
   const task = page.getByRole("dialog");
   await task.getByRole("combobox", { name: "Bin" }).click();
   await page.getByPlaceholder(/Search or scan/).fill(second);

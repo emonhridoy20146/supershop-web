@@ -31,7 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MultiPick } from "@/features/analytics/multi-pick";
 import { useSession } from "@/features/auth/session";
-import { move } from "@/features/display-ads/display-ads-model";
+import { move } from "@/lib/move";
 import { searchSuppliers } from "@/features/procurement/api";
 import { errorMessage, fieldErrorsOf, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";

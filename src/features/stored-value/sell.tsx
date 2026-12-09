@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   GIFT_CARD_SOURCE_LABELS,
   paisa,
@@ -38,7 +39,6 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { storedValueKeys, useStoredValueMutation } from "./api";
-import { ShownOnceCodes } from "./codes";
 import {
   emptySaleForm,
   hasSaleProblems,
@@ -51,6 +51,9 @@ import {
   type SaleProblems,
 } from "./model";
 import { CustomerField, MethodFields, methodLabel } from "./shared-ui";
+
+/** Shown only after cards are issued, so it loads then. */
+const ShownOnceCodes = dynamic(async () => (await import("./codes")).ShownOnceCodes);
 
 /** The API takes up to 20 cards in one sale. */
 const MAX_LINES = 20;

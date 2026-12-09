@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
 import { ProductNew } from "@/features/catalog/product-form";
-import { ProductFromProposal } from "@/features/supplier-proposals/staff";
+import { ProductFromProposal } from "@/features/supplier-proposals/product-from-proposal";
 
 export const metadata: Metadata = { title: "Add product" };
 

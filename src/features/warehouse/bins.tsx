@@ -39,7 +39,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session";
 import { useLocations } from "@/features/inventory/api";
-import { fetchAllPages } from "@/features/settings/api";
+import { binLabelsText, MAX_BIN_LABELS } from "./bin-labels-text";
+import { fetchFirstRows } from "@/lib/fetch-rows";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -382,21 +383,28 @@ export function BinLabelSheet({ labels }: { labels: readonly BinLabelDto[] }) {
   );
 }
 
-/** Prints labels for every bin the filters show (up to 500 at a time). */
+/** Prints labels for the bins the filters show, MAX_BIN_LABELS at a time. */
 function PrintLabels({ query, onDone }: { query: Record<string, unknown>; onDone: () => void }) {
   const [labels, setLabels] = useState<BinLabelDto[] | null>(null);
+  const [matched, setMatched] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = async () => {
     setBusy(true);
     setError(null);
     try {
-      const bins = await fetchAllPages<BinDto>("/bins", query as Record<string, string>);
+      // Only as many bins as one print takes; the total says what was left out.
+      const { rows: bins, total } = await fetchFirstRows<BinDto>(
+        "/bins",
+        query as Record<string, string>,
+        MAX_BIN_LABELS,
+      );
       if (bins.length === 0) {
         setError("No bins match the filters");
         return;
       }
-      const ids = bins.slice(0, 500).map((bin) => bin.id);
+      setMatched(total);
+      const ids = bins.map((bin) => bin.id);
       setLabels(await api.post<BinLabelDto[]>("/bins/labels", { binIds: ids }));
     } catch (failure) {
       setError(errorMessage(failure));
@@ -415,7 +423,7 @@ function PrintLabels({ query, onDone }: { query: Record<string, unknown>; onDone
       </DialogHeader>
       {labels ? (
         <p role="status" className="text-sm">
-          {labels.length} label{labels.length === 1 ? "" : "s"} ready.
+          {binLabelsText(labels.length, matched)}
         </p>
       ) : null}
       <FormError message={error} />

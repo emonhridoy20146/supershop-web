@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toCsv } from "./csv";
+import { exportedText } from "./export-text";
 
 describe("toCsv", () => {
   it("quotes separators and neutralises spreadsheet formulas", () => {
@@ -29,5 +30,19 @@ describe("toCsv", () => {
       "'-2+3",
       "'-A1",
     ]);
+  });
+});
+
+describe("exportedText", () => {
+  it("counts the rows when the whole list was exported", () => {
+    expect(exportedText(1, 1)).toBe("Exported 1 row");
+    expect(exportedText(250, 250)).toBe("Exported 250 rows");
+    expect(exportedText(3, undefined)).toBe("Exported 3 rows");
+  });
+
+  it("says when the list holds more than was exported", () => {
+    expect(exportedText(10_000, 12_345)).toBe(
+      "Exported the first 10,000 rows of 12,345. Narrow the filters to export the rest.",
+    );
   });
 });

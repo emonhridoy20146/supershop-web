@@ -47,7 +47,6 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
 import { BulkActionBar, type BulkAction } from "./bulk-actions";
-import { downloadText, toCsv } from "./csv";
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generics must match TanStack's declaration
@@ -98,6 +97,15 @@ function sortIcon(sort: string, field: string) {
   if (sort === field) return <ArrowUp className="size-3.5" aria-hidden />;
   if (sort === `-${field}`) return <ArrowDown className="size-3.5" aria-hidden />;
   return <ArrowUpDown className="size-3.5 opacity-40" aria-hidden />;
+}
+
+/** A click on a link, button or field inside a row is the control's, not the row's. */
+function fromControl(event: { target: EventTarget; currentTarget: Element }): boolean {
+  const control =
+    event.target instanceof Element
+      ? event.target.closest("a,button,input,select,textarea,label,[role=checkbox]")
+      : null;
+  return control !== null && event.currentTarget.contains(control);
 }
 
 /**
@@ -182,6 +190,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const visibleColumns = table.getVisibleLeafColumns();
 
   const onRowKey = (event: KeyboardEvent<HTMLTableRowElement>, row: T) => {
+    // Keys on a link, button or field inside the row are theirs (Enter follows the link).
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" && onOpen) {
       event.preventDefault();
       onOpen(row);
@@ -199,15 +209,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
     if (!props.exportRows) return;
     setExporting(true);
     try {
-      const all = await props.exportRows();
-      const csvColumns = columns
-        .filter((column) => column.meta?.csv)
-        .map((column) => ({
-          header: column.meta?.label ?? String(column.id),
-          value: (row: T) => column.meta?.csv?.(row),
-        }));
-      downloadText(`${props.exportName ?? props.screen}.csv`, toCsv(all, csvColumns));
-      toast.success(`Exported ${all.length} row${all.length === 1 ? "" : "s"}`);
+      // The CSV writer loads on the first export, not with every list.
+      const [all, { exportTable }] = await Promise.all([
+        props.exportRows(),
+        import("./export-table"),
+      ]);
+      exportTable(`${props.exportName ?? props.screen}.csv`, all, columns, props.total);
     } catch (exportError) {
       toast.error(exportError instanceof Error ? exportError.message : "Export failed");
     } finally {
@@ -342,7 +349,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
                           "outline-none focus-visible:bg-accent",
                           onOpen && "cursor-pointer",
                         )}
-                        onClick={() => onOpen?.(row.original)}
+                        onClick={(event) => {
+                          if (!fromControl(event)) onOpen?.(row.original);
+                        }}
                         onKeyDown={(event) => onRowKey(event, row.original)}
                       >
                         {row.getVisibleCells().map((cell) => {

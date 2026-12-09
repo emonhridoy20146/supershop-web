@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   GIFT_CARD_MOVEMENT_KIND_LABELS,
   GIFT_CARD_SOURCE_LABELS,
@@ -57,7 +58,6 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { storedValueKeys, useGiftCard, useStoredValueMutation } from "./api";
-import { ShownOnceCodes } from "./codes";
 import { LedgerTable } from "./ledger";
 import {
   cardAction,
@@ -72,6 +72,9 @@ import {
   type ComplimentaryForm,
 } from "./model";
 import { CardStatus, CustomerField } from "./shared-ui";
+
+/** Shown only after cards are issued, so it loads then. */
+const ShownOnceCodes = dynamic(async () => (await import("./codes")).ShownOnceCodes);
 
 const ANY = "any";
 const fromAny = (value: string) => (value === ANY ? "" : value);

@@ -6,6 +6,8 @@ import {
 } from "@supershop/shared";
 import { ALL_DAYS } from "./text";
 
+export { move } from "@/lib/move";
+
 /** CFD-09 (D-196): the playlist editor's form and its API body. */
 
 export { DAY_NAMES, daysText, durationText, scheduleText } from "./text";
@@ -95,18 +97,6 @@ export function formOf(playlist: DisplayPlaylistDto): PlaylistForm {
       priority: String(schedule.priority),
     })),
   };
-}
-
-/** Moves an entry up (-1) or down (+1); out of range leaves the list as it was. */
-export function move<T>(list: readonly T[], index: number, delta: -1 | 1): T[] {
-  const target = index + delta;
-  const copy = [...list];
-  const from = copy[index];
-  const to = copy[target];
-  if (from === undefined || to === undefined) return copy;
-  copy[index] = to;
-  copy[target] = from;
-  return copy;
 }
 
 function wholeNumber(text: string): number {
