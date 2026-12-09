@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EditAdBookingPage } from "@/features/ad-bookings/booking-page";
+import { EditAdBookingPage } from "@/features/ad-bookings/booking-edit";
 import { RequirePermission } from "@/features/auth/require-permission";
 
 export const metadata: Metadata = { title: "Change ad booking" };

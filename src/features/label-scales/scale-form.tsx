@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MultiPick } from "@/features/analytics/multi-pick";
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
-import { categoryOptions } from "@/features/catalog/categories";
+import { categoryOptions } from "@/features/catalog/category-tree";
 import { errorMessage, fieldErrorsOf } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { formatDate } from "@/lib/format";

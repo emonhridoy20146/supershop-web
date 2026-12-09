@@ -2,7 +2,7 @@
 
 import type { AccountDto, AccountType, CashAccountDto } from "@supershop/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { accountKeys } from "@/features/accounting/chart";
+import { accountKeys } from "@/features/accounting/account-keys";
 import { useCashAccounts } from "@/features/cash/api";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";

@@ -74,7 +74,7 @@ import {
   whereOf,
 } from "./price-change-model";
 import { PriceChangeActions } from "./price-changes";
-import { useAllPriceGroups } from "./price-groups";
+import { useAllPriceGroups } from "./price-group-api";
 
 /** Q-VAT13 (D-159): a price under the Mushak-4.3 declaration in force was refused. */
 function isBelowDeclared(error: unknown): boolean {

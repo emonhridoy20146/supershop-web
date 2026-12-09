@@ -9,33 +9,17 @@ import { DataTable } from "@/components/data-table/data-table";
 import { FilterBar } from "@/components/filter-bar";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states";
-import { StatusBadge } from "@/components/status-badge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { queryKeys } from "@/lib/query";
 import { useListScreen } from "./list-screen";
+import { RoleBadges } from "./role-badges";
 
 const STATUS_OPTIONS = [
   { value: "active", label: "Active" },
   { value: "inactive", label: "Archived" },
   { value: "all", label: "All" },
 ] as const;
-
-export function RoleBadges({ role }: { role: RoleListItemDto }) {
-  return (
-    <span className="flex flex-wrap gap-1">
-      {role.isActive ? null : <StatusBadge status="archived" />}
-      {role.locked ? (
-        <StatusBadge status="locked" label="Always full access" />
-      ) : role.isSystem ? (
-        <StatusBadge status="system" label="Built in" />
-      ) : (
-        <Badge tone="outline">Custom</Badge>
-      )}
-    </span>
-  );
-}
 
 const columns: ColumnDef<RoleListItemDto>[] = [
   {

@@ -2,19 +2,21 @@ import { emptyFindingCounts, type ShelfCameraDto, type ShelfFindingDto } from "@
 import { describe, expect, it } from "vitest";
 import {
   bayOptions,
-  baysText,
   cameraProblems,
+  createBody,
+  EMPTY_CAMERA,
+  formFromCamera,
+  patchBody,
+} from "./camera-form-model";
+import {
+  baysText,
   cameraStateText,
   cameraStateTone,
   countsText,
-  createBody,
-  EMPTY_CAMERA,
   findingText,
-  formFromCamera,
   imageLink,
   minutesText,
   osaText,
-  patchBody,
   refillText,
   slotText,
 } from "./model";

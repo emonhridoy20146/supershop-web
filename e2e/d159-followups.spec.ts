@@ -39,7 +39,10 @@ test("refunding a bKash payment another way needs a manager's PIN", async ({ pag
   await page.locator("#pos-pay-reference").fill(`D159${Date.now() % 100_000}`);
   await page.getByRole("button", { name: "Add payment" }).click();
   await page.getByRole("button", { name: /Complete sale/ }).click();
-  await expect(page.getByText(/Sale B\w+-\d+-\d{4}-\d{6} complete/)).toBeVisible();
+  // Invoice numbers are branch-counter-year-sequence, e.g. on the e2e counter:
+  // https://regex101.com/?regex=Sale%20%5BA-Z0-9%5D%2B-%5BA-Z0-9%5D%2B-%5Cd%7B4%7D-%5Cd%7B6%7D%20complete&testString=Sale%20MN-E2EW-2627-000045%20complete
+  // "Sale MN-E2EW-2627-000045 complete" matches; "Sale complete" does not.
+  await expect(page.getByText(/Sale [A-Z0-9]+-[A-Z0-9]+-\d{4}-\d{6} complete/)).toBeVisible();
   const [sale] = await api.get<{ id: string; invoiceNo: string }[]>(
     "/sales?pageSize=1&sort=-soldAt",
   );

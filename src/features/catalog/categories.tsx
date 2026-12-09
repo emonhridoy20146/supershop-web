@@ -54,44 +54,7 @@ import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { blankToNull, wholeNumber } from "@/features/settings/form-values";
 import { cn } from "@/lib/cn";
 import { useAllCategories, useMasterMutation } from "./api";
-
-export interface CategoryNode {
-  readonly category: CategoryDto;
-  readonly children: CategoryNode[];
-}
-
-/** Categories as a tree in the shop's order; a category whose parent is missing is a root. */
-export function buildCategoryTree(categories: readonly CategoryDto[]): CategoryNode[] {
-  const nodes = new Map(
-    categories.map((category) => [category.id, { category, children: [] as CategoryNode[] }]),
-  );
-  const roots: CategoryNode[] = [];
-  for (const node of nodes.values()) {
-    const parent = node.category.parent ? nodes.get(node.category.parent.id) : undefined;
-    if (parent) parent.children.push(node);
-    else roots.push(node);
-  }
-  const sort = (list: CategoryNode[]) => {
-    list.sort(
-      (left, right) =>
-        left.category.sortOrder - right.category.sortOrder ||
-        left.category.name.localeCompare(right.category.name),
-    );
-    for (const node of list) sort(node.children);
-  };
-  sort(roots);
-  return roots;
-}
-
-export function flattenCategories(
-  nodes: readonly CategoryNode[],
-  level = 0,
-): { category: CategoryDto; level: number }[] {
-  return nodes.flatMap((node) => [
-    { category: node.category, level },
-    ...flattenCategories(node.children, level + 1),
-  ]);
-}
+import { buildCategoryTree, flattenCategories, type CategoryNode } from "./category-tree";
 
 function heightOf(node: CategoryNode): number {
   return node.children.length === 0 ? 0 : 1 + Math.max(...node.children.map(heightOf));
@@ -104,16 +67,6 @@ function findNode(nodes: readonly CategoryNode[], id: string): CategoryNode | un
     if (below) return below;
   }
   return undefined;
-}
-
-/** Category choices for a picker: the full path of each, in tree order. */
-export function categoryOptions(
-  categories: readonly CategoryDto[],
-): { value: string; label: string }[] {
-  return flattenCategories(buildCategoryTree(categories)).map(({ category }) => ({
-    value: category.id,
-    label: category.path.length > 0 ? category.path.join(" › ") : category.name,
-  }));
 }
 
 const formSchema = z.object({

@@ -26,7 +26,7 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { formatPercent } from "@/lib/format";
 import { queryKeys } from "@/lib/query";
 import { useAllBrands, useAllCategories, useProductMutation } from "./api";
-import { categoryOptions } from "./categories";
+import { categoryOptions } from "./category-tree";
 import { reasonsText } from "./courier-model";
 
 export const PRODUCT_STATUS_SHORT: Readonly<Record<ProductStatus, string>> = {

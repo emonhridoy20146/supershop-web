@@ -30,7 +30,7 @@ import {
   patchBody,
   type CameraForm,
   type CameraProblems,
-} from "./model";
+} from "./camera-form-model";
 
 /** INT-17 (D-218): register a shelf camera at the pilot store, or change one. */
 export function CameraDialog({

@@ -2,21 +2,15 @@ import {
   createDisplayPlaylistBodySchema,
   uuidv7,
   type DisplayPlaylistDto,
-  type DisplayPlaylistScheduleDto,
   type DisplaySurface,
 } from "@supershop/shared";
-import { formatDate } from "@/lib/format";
+import { ALL_DAYS } from "./text";
 
-/** CFD-09 (D-196): the playlist editor's form, its API body, and how schedules read. */
+/** CFD-09 (D-196): the playlist editor's form and its API body. */
 
-export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export { DAY_NAMES, daysText, durationText, scheduleText } from "./text";
+
 export const DEFAULT_SECONDS = 10;
-const SECONDS_PER_MINUTE = 60;
-/** ISO weekdays: 1 is Monday. */
-const ALL_DAYS = DAY_NAMES.map((_, index) => index + 1);
-const WEEKDAY_COUNT = 5;
-const WEEKDAYS = ALL_DAYS.slice(0, WEEKDAY_COUNT);
-const WEEKEND = ALL_DAYS.slice(WEEKDAY_COUNT);
 
 export interface ItemForm {
   readonly id: string;
@@ -171,38 +165,4 @@ export function playlistBody(
     return path in found ? found : { ...found, [path]: problemText(path, issue.message) };
   }, {});
   return { ok: false, problems };
-}
-
-export function daysText(days: readonly number[]): string {
-  const sorted = [...days].sort((a, b) => a - b);
-  const same = (set: readonly number[]) =>
-    set.length === sorted.length && set.every((day, index) => sorted[index] === day);
-  if (same(ALL_DAYS)) return "Every day";
-  if (same(WEEKDAYS)) return "Mon–Fri";
-  if (same(WEEKEND)) return "Sat–Sun";
-  return sorted.map((day) => DAY_NAMES[day - 1] ?? "").join(", ");
-}
-
-/** "Every branch · Mon–Fri · 09:00–12:00 · from 1 Dec 2026 · priority 5". */
-export function scheduleText(schedule: DisplayPlaylistScheduleDto): string {
-  const parts = [schedule.branch?.name ?? "Every branch", daysText(schedule.daysOfWeek)];
-  parts.push(
-    schedule.windows.length === 0
-      ? "all day"
-      : schedule.windows.map((window) => `${window.from}–${window.to}`).join(", "),
-  );
-  if (schedule.startsOn && schedule.endsOn)
-    parts.push(`${formatDate(schedule.startsOn)} to ${formatDate(schedule.endsOn)}`);
-  else if (schedule.startsOn) parts.push(`from ${formatDate(schedule.startsOn)}`);
-  else if (schedule.endsOn) parts.push(`until ${formatDate(schedule.endsOn)}`);
-  if (schedule.priority > 0) parts.push(`priority ${schedule.priority}`);
-  return parts.join(" · ");
-}
-
-/** "45 s", "2 min", "1 min 30 s". */
-export function durationText(seconds: number): string {
-  if (seconds < SECONDS_PER_MINUTE) return `${seconds} s`;
-  const minutes = Math.floor(seconds / SECONDS_PER_MINUTE);
-  const rest = seconds % SECONDS_PER_MINUTE;
-  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
 }

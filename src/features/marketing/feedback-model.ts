@@ -2,12 +2,7 @@
  * Pure helpers of the feedback screens (task 7.6, MKT-10, D-168): the answer form checked like the
  * API, NPS bands and shares, and the opt-out choice.
  */
-import {
-  feedbackAnswerBodySchema,
-  npsBand,
-  recordFeedbackBodySchema,
-  type FeedbackSummaryDto,
-} from "@supershop/shared";
+import { npsBand, type FeedbackSummaryDto } from "@supershop/shared";
 import type { Tone } from "./model";
 
 export type NpsBand = ReturnType<typeof npsBand>;
@@ -111,12 +106,6 @@ export const answerBody = (form: AnswerForm) => ({
   comment: form.comment.trim() || null,
 });
 
-/** The public form's single check: something must be given. */
-export function answerProblem(form: AnswerForm): string | null {
-  const parsed = feedbackAnswerBodySchema.safeParse(answerBody(form));
-  return parsed.success ? null : (parsed.error.issues[0]?.message ?? "Check the answer");
-}
-
 export interface RecordForm extends AnswerForm {
   readonly customerId: string | null;
 }
@@ -132,9 +121,4 @@ export function recordBody(form: RecordForm, id: string, branchId: string) {
     source: "staff" as const,
     ...answerBody(form),
   };
-}
-
-export function recordProblem(form: RecordForm, id: string, branchId: string): string | null {
-  const parsed = recordFeedbackBodySchema.safeParse(recordBody(form, id, branchId));
-  return parsed.success ? null : (parsed.error.issues[0]?.message ?? "Check the answer");
 }

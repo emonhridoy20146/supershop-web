@@ -26,7 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
-import { categoryOptions } from "@/features/catalog/categories";
+import { categoryOptions } from "@/features/catalog/category-tree";
 import { useListScreen } from "@/features/settings/list-screen";
 import { searchCatalog } from "@/features/suppliers/api";
 import { formatDate, formatPercent } from "@/lib/format";

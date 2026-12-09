@@ -8,11 +8,12 @@ import {
   type SignageScreenDto,
 } from "@supershop/shared";
 import { formatRelative } from "@/lib/format";
+import { SCREENS } from "./text";
 
 /** ADS-01 (D-223): in-store screens, their form and how their state reads. */
 
 /** The API's silent-screen notifications link here. */
-export const SCREENS = "/marketing/screens";
+export { SCREENS, surfacesText } from "./text";
 export const screenHref = (id: string): string => `${SCREENS}/${id}`;
 
 /** The plays report key of the counters' plays when grouped by screen. */
@@ -162,17 +163,6 @@ export function patchScreenBody(form: ScreenForm, screen: SignageScreenDto) {
 }
 
 // Playlist surfaces ----------------------------------------------------------------------------
-
-/** "Customer displays and in-store screens", in the shared order. */
-export function surfacesText(
-  surfaces: readonly DisplaySurface[],
-  labels: Readonly<Record<DisplaySurface, string>>,
-): string {
-  const names = surfaces.map((surface) => labels[surface]);
-  if (names.length <= 1) return names[0] ?? "Nowhere";
-  const last = names.at(-1) ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${last.toLowerCase()}`;
-}
 
 /** Ticks or unticks a surface, keeping the shared order. */
 export function toggleSurface(

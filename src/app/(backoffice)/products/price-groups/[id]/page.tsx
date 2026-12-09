@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { PriceGroupPage } from "@/features/catalog/price-groups";
+import { PriceGroupPage } from "@/features/catalog/price-group-page";
 
 export const metadata: Metadata = { title: "Price group" };
 

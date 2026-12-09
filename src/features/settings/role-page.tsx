@@ -41,7 +41,7 @@ import { SelectControl } from "./form-controls";
 import { blankToNull } from "./form-values";
 import { PermissionMatrix } from "./permission-matrix";
 import { permissionDiff } from "./permission-matrix-logic";
-import { RoleBadges } from "./roles-list";
+import { RoleBadges } from "./role-badges";
 
 const crumbs = [
   { label: "Settings", href: "/settings" },

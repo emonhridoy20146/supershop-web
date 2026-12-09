@@ -35,6 +35,7 @@ import { useSession } from "@/features/auth/session";
 import { useBusiness } from "@/features/settings/api";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
+import { accountKeys } from "./account-keys";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -62,8 +63,6 @@ const MONTHS = [
   "November",
   "December",
 ] as const;
-
-export const accountKeys = { all: ["accounts"] as const };
 
 /** Sub-accounts step in by one level each (design tokens, no inline styles). */
 const INDENT = ["", "pl-5", "pl-10", "pl-14", "pl-18"] as const;

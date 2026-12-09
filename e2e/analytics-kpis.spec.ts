@@ -45,7 +45,8 @@ test("the owner sets a KPI target and reads the scorecards", async ({ page }) =>
   await page.getByRole("option", { name: `${branch.code} · ${branch.name}` }).click();
   await page.getByRole("combobox", { name: "Period", exact: true }).click();
   await page.getByRole("option", { name: "A day" }).click();
-  await page.getByLabel("Which one").fill(freshDay());
+  const day = freshDay();
+  await page.getByLabel("Which one").fill(day);
   await page.getByLabel("Target: Net sales").fill(TARGET_TAKA);
   await page.getByRole("button", { name: "Set the target" }).click();
 
@@ -82,6 +83,11 @@ test("the owner sets a KPI target and reads the scorecards", async ({ page }) =>
   // https://regex101.com/?regex=subject%3Dbranch&testString=%3Fsubject%3Dbranch
   // "?subject=branch" matches; "?subject=staff" does not.
   await expect(page).toHaveURL(/subject=branch/);
+  // The list shows the targets that cover the "On" day (today unless chosen); this one is ahead.
+  await page.getByLabel("On", { exact: true }).fill(day);
+  // https://regex101.com/?regex=date%3D%5Cd%7B4%7D-%5Cd%7B2%7D-%5Cd%7B2%7D&testString=%3Fsubject%3Dbranch%26date%3D2026-12-20
+  // "date=2026-12-20" matches; a URL without the day does not.
+  await expect(page).toHaveURL(new RegExp(`date=${day}`));
   const rows = page.getByRole("row").filter({ hasText: "Net sales" });
   await expect(rows.filter({ hasText: branch.name }).first()).toBeVisible({
     timeout: ROUND_TRIP_MS,

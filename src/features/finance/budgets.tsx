@@ -40,7 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { accountKeys } from "@/features/accounting/chart";
+import { accountKeys } from "@/features/accounting/account-keys";
 import { useSession } from "@/features/auth/session";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";

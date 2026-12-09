@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { answerProblem, recordProblem } from "./feedback-checks";
 import {
   answerBody,
-  answerProblem,
   averageRating,
   bandShares,
   emptyAnswerForm,
@@ -10,7 +10,6 @@ import {
   percentOf,
   ratingRows,
   recordBody,
-  recordProblem,
   responseRateText,
 } from "./feedback-model";
 

@@ -58,7 +58,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
-import { categoryOptions } from "@/features/catalog/categories";
+import { categoryOptions } from "@/features/catalog/category-tree";
 import { errorMessage } from "@/features/settings/common";
 import { CheckboxList, SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";

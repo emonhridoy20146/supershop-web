@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { UnitsList } from "@/features/catalog/masters";
+import { UnitsList } from "@/features/catalog/units";
 
 export const metadata: Metadata = { title: "Units" };
 

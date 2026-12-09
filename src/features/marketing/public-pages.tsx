@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/features/settings/common";
 import { api, ApiError } from "@/lib/api";
 import { AnswerFields } from "./answer-fields";
-import { answerBody, answerProblem, emptyAnswerForm, type AnswerForm } from "./feedback-model";
+import { answerProblem } from "./feedback-checks";
+import { answerBody, emptyAnswerForm, type AnswerForm } from "./feedback-model";
 
 const notFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 const noRetryOn404 = (count: number, error: unknown) => !notFound(error) && count < 2;

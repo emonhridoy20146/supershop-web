@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
-import { categoryOptions } from "@/features/catalog/categories";
+import { categoryOptions } from "@/features/catalog/category-tree";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate, formatDateTime } from "@/lib/format";

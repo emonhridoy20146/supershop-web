@@ -34,7 +34,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
-import { categoryOptions } from "@/features/catalog/categories";
+import { categoryOptions } from "@/features/catalog/category-tree";
 import { searchSuppliers } from "@/features/procurement/api";
 import { useAllBranches } from "@/features/settings/common";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";

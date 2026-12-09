@@ -18,8 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDateTime } from "@/lib/format";
-import { durationText, scheduleText } from "./display-ads-model";
-import { SCREENS, surfacesText } from "./screens-model";
+import { durationText, scheduleText, SCREENS, surfacesText } from "./text";
 
 /** CFD-09 (D-196), ADS-01 (D-223): ad playlists for the customer displays and in-store screens. */
 

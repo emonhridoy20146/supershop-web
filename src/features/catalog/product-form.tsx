@@ -58,7 +58,7 @@ import {
   useCreateProduct,
   useProductMutation,
 } from "./api";
-import { categoryOptions } from "./categories";
+import { categoryOptions } from "./category-tree";
 import { CourierSection } from "./courier-section";
 
 const percentField = z.string().transform((value, ctx) => {

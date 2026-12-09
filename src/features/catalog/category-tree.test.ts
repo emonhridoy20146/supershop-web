@@ -1,6 +1,6 @@
 import type { CategoryDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
-import { buildCategoryTree, categoryOptions, flattenCategories } from "./categories";
+import { buildCategoryTree, categoryOptions, flattenCategories } from "./category-tree";
 
 function category(id: string, name: string, parent: string | null, sortOrder = 0): CategoryDto {
   return {

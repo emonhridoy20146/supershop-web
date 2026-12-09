@@ -52,7 +52,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { queryKeys } from "@/lib/query";
 import { useAllCategories } from "./api";
-import { categoryOptions } from "./categories";
+import { categoryOptions } from "./category-tree";
 import { canCancel, savedPricesText } from "./price-change-model";
 
 const PAGE_SIZE = 25;

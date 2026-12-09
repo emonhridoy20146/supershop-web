@@ -39,7 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { accountKeys } from "@/features/accounting/chart";
+import { accountKeys } from "@/features/accounting/account-keys";
 import { sourceLabel } from "@/features/accounting/journals";
 import { useCashAccounts } from "@/features/cash/api";
 import { SelectControl, SwitchRow } from "@/features/settings/form-controls";

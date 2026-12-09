@@ -9,15 +9,12 @@ import {
 } from "@supershop/shared";
 import { BarChart3, CalendarCheck, ListVideo, Pencil, ReceiptText } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DocumentPage } from "@/components/document-page";
 import { Field } from "@/components/form/field";
-import { PageHeader } from "@/components/page-header";
-import { ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,10 +23,10 @@ import { useSession } from "@/features/auth/session";
 import { DISPLAY_ADS, DISPLAY_PLAYS } from "@/features/display-ads/playlists";
 import { errorMessage } from "@/features/settings/common";
 import { formatDateTime } from "@/lib/format";
-import { useAdBooking, useAdBookingMutation } from "./api";
+import { useAdBookingMutation } from "./api";
 import { BillDialog, BookingBills } from "./bills";
 import { billBlock, hasDelivery } from "./bills-model";
-import { AdBookingForm } from "./booking-form";
+import { BookingLoading } from "./booking-loading";
 import { AdBookingStatusBadge } from "./bookings";
 import { AdPerformancePanel } from "./performance";
 import {
@@ -53,62 +50,10 @@ import {
 const CRUMB = { label: "Ad bookings", href: AD_BOOKINGS };
 const THUMB_PX = 96;
 
-export function NewAdBookingPage() {
-  return (
-    <>
-      <PageHeader title="New ad booking" breadcrumbs={[CRUMB, { label: "New booking" }]} />
-      <AdBookingForm />
-    </>
-  );
-}
-
-function Loading({ id, children }: { id: string; children: (booking: AdBookingDto) => ReactNode }) {
-  const query = useAdBooking(id);
-  if (!query.data)
-    return (
-      <>
-        <PageHeader title="Ad booking" breadcrumbs={[CRUMB]} />
-        {query.isPending ? (
-          <PageSkeleton />
-        ) : (
-          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-        )}
-      </>
-    );
-  return <>{children(query.data)}</>;
-}
-
-export function EditAdBookingPage({ id }: { id: string }) {
-  return (
-    <Loading id={id}>
-      {(booking) => (
-        <>
-          <PageHeader
-            title={`Change ${booking.number}`}
-            breadcrumbs={[
-              CRUMB,
-              { label: booking.number, href: adBookingHref(booking.id) },
-              { label: "Change" },
-            ]}
-          />
-          {booking.status === "draft" ? (
-            <AdBookingForm key={booking.updatedAt} booking={booking} />
-          ) : (
-            <Alert tone="info" title="Only a draft can change">
-              This booking is {booking.status === "confirmed" ? "booked" : "cancelled"}.{" "}
-              <Link href={adBookingHref(booking.id)} className="font-medium underline">
-                Open it
-              </Link>
-            </Alert>
-          )}
-        </>
-      )}
-    </Loading>
-  );
-}
-
 export function AdBookingPage({ id }: { id: string }) {
-  return <Loading id={id}>{(booking) => <BookingDocument booking={booking} />}</Loading>;
+  return (
+    <BookingLoading id={id}>{(booking) => <BookingDocument booking={booking} />}</BookingLoading>
+  );
 }
 
 type Pending = "confirm" | "cancel" | "bill" | null;
