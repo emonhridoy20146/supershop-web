@@ -110,9 +110,12 @@ test("an API key reads with its rights, is refused a write, and stops when revok
   const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
   await dialog.getByRole("textbox").fill("Accounting system replaced");
   await dialog.getByRole("button", { name: "Revoke" }).click();
-  await expect(page.getByText("Accounting system replaced")).toBeVisible({
-    timeout: ROUND_TRIP_MS,
-  });
+  // Wait for the revoked notice itself: React mirrors the typed reason into the textarea's text,
+  // so a bare getByText would match the open dialog before the revoke has committed.
+  await expect(dialog).toBeHidden({ timeout: ROUND_TRIP_MS });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Accounting system replaced" }),
+  ).toBeVisible({ timeout: ROUND_TRIP_MS });
   const after = await request.get(`${API_URL}/api/v1/branches`, { headers: bearer });
   expect(after.status()).toBe(HTTP_UNAUTHORISED);
   expect((await api.get<ApiKeyDto>(`/api-keys/${id}`)).status).toBe("revoked");

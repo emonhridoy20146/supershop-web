@@ -206,7 +206,11 @@ test("supplier EDI: connect, order out, documents in, resend, new key, switch of
   const off = page.getByRole("dialog");
   await off.getByLabel("Reason").fill("The supplier is changing EDI provider");
   await off.getByRole("button", { name: "Switch off" }).click();
-  await expect(page.getByText("The supplier is changing EDI provider")).toBeVisible({
+  // The dialog first: the typed reason is also the textarea's text while it is open.
+  await expect(off).toBeHidden({ timeout: ROUND_TRIP_MS });
+  await expect(
+    page.getByText("The supplier is changing EDI provider", { exact: true }),
+  ).toBeVisible({
     timeout: ROUND_TRIP_MS,
   });
 

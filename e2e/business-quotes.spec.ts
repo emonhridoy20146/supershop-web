@@ -120,7 +120,9 @@ test("a quote below the company's price is approved, accepted and made an order"
   const confirm = page.getByRole("dialog");
   await confirm.getByLabel("Reason").fill("The shop bought elsewhere");
   await confirm.getByRole("button", { name: "Cancel quote" }).click();
-  await expect(page.getByText("The shop bought elsewhere")).toBeVisible({
+  // The dialog first: the typed reason is also the textarea's text while it is open.
+  await expect(confirm).toBeHidden({ timeout: ROUND_TRIP_MS });
+  await expect(page.getByText("The shop bought elsewhere", { exact: true })).toBeVisible({
     timeout: ROUND_TRIP_MS,
   });
 });
