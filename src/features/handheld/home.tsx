@@ -12,7 +12,7 @@ export function HandheldHome() {
   const { me, can } = useSession();
   const tasks = tasksFor(can);
   return (
-    <HandheldShell title="SuperShop staff">
+    <HandheldShell title="Howlader Supershop staff">
       <p className="text-sm text-muted-foreground">
         Signed in as {me.user.name}. Add this page to your home screen to open it like an app.
       </p>

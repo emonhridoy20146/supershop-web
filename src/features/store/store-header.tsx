@@ -1,9 +1,10 @@
 "use client";
 
-import { Search, ShoppingCart, Store, UserRound } from "lucide-react";
+import { Search, ShoppingCart, UserRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { BrandLogo } from "@/components/brand/logo";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 
@@ -20,7 +21,7 @@ export function firstName(name: string): string {
 
 export interface StoreHeaderProps {
   readonly shopName: string;
-  /** The shop's logo; the store icon without one. */
+  /** A logo the business uploaded; the Howlader Supershop logo without one. */
   readonly logoUrl?: string | null;
   readonly homeHref: string;
   /** The signed-in customer's name; null shows "Sign in". */
@@ -55,20 +56,20 @@ export function StoreHeader({
           className="flex min-w-0 items-center gap-2 rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-ring"
         >
           {logoUrl ? (
-            <Image
-              src={logoUrl}
-              alt=""
-              width={32}
-              height={32}
-              unoptimized
-              className="size-8 shrink-0 rounded-lg object-contain"
-            />
+            <>
+              <Image
+                src={logoUrl}
+                alt=""
+                width={32}
+                height={32}
+                unoptimized
+                className="size-8 shrink-0 rounded-lg object-contain"
+              />
+              <span className="truncate">{shopName}</span>
+            </>
           ) : (
-            <span className="grid size-8 shrink-0 place-content-center rounded-lg bg-primary text-primary-foreground">
-              <Store className="size-4" aria-hidden />
-            </span>
+            <BrandLogo label={shopName} className="h-5 sm:h-7" />
           )}
-          <span className="truncate">{shopName}</span>
         </Link>
         <div className="ml-auto flex items-center gap-1">
           <Link

@@ -9,7 +9,7 @@ export default function NotFound() {
       <FileQuestion className="size-10 text-muted-foreground" aria-hidden />
       <h1 className="text-2xl font-semibold">Page not found</h1>
       <p className="max-w-md text-muted-foreground">
-        This address does not lead anywhere in SuperShop. It may have been mistyped, or the record
+        This address does not lead anywhere in Howlader Supershop. It may have been mistyped, or the record
         was moved.
       </p>
       <Button asChild>

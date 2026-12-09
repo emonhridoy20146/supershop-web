@@ -55,6 +55,9 @@
   --info-soft: oklch(0.95 0.03 240);
   --info-strong: oklch(0.45 0.12 240);
 
+  /* The logo's marigold disc (D-249); also the one warm accent on brand-green surfaces. */
+  --brand-accent: oklch(0.78 0.15 75);
+
   --sidebar: oklch(0.975 0.004 160);
   --sidebar-foreground: oklch(0.25 0.02 160);
   --sidebar-border: oklch(0.92 0.005 160);
@@ -116,6 +119,8 @@
   --info-soft: oklch(0.3 0.05 240);
   --info-strong: oklch(0.8 0.1 240);
 
+  --brand-accent: oklch(0.82 0.15 78);
+
   --sidebar: oklch(0.19 0.01 160);
   --sidebar-foreground: oklch(0.92 0.005 160);
   --sidebar-border: oklch(0.28 0.01 160);
@@ -168,6 +173,7 @@
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-grid: var(--chart-grid);
+  --color-brand-accent: var(--brand-accent);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
@@ -200,6 +206,128 @@
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+/*
+ * The Howlader Supershop logo (D-249, components/brand/logo.tsx). Three layers, each a design
+ * token seen through a mask from /icons/brand: the disc, then the cart and "Howlader", then
+ * "Supershop". In the components layer so that utilities (`hidden`, `lg:h-6`) still win.
+ */
+@layer components {
+  .brand-logo {
+    --brand-ink: var(--primary);
+    --brand-word: var(--foreground);
+    --brand-art: "horizontal";
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    aspect-ratio: 1130 / 134.3;
+  }
+  .brand-reversed {
+    --brand-ink: var(--primary-foreground);
+    --brand-word: var(--primary-foreground);
+  }
+  .brand-logo > i,
+  .brand-logo::before,
+  .brand-logo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    mask: center / contain no-repeat;
+  }
+  .brand-logo > i {
+    background: var(--brand-accent);
+    mask-image: url("/icons/brand/horizontal-accent.svg");
+  }
+  .brand-logo::before {
+    background: var(--brand-ink);
+    mask-image: url("/icons/brand/horizontal-brand.svg");
+  }
+  .brand-logo::after {
+    background: var(--brand-word);
+    mask-image: url("/icons/brand/horizontal-word.svg");
+  }
+
+  .brand-stacked {
+    aspect-ratio: 469.3 / 353;
+  }
+  .brand-stacked > i {
+    mask-image: url("/icons/brand/stacked-accent.svg");
+  }
+  .brand-stacked::before {
+    mask-image: url("/icons/brand/stacked-brand.svg");
+  }
+  .brand-stacked::after {
+    mask-image: url("/icons/brand/stacked-word.svg");
+  }
+
+  /*
+   * The cart alone. `.brand-rail` (the side bar's head) is the cart while the side bar is a
+   * narrow rail and the full logo once it is wide, whatever made it so.
+   */
+  .brand-mark,
+  .brand-rail {
+    aspect-ratio: 1;
+  }
+  .brand-rail {
+    height: calc(var(--spacing) * 8);
+    margin-inline: auto;
+  }
+  :is(.brand-mark, .brand-rail) > i {
+    mask-image: url("/icons/brand/mark-accent.svg");
+  }
+  :is(.brand-mark, .brand-rail)::before {
+    mask-image: url("/icons/brand/mark-brand.svg");
+  }
+  :is(.brand-mark, .brand-rail)::after {
+    display: none;
+  }
+  :has(> .brand-rail) {
+    container-type: inline-size;
+  }
+  @container (width >= 12rem) {
+    .brand-rail {
+      height: calc(var(--spacing) * 6);
+      margin-inline: 0;
+      aspect-ratio: 1130 / 134.3;
+    }
+    .brand-rail > i {
+      mask-image: url("/icons/brand/horizontal-accent.svg");
+    }
+    .brand-rail::before {
+      mask-image: url("/icons/brand/horizontal-brand.svg");
+    }
+    .brand-rail::after {
+      display: block;
+    }
+  }
+
+  /* The back-office top bar on a phone: the cart before the branch switcher, without markup. */
+  .brand-topbar {
+    position: relative;
+  }
+  .brand-topbar::before,
+  .brand-topbar::after {
+    content: "";
+    flex-shrink: 0;
+    height: calc(var(--spacing) * 7);
+    aspect-ratio: 1;
+    margin-left: var(--spacing);
+    background: var(--primary);
+    mask: url("/icons/brand/mark-brand.svg") center / contain no-repeat;
+  }
+  .brand-topbar::after {
+    position: absolute;
+    left: calc(var(--spacing) * 2);
+    background: var(--brand-accent);
+    mask-image: url("/icons/brand/mark-accent.svg");
+  }
+  @media (width >= 48rem) {
+    .brand-topbar::before,
+    .brand-topbar::after {
+      display: none;
+    }
   }
 }
 

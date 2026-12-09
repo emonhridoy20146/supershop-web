@@ -1,10 +1,11 @@
+import { BRAND_COLOR } from "@supershop/shared";
 import type { Viewport } from "next";
 import { SessionProvider } from "@/features/auth/session";
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#00754b",
+  themeColor: BRAND_COLOR.light.primary,
 };
 
 /** Handheld staff screens `/m/*` (D-024): signed-in staff, no back-office frame. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND_NAME } from "@supershop/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -34,7 +35,7 @@ function useShop() {
   const info = useStoreInfo();
   const me = useMe();
   return {
-    name: info.data?.name ?? me.data?.business.name ?? "SuperShop",
+    name: info.data?.name ?? me.data?.business.name ?? BRAND_NAME,
     logoUrl: info.data?.logoUrl ?? me.data?.business.logoUrl ?? null,
     info: info.data ?? null,
   };
@@ -69,7 +70,7 @@ function HeaderFallback() {
   const store = useStore();
   return (
     <StoreHeader
-      shopName="SuperShop"
+      shopName={BRAND_NAME}
       homeHref="/"
       customerName={store.customer?.name ?? null}
       accountHref={store.customer ? "/my-account" : "/sign-in"}

@@ -82,7 +82,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-30" data-print="hide">
           {me.impersonation ? <ViewAsBanner /> : null}
-          <header className="flex h-14 items-center gap-2 border-b bg-background/95 px-2 backdrop-blur md:px-4">
+          {/* brand-topbar (globals.css) draws the cart first on a phone, where the side bar is hidden. */}
+          <header className="brand-topbar flex h-14 items-center gap-2 border-b bg-background/95 px-2 backdrop-blur md:px-4">
             <div className="min-w-0 flex-1">
               <BranchSwitcher />
             </div>

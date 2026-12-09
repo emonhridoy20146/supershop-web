@@ -1,3 +1,4 @@
+import { BRAND_COLOR, BRAND_NAME, BRAND_SHORT_NAME } from "@supershop/shared";
 import type { MetadataRoute } from "next";
 
 /**
@@ -8,15 +9,15 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/m/home",
-    name: "SuperShop staff",
-    short_name: "SuperShop",
-    description: "Handheld screens for SuperShop staff: deliveries and warehouse work.",
+    name: `${BRAND_NAME} staff`,
+    short_name: BRAND_SHORT_NAME,
+    description: "Handheld screens for Howlader Supershop staff: deliveries and warehouse work.",
     start_url: "/m/home",
     scope: "/m/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#fbfdfc",
-    theme_color: "#00754b",
+    background_color: BRAND_COLOR.light.background,
+    theme_color: BRAND_COLOR.light.primary,
     icons: [
       { src: "/icons/staff-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/staff-512.png", sizes: "512x512", type: "image/png" },

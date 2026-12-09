@@ -8,7 +8,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
   return (
     <html lang="en" data-theme="light">
       <body className="min-h-dvh bg-background text-foreground">
-        <title>Something went wrong · SuperShop</title>
+        <title>Something went wrong · Howlader Supershop</title>
         <main>
           <RouteError error={error} retry={retry} homeHref="/" homeLabel="Start again" />
         </main>

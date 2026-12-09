@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
+import { BRAND_NAME } from "@supershop/shared";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -8,7 +9,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "SuperShop", template: "%s · SuperShop" },
+  title: { default: BRAND_NAME, template: `%s · ${BRAND_NAME}` },
   description: "Super shop management: back office, POS, stock, credit and accounts",
 };
 

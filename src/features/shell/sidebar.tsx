@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeftClose, PanelLeftOpen, Store } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { isActive, isVisible, NAVIGATION } from "./navigation";
  */
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname();
-  const { canAny, me } = useSession();
+  const { canAny } = useSession();
   const wide = !collapsed;
 
   return (
@@ -27,11 +27,9 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       aria-label="Sidebar"
     >
       <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-3">
-        <span className="grid size-9 shrink-0 place-content-center rounded-lg bg-primary text-primary-foreground">
-          <Store className="size-5" aria-hidden />
-        </span>
-        <span className={cn("truncate font-semibold", wide ? "hidden lg:inline" : "hidden")}>
-          {me.business.name}
+        {/* The brand logo; globals.css shows the cart alone while the bar is a narrow rail. */}
+        <span role="img" aria-label="Howlader Supershop" className="brand-logo brand-rail">
+          <i />
         </span>
       </div>
       <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-4 overflow-y-auto p-2">
