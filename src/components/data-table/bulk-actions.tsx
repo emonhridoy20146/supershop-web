@@ -68,54 +68,29 @@ export function BulkActionBar<T>({
     setDone(0);
     setTotal(rows.length);
     const results: Outcome[] = [];
-    if (action.runAll) {
-      const applicable = rows.filter((row) => !action.appliesTo || action.appliesTo(row));
-      for (const row of rows) {
-        if (!applicable.includes(row)) {
-          results.push({
-            name: action.describe(row),
-            ok: false,
-            message: "Skipped: not applicable",
-          });
-        }
+    const applies = (row: T) => !action.appliesTo || action.appliesTo(row);
+    /** null when the job succeeds, else what went wrong. */
+    const attempt = async (job: () => Promise<unknown>): Promise<string | null> => {
+      try {
+        await job();
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : "Failed";
       }
-      let failure: string | null = null;
-      if (applicable.length > 0) {
-        try {
-          await action.runAll(applicable, reason);
-        } catch (error) {
-          failure = error instanceof Error ? error.message : "Failed";
-        }
-      }
-      for (const row of applicable) {
-        results.push({
-          name: action.describe(row),
-          ok: failure === null,
-          message: failure ?? "Done",
-        });
-      }
-      setDone(rows.length);
-      setRunning(false);
-      setOutcomes(results);
-      action.onFinished?.();
-      return;
+    };
+    // A bulk endpoint runs once for every applicable row and succeeds or fails as a whole.
+    let together: string | null = null;
+    const runAll = action.runAll;
+    if (runAll) {
+      const applicable = rows.filter(applies);
+      if (applicable.length > 0) together = await attempt(() => runAll(applicable, reason));
     }
     for (const row of rows) {
       const name = action.describe(row);
-      if (action.appliesTo && !action.appliesTo(row)) {
-        results.push({ name, ok: false, message: "Skipped: not applicable" });
-      } else {
-        try {
-          await action.run(row, reason);
-          results.push({ name, ok: true, message: "Done" });
-        } catch (error) {
-          results.push({
-            name,
-            ok: false,
-            message: error instanceof Error ? error.message : "Failed",
-          });
-        }
-      }
+      let failure: string | null = together;
+      if (!applies(row)) failure = "Skipped: not applicable";
+      else if (!runAll) failure = await attempt(() => action.run(row, reason));
+      results.push({ name, ok: failure === null, message: failure ?? "Done" });
       setDone((value) => value + 1);
     }
     setRunning(false);

@@ -1,7 +1,7 @@
 import type { SyncPushResultDto } from "@supershop/shared";
 import { describe, expect, it } from "vitest";
+import { checkExportFile } from "./export-file";
 import {
-  checkExportFile,
   clockLevel,
   clockText,
   countdownText,

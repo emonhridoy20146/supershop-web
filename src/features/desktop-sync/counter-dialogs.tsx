@@ -44,8 +44,8 @@ import { fileSizeProblem } from "@/lib/file-limits";
 import { formatDateTime } from "@/lib/format";
 import { TERMINAL_RULES, useIssueRegistrationCode, useRevokeKey, useUploadExport } from "./api";
 import { useNow } from "./badges";
+import type { ExportFileCheck } from "./export-file";
 import {
-  checkExportFile,
   counterFlagsHref,
   counterTitle,
   countdownText,
@@ -54,7 +54,6 @@ import {
   resultText,
   unsentText,
   uploadSummary,
-  type ExportFileCheck,
 } from "./model";
 
 const REASON_MAX = 300;
@@ -500,7 +499,8 @@ function UploadExportBody({
     }
     setReading(true);
     try {
-      setCheck(checkExportFile(await file.text(), counter?.terminalId ?? null));
+      const [{ checkExportFile }, text] = await Promise.all([import("./export-file"), file.text()]);
+      setCheck(checkExportFile(text, counter?.terminalId ?? null));
     } catch {
       setCheck({ ok: false, problem: "The file could not be read. Choose it again." });
     } finally {

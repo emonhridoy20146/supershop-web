@@ -13,12 +13,10 @@ import {
   SYNC_UNSENT_BLOCK_DAYS,
   SYNC_EXPORT_MAX_BYTES,
   SYNC_UNSENT_WARN_HOURS,
-  unsentExportBodySchema,
   type SyncFlagDto,
   type SyncPushResultDto,
   type SyncRejectReason,
   type TerminalSyncDto,
-  type UnsentExportBody,
 } from "@supershop/shared";
 import { formatDateTime } from "@/lib/format";
 
@@ -230,50 +228,6 @@ export function detailEntries(
     }
     return [{ key: path, label, value: valueText(key, value), mono: looksLikeCode(key) }];
   });
-}
-
-// Unsent export ------------------------------------------------------------------------------
-
-export type ExportFileCheck =
-  | {
-      readonly ok: true;
-      readonly body: UnsentExportBody;
-      readonly documents: number;
-      readonly exportedAt: string;
-    }
-  | { readonly ok: false; readonly problem: string };
-
-/**
- * Reads a counter's unsent-export file (docs/08 §7) far enough to say what it is before it is
- * sent. The server checks the signature; this only catches the wrong file.
- */
-export function checkExportFile(text: string, expectedTerminalId: string | null): ExportFileCheck {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { ok: false, problem: "This is not a JSON file. Choose the file the counter exported." };
-  }
-  const result = unsentExportBodySchema.safeParse(parsed);
-  if (!result.success) {
-    return {
-      ok: false,
-      problem:
-        "This is not a desktop counter's unsent export. Choose the .json file from the counter's “Export unsent” button.",
-    };
-  }
-  if (expectedTerminalId && result.data.terminalId !== expectedTerminalId) {
-    return {
-      ok: false,
-      problem: "This file was exported by another counter. Upload it from that counter's row.",
-    };
-  }
-  return {
-    ok: true,
-    body: parsed as UnsentExportBody,
-    documents: result.data.documents.length,
-    exportedAt: result.data.exportedAt,
-  };
 }
 
 export interface UploadSummary {

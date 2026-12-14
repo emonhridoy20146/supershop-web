@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
-import { SettingsIndex } from "@/features/settings/settings-nav";
+import { SettingsIndex } from "@/features/settings/settings-index";
 
 export const metadata: Metadata = { title: "Settings" };
 

@@ -81,8 +81,6 @@ export interface NavItem {
   readonly anyOf?: readonly Permission[];
   /** Shown in the phone bottom bar (at most four; the rest go under "More"). */
   readonly primary?: boolean;
-  /** One line on what the screen is for (settings index, command palette). */
-  readonly description?: string;
 }
 
 export interface NavSection {
@@ -96,155 +94,132 @@ export const SETTINGS_NAV: readonly NavItem[] = [
     label: "Business profile",
     icon: Building2,
     anyOf: ["business.view"],
-    description: "Name, logo, contact details, registration numbers and VAT.",
   },
   {
     href: "/settings/rules",
     label: "Operating rules",
     icon: SlidersHorizontal,
     anyOf: ["settings.view"],
-    description: "Cash rounding, returns, loyalty points, credit, purchasing and stock rules.",
   },
   {
     href: "/settings/statutory",
     label: "Statutory values",
     icon: Scale,
     anyOf: ["settings.view"],
-    description:
-      "VAT, VDS and TDS rates, thresholds, the return calendar and labour-law values by date.",
   },
   {
     href: "/settings/legal-entities",
     label: "Legal entities",
     icon: Landmark,
     anyOf: ["business.view"],
-    description: "The companies your branches trade under, each with its own BIN and VAT return.",
   },
   {
     href: "/settings/branches",
     label: "Branches",
     icon: Store,
     anyOf: ["branch.view"],
-    description: "Shops with their opening hours, VAT details and number series.",
   },
   {
     href: "/settings/regions",
     label: "Regions",
     icon: Map,
     anyOf: ["branch.view"],
-    description: "Areas that group branches for prices, reports and access.",
   },
   {
     href: "/settings/terminals",
     label: "Terminals",
     icon: MonitorSmartphone,
     anyOf: ["terminal.view"],
-    description: "POS counters and the devices registered to them.",
   },
   {
     href: "/settings/desktop-counters",
     label: "Desktop counters",
     icon: MonitorCog,
     anyOf: ["terminal.view"],
-    description: "Offline desktop POS: sync health, unsent bills, registration codes and exports.",
   },
   {
     href: "/settings/users",
     label: "Users",
     icon: Users,
     anyOf: ["user.view"],
-    description: "Staff accounts, their roles, branches, passwords and PINs.",
   },
   {
     href: "/settings/roles",
     label: "Roles and permissions",
     icon: ShieldCheck,
     anyOf: ["role.view"],
-    description: "What each role may see and do across the system.",
   },
   {
     href: "/settings/sms",
     label: "SMS",
     icon: MessageSquareText,
     anyOf: ["sms.view"],
-    description: "The monthly SMS budget, what each message says, and every SMS sent.",
   },
   {
     href: "/settings/sms/do-not-call",
     label: "Do-not-call list",
     icon: PhoneOff,
     anyOf: ["sms.view"],
-    description: "Numbers that get no promotional SMS or WhatsApp message.",
   },
   {
     href: "/settings/messaging",
     label: "Messaging",
     icon: Send,
     anyOf: ["integration.manage"],
-    description: "Which of SMS, e-mail, push and WhatsApp are set up, a test, WhatsApp templates.",
   },
   {
     href: "/settings/messages",
     label: "Message log",
     icon: MessagesSquare,
     anyOf: ["message.view"],
-    description: "Every message sent on any channel, with its status and cost.",
   },
   {
     href: "/settings/api-keys",
     label: "API keys",
     icon: KeyRound,
     anyOf: ["api_key.manage"],
-    description: "Keys that let another system use SuperShop with the rights you give it.",
   },
   {
     href: "/settings/webhooks",
     label: "Webhooks",
     icon: Webhook,
     anyOf: ["webhook.manage"],
-    description: "Send sales, orders and stock events to another system as they happen.",
   },
   {
     href: "/settings/feature-flags",
     label: "Feature flags",
     icon: Flag,
     anyOf: ["feature_flag.manage"],
-    description: "Turn features on or off for the business, or branch by branch.",
   },
   {
     href: "/settings/view-as",
     label: "View-as sessions",
     icon: Eye,
     anyOf: ["platform.impersonate"],
-    description: "Every time support viewed the system as a user, and why.",
   },
   {
     href: "/settings/jobs",
     label: "Background jobs",
     icon: Timer,
     anyOf: ["job.view"],
-    description: "Scheduled work the system does on its own, its run log and failed runs.",
   },
   {
     href: "/settings/system-health",
     label: "System health",
     icon: ListChecks,
     anyOf: ["system.health.view"],
-    description: "Whether the API, database, jobs, backups and tills are working.",
   },
   {
     href: "/settings/data-export",
     label: "Data export",
     icon: FileDown,
     anyOf: ["data.export"],
-    description: "Every master list — products, prices, customers, suppliers — as a file.",
   },
   {
     href: "/settings/audit",
     label: "Audit log",
     icon: ScrollText,
     anyOf: ["audit.view"],
-    description: "Who changed what and when, with a tamper check.",
   },
 ];
 
@@ -277,7 +252,6 @@ export const NAVIGATION: readonly NavSection[] = [
         label: "Assistant",
         icon: Sparkles,
         anyOf: ["assistant.use"],
-        description: "Ask the AI assistant; read and keep the SOP library it answers from.",
       },
       {
         href: "/notifications",
@@ -400,7 +374,6 @@ export const NAVIGATION: readonly NavSection[] = [
         label: "Sync review",
         icon: Flag,
         anyOf: ["sync.review"],
-        description: "Differences offline counters raised, to check and resolve.",
       },
       {
         href: "/online-orders",
@@ -497,14 +470,12 @@ export const NAVIGATION: readonly NavSection[] = [
         label: "Analytics",
         icon: Compass,
         anyOf: ["analytics.view"],
-        description: "Ask the reporting store a question and email the answer on a schedule.",
       },
       {
         href: "/analytics/forecasts",
         label: "Demand forecast",
         icon: LineChart,
         anyOf: ["forecast.view"],
-        description: "Expected sales per product, planned events, ABC/XYZ classes and pairs.",
       },
     ],
   },
