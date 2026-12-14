@@ -2,12 +2,12 @@ import {
   businessDaysBetween,
   CHURN_RISKS,
   COMPARE_WITH,
-  formatPercentBp,
   isBusinessDate,
   LOSS_SUBJECTS,
   type ChurnRisk,
   type CompareWith,
   type LossSubject,
+  formatPercentChangeBp,
 } from "@supershop/shared";
 import { defaultExecutivePeriod } from "./executive-model";
 
@@ -96,7 +96,7 @@ export function ratioHigh(ratioBp: number | null): boolean {
 export function changeText(bp: number | null): string {
   if (bp === null) return "—";
   if (bp === 0) return "0%";
-  return `${bp > 0 ? "+" : "−"}${formatPercentBp(Math.abs(bp))}%`;
+  return formatPercentChangeBp(bp);
 }
 
 export function changeTone(bp: number | null): Tone {

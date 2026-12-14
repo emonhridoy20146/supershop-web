@@ -15,6 +15,8 @@ import {
   type ForecastEventKind,
   type ForecastRowDto,
   type AssortmentAction,
+  formatPercentChangeBp,
+  formatSignedPercentBp,
 } from "@supershop/shared";
 import { readPercentBp } from "@/features/settings/config-fields";
 import { formatDate } from "@/lib/format";
@@ -34,7 +36,7 @@ const LIFT_DECIMALS = 2;
 /** A signed change: "+30%", "−50%", or "No change". */
 export function upliftText(bp: number): string {
   if (bp === 0) return "No change";
-  return `${bp > 0 ? "+" : "−"}${formatPercentBp(Math.abs(bp))}%`;
+  return formatPercentChangeBp(bp);
 }
 
 /**
@@ -216,7 +218,7 @@ export function emptyEvent(today: string): EventForm {
   };
 }
 
-const signedPercent = (bp: number) => `${bp < 0 ? "-" : ""}${formatPercentBp(Math.abs(bp))}`;
+const signedPercent = formatSignedPercentBp;
 const numberText = (value: number | null, fallback: string) =>
   value === null ? fallback : String(value);
 const percentOrEmpty = (bp: number) => (bp === 0 ? "" : signedPercent(bp));

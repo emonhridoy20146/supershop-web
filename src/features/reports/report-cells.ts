@@ -1,6 +1,5 @@
 import {
   formatBDT,
-  formatPercentBp,
   formatQty,
   formatTakaPlain,
   milliQty,
@@ -8,6 +7,7 @@ import {
   type ReportCell,
   type ReportColumnKind,
   type ReportRowDto,
+  formatSignedPercentBp,
 } from "@supershop/shared";
 import { formatDate, formatDateTime } from "@/lib/format";
 
@@ -32,7 +32,7 @@ export function formatCell(kind: ReportColumnKind, value: ReportCell): string {
       return Number(value).toLocaleString("en-US");
     case "percent_bp": {
       const bp = Number(value);
-      return `${bp < 0 ? "-" : ""}${formatPercentBp(Math.abs(bp))}%`;
+      return `${formatSignedPercentBp(bp)}%`;
     }
     case "date":
       return formatDate(String(value));
@@ -53,7 +53,7 @@ export function csvCell(kind: ReportColumnKind, value: ReportCell): string | num
       return formatQty(milliQty(Number(value)));
     case "percent_bp": {
       const bp = Number(value);
-      return `${bp < 0 ? "-" : ""}${formatPercentBp(Math.abs(bp))}`;
+      return formatSignedPercentBp(bp);
     }
     default:
       return value;

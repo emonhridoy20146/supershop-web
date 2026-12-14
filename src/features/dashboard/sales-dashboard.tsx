@@ -8,6 +8,7 @@ import {
   paisa,
   type DashboardDayDto,
   type DashboardDto,
+  formatPercentChangeBp,
 } from "@supershop/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus } from "lucide-react";
@@ -55,7 +56,7 @@ export function shortChange(current: number, previous: number): string {
   const change = changeBp(current, previous);
   if (change === null) return "—";
   if (change === 0) return "0%";
-  return `${change > 0 ? "+" : "−"}${formatPercentBp(Math.abs(change))}%`;
+  return formatPercentChangeBp(change);
 }
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

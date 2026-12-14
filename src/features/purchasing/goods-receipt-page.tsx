@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import {
-  formatPercentBp,
   milliQty,
   paisa,
   type GoodsReceiptDto,
@@ -57,6 +56,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/session";
 import { ReceiptLandedCosts } from "@/features/finance/landed-costs";
+import { WarningDetail } from "./receipt-warning";
 import { itemName } from "@/features/inventory/item-name";
 import { parseSerials, serialCountProblem } from "@/features/serials/model";
 import { errorMessage } from "@/features/settings/common";
@@ -74,39 +74,6 @@ import { BIN_STATUS, ReceiptStatusBadge, receiptNumber, useReceipt } from "./goo
 const ReceiptBillPanel = dynamic(
   async () => (await import("@/features/supplier-bills/staff")).ReceiptBillPanel,
 );
-
-function WarningDetail({ warning }: { warning: GoodsReceiptWarningDto }) {
-  const amounts: { label: string; value: number | undefined }[] = [
-    { label: "old cost", value: warning.oldCostPaisa },
-    { label: "new cost", value: warning.newCostPaisa },
-    { label: "order cost", value: warning.orderCostPaisa },
-    { label: "bill cost", value: warning.billCostPaisa },
-    { label: "price", value: warning.pricePaisa },
-    { label: "MRP", value: warning.mrpPaisa },
-    { label: "Mushak VAT", value: warning.mushakVatPaisa },
-    { label: "lines' VAT", value: warning.linesVatPaisa },
-  ];
-  const shown = amounts.filter((entry) => entry.value !== undefined);
-  return (
-    <li>
-      {warning.lineNo > 0 ? `Line ${warning.lineNo}: ` : ""}
-      {warning.message}
-      {shown.length > 0 ? (
-        <span className="text-muted-foreground">
-          {" "}
-          (
-          {shown.map((entry, index) => (
-            <span key={entry.label}>
-              {index > 0 ? ", " : ""}
-              {entry.label} <Money value={paisa(entry.value ?? 0)} />
-            </span>
-          ))}
-          {warning.changeBp !== undefined ? `, ${formatPercentBp(warning.changeBp)}` : ""})
-        </span>
-      ) : null}
-    </li>
-  );
-}
 
 function PostDialog({
   receipt,
