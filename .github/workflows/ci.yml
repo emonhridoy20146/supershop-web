@@ -2,8 +2,8 @@
 # a dependency audit on every push.
 #
 # The web app depends on `file:../shared`, so the shared repository is checked out next to it.
-# If `supershop-shared` is private, add a repository secret SHARED_REPO_TOKEN (a fine-grained
-# token with read access to it). Set the repository variable SHARED_REF to build against a
+# `supershop-shared` is private: add the repository secret SIBLING_REPO_TOKEN (a fine-grained
+# token with read access to it; the same name as in supershop-pos-desktop, D-267). Set the repository variable SHARED_REF to build against a
 # shared branch or tag other than `main`.
 name: CI
 
@@ -33,11 +33,21 @@ jobs:
         with:
           path: web
 
+      - name: Require SIBLING_REPO_TOKEN
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.SIBLING_REPO_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error title=Missing secret SIBLING_REPO_TOKEN::Add the repository secret SIBLING_REPO_TOKEN (a fine-grained token with read access to supershop-shared): Settings → Secrets and variables → Actions → New repository secret."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/supershop-shared
           ref: ${{ vars.SHARED_REF || 'main' }}
-          token: ${{ secrets.SHARED_REPO_TOKEN || github.token }}
+          token: ${{ secrets.SIBLING_REPO_TOKEN }}
           path: shared
 
       - uses: pnpm/action-setup@v4
