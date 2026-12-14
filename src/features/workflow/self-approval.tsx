@@ -2,9 +2,10 @@ import type { MeDto } from "@supershop/shared";
 import { cn } from "@/lib/cn";
 
 /**
- * D-272 (owner decision 2026-12-14): the owner may approve documents they created while
- * `security.ownerMayApproveOwn` is on; the API records it as a self-approval. Everyone else
- * needs a second person. The API checks it again.
+ * Owner decisions 2026-12-14: the owner may approve documents they created (D-272,
+ * `security.ownerMayApproveOwn`), and in small-team mode so may anyone who holds the approve
+ * permission (D-273, `security.smallTeamMode`); the API records it as a self-approval. The API
+ * checks it again.
  */
 export function mayApproveOwn(me: Pick<MeDto, "mayApproveOwn"> | null | undefined): boolean {
   return me?.mayApproveOwn === true;
@@ -21,7 +22,7 @@ export function approvalByMaker(
 }
 
 export const SELF_APPROVAL_NOTE =
-  "You created this. As the owner you may approve it yourself; it is recorded as a self-approval.";
+  "You created this. You may approve it yourself (owner, or small-team mode); it is recorded as a self-approval.";
 
 /** The line under an approve button when the owner approves their own document. */
 export function SelfApprovalNote({ className }: { className?: string }) {

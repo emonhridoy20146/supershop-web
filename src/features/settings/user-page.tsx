@@ -291,6 +291,26 @@ function AccessTab({ user, canEdit }: { user: UserDto; canEdit: boolean }) {
     }
   };
 
+  // D-273: in a small team a cashier or salesman also does the manager's work — one click.
+  const managerRole = (roles.data ?? []).find((role) => role.key === "manager" && role.isActive);
+  const giveManagerDuties =
+    editable && managerRole !== undefined && !currentRoles.includes(managerRole.id)
+      ? async () => {
+          setRoleError(null);
+          setSaving("roles");
+          try {
+            const next = [...currentRoles, managerRole.id];
+            await mutation.mutateAsync({ id: user.id, kind: "roles", body: { roleIds: next } });
+            setRoleIds(next);
+            toast.success(`${user.name} can now do the manager's work too`);
+          } catch (error) {
+            setRoleError(errorMessage(error));
+          } finally {
+            setSaving(null);
+          }
+        }
+      : null;
+
   // Archived roles and deactivated branches stay listed only while the user still holds them.
   const roleOptions = (roles.data ?? [])
     .filter((role) => role.audience === "staff")
@@ -335,6 +355,25 @@ function AccessTab({ user, canEdit }: { user: UserDto; canEdit: boolean }) {
           </p>
         </div>
         {roleError ? <Alert tone="destructive" title={roleError} /> : null}
+        {giveManagerDuties ? (
+          <Alert tone="info" title="Running the shop with a small team?">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                Give {user.name} the manager role as well, keeping their other roles: they can then
+                open and close shifts, approve returns, receive goods and approve orders.
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void giveManagerDuties()}
+                disabled={saving !== null}
+                aria-busy={saving === "roles"}
+              >
+                Give manager duties
+              </Button>
+            </div>
+          </Alert>
+        ) : null}
         {roles.isError ? (
           <ErrorState error={roles.error} onRetry={() => void roles.refetch()} />
         ) : roles.isPending ? (

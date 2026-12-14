@@ -553,6 +553,7 @@ export function ApprovalRequestPage({ id }: { id: string }) {
             label: "Levels",
             content: (
               <div className="flex flex-col gap-4">
+                <OwnerLevelNote request={data} />
                 {data.status === "pending" && !data.canDecide ? (
                   <Alert tone="info" title="Not your decision now">
                     {progressText(data)} decides next. You may decide only at a level you approve,
@@ -623,6 +624,7 @@ export function DocumentApprovalPanel({
         <RequestStatusBadge status={latest.status} />
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
+        <OwnerLevelNote request={latest} />
         <RequestLevels request={latest} />
         <RequestSteps request={latest} />
         <div className="flex flex-wrap items-center gap-2">
@@ -656,6 +658,17 @@ export function DocumentApprovalPanel({
  * After a document's own Approve: the rule may want more levels, in which case the document comes
  * back unchanged. Tells the approver which happened.
  */
+/** D-273: a level whose approver role nobody holds goes to the owner instead of waiting. */
+function OwnerLevelNote({ request }: { request: ApprovalRequestDto }) {
+  if (request.status !== "pending" || !request.ownerApprovesLevel) return null;
+  return (
+    <Alert tone="info" title="The owner approves this level">
+      Nobody at {request.branch.code} holds the role this level needs, so it went to the owner
+      instead of waiting. Give someone that role to share the work.
+    </Alert>
+  );
+}
+
 export function approvedText(documentName: string, stillWaiting: boolean): string {
   return stillWaiting
     ? `Your approval of ${documentName} is recorded; the next level must approve before it takes effect`

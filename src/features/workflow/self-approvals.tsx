@@ -33,6 +33,7 @@ const DOCUMENT_LINKS: Readonly<Record<string, (id: string) => string>> = {
   payment_batch: (id) => `/purchasing/payment-batches/${id}`,
   supplier_price_list: (id) => `/purchasing/price-lists/${id}`,
   approval_request: (id) => `/approvals/requests/${id}`,
+  requisition: (id) => `/purchasing/requisitions/${id}`,
   price_change: () => "/products/price-changes",
 };
 
@@ -54,11 +55,13 @@ export function SelfApprovals() {
     <section aria-labelledby="self-approvals-title" className="mt-8 flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h2 id="self-approvals-title" className="text-lg font-semibold">
-          Owner self-approvals
+          Self-approvals
         </h2>
         <p className="text-sm text-muted-foreground">
-          Documents the owner approved after creating them, allowed by the setting “Owner may
-          approve own documents”. Everyone else always needs a second person.
+          Documents and POS approvals given by the person who made them: the owner (“Owner may
+          approve own documents”), staff in small-team mode, or a cashier approving their own sale
+          with their own PIN. Turn small-team mode off under Settings → Operating rules → Security
+          when every approval should need a second person again.
           {total > SHOWN ? ` The newest ${String(SHOWN)} of ${String(total)} are shown.` : ""}
         </p>
       </div>
@@ -74,7 +77,7 @@ export function SelfApprovals() {
       {rows.length > 0 ? (
         <div className="overflow-x-auto rounded-lg border">
           <Table>
-            <caption className="sr-only">Owner self-approvals</caption>
+            <caption className="sr-only">Self-approvals</caption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>When</TableHead>

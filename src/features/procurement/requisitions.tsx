@@ -58,6 +58,7 @@ import {
   REQUISITION_STATUS,
   type ConsolidationChoice,
 } from "./model";
+import { approvalByMaker, SelfApprovalNote } from "@/features/workflow/self-approval";
 
 const qty = (value: number, unit: string) => `${formatQty(milliQty(value))} ${unit}`;
 const isWeighed = (unitCode: string) => unitCode === "kg" || unitCode === "l";
@@ -680,7 +681,9 @@ export function RequisitionPage({ id }: { id: string }) {
   const data = requisition.data;
   const style = REQUISITION_STATUS[data.status];
   const requester = can("requisition.create");
-  const approver = can("requisition.approve") && data.requestedBy.id !== me.user.id;
+  // D-272/D-273: the owner, or anyone in small-team mode, may approve their own requisition.
+  const own = approvalByMaker(me, [data.requestedBy.id]);
+  const approver = can("requisition.approve") && own.allowed;
   const toOrder = data.lines.some((line) => (line.approvedMilli ?? 0) > 0 && !line.purchaseOrder);
   const ordered = data.lines.some((line) => line.purchaseOrder);
   const send = () =>
@@ -775,6 +778,7 @@ export function RequisitionPage({ id }: { id: string }) {
               <div className="flex flex-col gap-3">
                 <DocumentApprovalPanel docType="requisition" refId={data.id} />
                 {data.note ? <p className="text-sm">Note: {data.note}</p> : null}
+                {data.status === "submitted" && approver && own.self ? <SelfApprovalNote /> : null}
                 {data.status === "submitted" && can("requisition.approve") && !approver ? (
                   <p className="text-sm text-muted-foreground">
                     You asked for this one: someone else approves it.
