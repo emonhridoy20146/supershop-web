@@ -32,6 +32,7 @@ import { PICK_LIST_STATUS, pickProgress } from "@/features/warehouse/distributio
 import { api, ApiError } from "@/lib/api";
 import { usePickQueue, sendPick } from "./pick-queue";
 import { isOffline } from "./putaway-queue";
+import { useBranchLock } from "./branch-lock";
 
 const isWeighed = (unitCode: string) => unitCode === "kg" || unitCode === "l";
 const qty = (value: number, unit: string) => `${formatQty(milliQty(value))} ${unit}`;
@@ -300,7 +301,8 @@ export function HandheldPick() {
       const [open, picking, picked] = await Promise.all(
         (["open", "picking", "picked"] as const).map((status) =>
           api.list<PickListDto>("/pick-lists", {
-            query: { status, pageSize: 100, sort: "createdAt" },
+            // Only the branch this handheld works in (the switcher in the header changes it).
+            query: { status, branchId: activeBranch?.id, pageSize: 100, sort: "createdAt" },
           }),
         ),
       );
@@ -310,6 +312,9 @@ export function HandheldPick() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: warehouseKeys.all });
   const queue = usePickQueue(() => void refresh());
   const [listId, setListId] = useState<string | null>(null);
+  useBranchLock(
+    listId ? "A pick list is open. Finish it or go back to the lists, then change branch." : null,
+  );
   const queuedLines = new Set(queue.queue.map((entry) => entry.lineId));
   const all = lists.data ?? [];
   const mine = all.filter((list) => list.assignedTo?.id === me.user.id);

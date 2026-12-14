@@ -25,6 +25,7 @@ import {
   nextGroup,
 } from "./count-sheet";
 import { isOffline } from "./putaway-queue";
+import { useBranchLock } from "./branch-lock";
 
 const isWeighed = (unitCode: string) => unitCode === "kg" || unitCode === "l";
 const draftKey = (countId: string) => `supershop.handheld.count.${countId}`;
@@ -253,6 +254,9 @@ export function HandheldCount() {
       }),
   });
   const [countId, setCountId] = useState<string | null>(null);
+  useBranchLock(
+    countId ? "A count is open. Send it or go back to the list, then change branch." : null,
+  );
   const sheet = useQuery({
     queryKey: ["inventory", "handheld-sheet", countId],
     queryFn: () => api.get<BinCountSheetDto>(`/count-plans/sheets/${countId}`),

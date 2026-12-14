@@ -73,6 +73,7 @@ import {
   type FieldLine,
   type FieldStop,
 } from "./model";
+import { useBranchLock } from "@/features/handheld/branch-lock";
 
 /** How long the phone may look for its position before the visit is saved without one. */
 const FIX_WAIT_MS = 8_000;
@@ -101,6 +102,7 @@ interface Visiting {
 export function FieldDay() {
   const [date, setDate] = useState(dhakaToday);
   const [visiting, setVisiting] = useState<Visiting | null>(null);
+  useBranchLock(visiting ? "A visit is open. Save or close it, then change branch." : null);
   const day = useFieldDay(date);
   return (
     <div className="flex flex-col gap-4">

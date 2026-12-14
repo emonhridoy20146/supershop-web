@@ -30,6 +30,7 @@ import {
 import { api } from "@/lib/api";
 import { completePutaway, isOffline, usePutawayQueue } from "./putaway-queue";
 import { binByCode, tasksBySku } from "./scan-match";
+import { useBranchLock } from "./branch-lock";
 
 const isWeighed = (unitCode: string) => unitCode === "kg" || unitCode === "l";
 
@@ -211,7 +212,11 @@ export function HandheldPutaway() {
   const query = { status: "open", sort: "createdAt", pageSize: 100 } as const;
   const tasks = useQuery({
     queryKey: warehouseKeys.putaway({ ...query, branch: activeBranch?.id ?? null, handheld: true }),
-    queryFn: () => api.list<PutawayTaskDto>("/putaway-tasks", { query }),
+    // Only the branch this handheld works in (the switcher in the header changes it).
+    queryFn: () =>
+      api.list<PutawayTaskDto>("/putaway-tasks", {
+        query: { ...query, branchId: activeBranch?.id },
+      }),
   });
   const refresh = () =>
     Promise.all([
@@ -220,6 +225,9 @@ export function HandheldPutaway() {
     ]);
   const queue = usePutawayQueue(() => void refresh());
   const [taskId, setTaskId] = useState<string | null>(null);
+  useBranchLock(
+    taskId ? "A put-away is open. Finish it or go back to the list, then change branch." : null,
+  );
   const [filter, setFilter] = useState<{ code: string; ids: readonly string[] } | null>(null);
   const [message, setMessage] = useState<Message>(null);
   const [looking, setLooking] = useState(false);

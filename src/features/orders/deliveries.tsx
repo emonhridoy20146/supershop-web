@@ -39,6 +39,7 @@ import { DeliverForm, RequestReturnForm } from "./order-page";
 import { ORDER_PAYMENT_AT_DOOR } from "./online-payment";
 import { RouteHeader, useMyRoute, useSetRoute, useShareLocation } from "./rider-route";
 import { distanceText, moveStop, routeStops, sharesLocation } from "./route-model";
+import { useBranchLock } from "@/features/handheld/branch-lock";
 
 /** The orders a rider has, the ones to take out first. */
 export function deliveryOrder(orders: readonly OrderDto[]): OrderDto[] {
@@ -64,6 +65,11 @@ export function MyDeliveries({ frame = "backoffice" }: { frame?: "backoffice" | 
   });
   const [delivering, setDelivering] = useState<OrderDto | null>(null);
   const [bringingBack, setBringingBack] = useState<OrderDto | null>(null);
+  useBranchLock(
+    delivering || bringingBack
+      ? "A delivery is being recorded. Finish or cancel it, then change branch."
+      : null,
+  );
   // ONL-15: the stops in route order; the phone shares its position while an order is out.
   const route = useMyRoute();
   const setRoute = useSetRoute();

@@ -57,6 +57,7 @@ import {
   useFarmMutation,
 } from "./api";
 import { collectionProblem, farmToday, lineQty, priceLines, type DraftLine } from "./model";
+import { useBranchLock } from "@/features/handheld/branch-lock";
 
 export function PaidBadge({ paid }: { paid: boolean }) {
   return paid ? <Badge tone="success">Paid</Badge> : <Badge tone="warning">Unpaid</Badge>;
@@ -288,7 +289,14 @@ export function FarmCollectionNew({ handheld = false }: { handheld?: boolean }) 
   const [lines, setLines] = useState<DraftLine[]>(() => [newLine()]);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const benchmarks = useBenchmarks(branchId || null, today);
+  // On the handheld the centre is the branch the handheld works in (the switcher at the top).
+  const centreId = handheld ? (activeBranch?.id ?? "") : branchId;
+  useBranchLock(
+    farmer !== null || lines.some((line) => line.variant !== null)
+      ? "A collection is being entered. Save or clear it, then change branch."
+      : null,
+  );
+  const benchmarks = useBenchmarks(centreId || null, today);
   const priced = priceLines(lines, benchmarks.data ?? []);
   const byKey = new Map(priced.lines.map((line) => [line.key, line]));
   const setLine = (key: string, patch: Partial<DraftLine>) =>
@@ -325,7 +333,7 @@ export function FarmCollectionNew({ handheld = false }: { handheld?: boolean }) 
         onCancel={() => router.push(handheld ? "/m" : "/purchasing/farm")}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!branchId) return setProblem("Choose the collection centre");
+          if (!centreId) return setProblem("Choose the collection centre");
           if (!farmer) return setProblem("Choose the farmer");
           const lineProblem = collectionProblem(lines);
           if (lineProblem) return setProblem(lineProblem);
@@ -338,7 +346,7 @@ export function FarmCollectionNew({ handheld = false }: { handheld?: boolean }) 
               path: "/farm-collections",
               body: {
                 id,
-                branchId,
+                branchId: centreId,
                 farmerId: farmer.id,
                 lines: lines.map((line) => ({
                   variantId: line.variant?.id ?? "",
@@ -373,18 +381,30 @@ export function FarmCollectionNew({ handheld = false }: { handheld?: boolean }) 
       >
         <FormSection title="From">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="collection-centre" label="Collection centre" required>
-              <SelectControl
+            {handheld ? (
+              <Field
                 id="collection-centre"
-                value={branchId}
-                onChange={setBranchId}
-                placeholder="Centre"
-                options={(me?.branches ?? []).map((branch) => ({
-                  value: branch.id,
-                  label: `${branch.code} · ${branch.name}`,
-                }))}
-              />
-            </Field>
+                label="Collection centre"
+                hint="The branch at the top of the screen. Change it there."
+              >
+                <p id="collection-centre" className="text-sm font-medium">
+                  {activeBranch ? `${activeBranch.code} · ${activeBranch.name}` : "No branch"}
+                </p>
+              </Field>
+            ) : (
+              <Field id="collection-centre" label="Collection centre" required>
+                <SelectControl
+                  id="collection-centre"
+                  value={branchId}
+                  onChange={setBranchId}
+                  placeholder="Centre"
+                  options={(me?.branches ?? []).map((branch) => ({
+                    value: branch.id,
+                    label: `${branch.code} · ${branch.name}`,
+                  }))}
+                />
+              </Field>
+            )}
             <Field id="collection-farmer" label="Farmer" required>
               <EntityPicker<FarmerDto>
                 id="collection-farmer"

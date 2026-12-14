@@ -26,6 +26,7 @@ import { api } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { isOffline } from "./putaway-queue";
 import { addScan, draftKey, emptyCounts, lineBySku, parseDraft } from "./receive-count";
+import { useBranchLock } from "./branch-lock";
 
 const isWeighed = (unitCode: string) => unitCode === "kg" || unitCode === "l";
 const qty = (value: number, unit: string) => `${formatQty(milliQty(value))} ${unit}`;
@@ -306,6 +307,9 @@ export function HandheldReceive() {
       }),
   });
   const [shipmentId, setShipmentId] = useState<string | null>(null);
+  useBranchLock(
+    shipmentId ? "A receipt is open. Finish it or go back to the list, then change branch." : null,
+  );
   const all = shipments.data?.data ?? [];
   const shipment = all.find((entry) => entry.id === shipmentId) ?? null;
   if (shipment)

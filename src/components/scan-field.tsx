@@ -61,6 +61,7 @@ export function ScanField({
             id={id}
             value={value}
             autoFocus={autoFocus}
+            data-scan-field
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
