@@ -10,6 +10,7 @@ import {
   type RepackLabelDto,
   type ProductionLabelDto,
   type VariantDto,
+  type VariantStockDto,
 } from "@supershop/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Printer, Tags, Trash2 } from "lucide-react";
@@ -23,9 +24,12 @@ import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useSession } from "@/features/auth/session";
 import { searchResultName } from "@/features/inventory/line-items";
+import { inventoryKeys } from "@/features/inventory/api";
 import { itemName } from "@/features/inventory/item-name";
 import { SelectControl } from "@/features/settings/form-controls";
 import { searchCatalog } from "@/features/suppliers/api";
@@ -33,6 +37,14 @@ import { RasterText } from "@/components/raster-text";
 import { ApiError, api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
+import {
+  choiceFromValue,
+  choiceValue,
+  defaultExpiryChoice,
+  resolveExpiry,
+  type ExpiryChoice,
+  type LabelExpiry,
+} from "./label-expiry";
 
 type LabelKind = "shelf" | "barcode" | "repack";
 
@@ -124,6 +136,8 @@ export interface ShelfLabelData {
   readonly pricePaisa: number;
   readonly mrpPaisa: number | null;
   readonly barcode: string;
+  /** CAT-12: the batch's expiry when the "Expiry date" option is on; null prints nothing. */
+  readonly expiry: LabelExpiry | null;
 }
 
 /** The code printed for a variant: its primary single-unit barcode, else any, else the SKU. */
@@ -165,6 +179,12 @@ function ShelfLabel({ data, branchCode }: { data: ShelfLabelData; branchCode: st
         <p className="text-[6.5pt]">per {data.unitCode}</p>
       </div>
       {showMrp ? <p className="text-[6.5pt]">MRP {formatBDT(paisa(data.mrpPaisa ?? 0))}</p> : null}
+      {data.expiry ? (
+        <p className="flex justify-between gap-[1mm] text-[6.5pt]">
+          <span className="font-semibold">Use by {formatDate(data.expiry.expiryDate)}</span>
+          {data.expiry.batchNo ? <span>Batch {data.expiry.batchNo}</span> : null}
+        </p>
+      ) : null}
       <BarcodeSvg code={data.barcode} className="min-h-0 flex-1" />
       <p className="flex justify-between font-mono text-[5.5pt]">
         <span>{data.sku}</span>
@@ -185,6 +205,12 @@ function BarcodeLabel({ data }: { data: ShelfLabelData }) {
       <p className="text-center text-[8pt] font-bold leading-none tabular-nums">
         {formatBDT(paisa(data.pricePaisa))}
       </p>
+      {data.expiry ? (
+        <p className="truncate text-center text-[5.5pt] font-semibold leading-none">
+          Use by {formatDate(data.expiry.expiryDate)}
+          {data.expiry.batchNo ? ` · ${data.expiry.batchNo}` : ""}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -341,6 +367,12 @@ interface LabelPick {
   readonly sku: string;
   readonly unitCode: string;
   readonly copies: number;
+  /** The batch that came in on the goods receipt this label is for. */
+  readonly received: LabelExpiry | null;
+  /** From the receipt line; null until the branch stock says. */
+  readonly trackExpiry: boolean | null;
+  /** The cashier's choice; null keeps the default (receipt batch, else FEFO). */
+  readonly expiry: ExpiryChoice | null;
 }
 
 function PrintBar({
@@ -372,6 +404,8 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
   const { activeBranch } = useSession();
   const [picks, setPicks] = useState<LabelPick[]>(initial);
   const [templateId, setTemplateId] = useState<TemplateId>("shelf-a4");
+  // Off by default so price-only shelf labels stay clean; on for goods just received.
+  const [withExpiry, setWithExpiry] = useState(() => initial.some((pick) => pick.received));
   const template: Template = TEMPLATES[templateId];
   const variants = useQueries({
     queries: picks.map((pick) => ({
@@ -380,7 +414,37 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
       staleTime: 60_000,
     })),
   });
-  const loading = variants.some((result) => result.isPending);
+  // Expiry belongs to a batch: the branch's batches with stock, first expiry first (FEFO).
+  const stock = useQueries({
+    queries: picks.map((pick) => ({
+      queryKey: inventoryKeys.variant(pick.variantId, activeBranch?.id ?? null),
+      queryFn: () =>
+        api.get<VariantStockDto>(`/stock/variants/${pick.variantId}`, {
+          query: activeBranch ? { branchId: activeBranch.id } : {},
+        }),
+      enabled: withExpiry,
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
+  const expiryOf = (pick: LabelPick, index: number) => {
+    const held = stock[index]?.data;
+    const batches = held?.batches ?? [];
+    const tracked = held?.variant.trackExpiry ?? pick.trackExpiry;
+    const choice = pick.expiry ?? defaultExpiryChoice(batches, pick.received);
+    return {
+      batches,
+      tracked,
+      // Without stock access the batch list is unknown: a typed date still works.
+      unknown: stock[index]?.isError === true,
+      choice,
+      printed:
+        withExpiry && tracked !== false ? resolveExpiry(choice, batches, pick.received) : null,
+    };
+  };
+  const loading =
+    variants.some((result) => result.isPending) ||
+    (withExpiry && stock.some((result) => result.isPending));
   const failed = variants.find((result) => result.isError);
   const data: { item: ShelfLabelData; copies: number }[] = picks.flatMap((pick, index) => {
     const variant = variants[index]?.data;
@@ -397,6 +461,7 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
           pricePaisa: variant.branch?.effectivePricePaisa ?? variant.pricePaisa,
           mrpPaisa: variant.mrpPaisa,
           barcode: labelBarcode(variant),
+          expiry: expiryOf(pick, index).printed,
         },
       },
     ];
@@ -431,6 +496,9 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
         sku: result.sku,
         unitCode: result.unitCode,
         copies: 1,
+        received: null,
+        trackExpiry: null,
+        expiry: null,
       },
     ]);
   };
@@ -460,6 +528,22 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
               {activeBranch ? `${activeBranch.code} · ${activeBranch.name}` : "the acting branch"}.
             </p>
           </div>
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="labels-expiry"
+              checked={withExpiry}
+              onCheckedChange={(value) => setWithExpiry(value === true)}
+              aria-describedby="labels-expiry-hint"
+            />
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor="labels-expiry" className="text-sm font-normal leading-snug">
+                Print the expiry date and batch
+              </Label>
+              <p id="labels-expiry-hint" className="text-xs text-muted-foreground">
+                Only on products with expiry tracking. Choose the batch for each product below.
+              </p>
+            </div>
+          </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="labels-add" className="text-sm font-medium">
               Products
@@ -484,29 +568,49 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
           </div>
           {picks.length > 0 ? (
             <ul className="flex flex-col divide-y rounded-md border" aria-label="Labels to print">
-              {picks.map((pick) => (
-                <li key={pick.key} className="flex items-center gap-2 p-2">
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-medium">{pick.name}</span>
-                    <span className="font-mono text-xs text-muted-foreground">{pick.sku}</span>
-                  </span>
-                  <CopiesInput
-                    label={`Labels for ${pick.sku}`}
-                    value={pick.copies}
-                    onChange={(copies) =>
-                      setPicks((all) =>
-                        all.map((entry) => (entry.key === pick.key ? { ...entry, copies } : entry)),
-                      )
-                    }
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Remove ${pick.sku}`}
-                    onClick={() => setPicks((all) => all.filter((entry) => entry.key !== pick.key))}
-                  >
-                    <Trash2 aria-hidden />
-                  </Button>
+              {picks.map((pick, index) => (
+                <li key={pick.key} className="flex flex-col gap-2 p-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-medium">{pick.name}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{pick.sku}</span>
+                    </span>
+                    <CopiesInput
+                      label={`Labels for ${pick.sku}`}
+                      value={pick.copies}
+                      onChange={(copies) =>
+                        setPicks((all) =>
+                          all.map((entry) =>
+                            entry.key === pick.key ? { ...entry, copies } : entry,
+                          ),
+                        )
+                      }
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove ${pick.sku}`}
+                      onClick={() =>
+                        setPicks((all) => all.filter((entry) => entry.key !== pick.key))
+                      }
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  </div>
+                  {withExpiry ? (
+                    <ExpiryControl
+                      pick={pick}
+                      state={expiryOf(pick, index)}
+                      unitCode={pick.unitCode}
+                      onChange={(expiry) =>
+                        setPicks((all) =>
+                          all.map((entry) =>
+                            entry.key === pick.key ? { ...entry, expiry } : entry,
+                          ),
+                        )
+                      }
+                    />
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -538,6 +642,75 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
   );
 }
 
+/** Where one product's expiry date comes from: its batch, a typed date, or none (CAT-12). */
+function ExpiryControl({
+  pick,
+  state,
+  unitCode,
+  onChange,
+}: {
+  pick: LabelPick;
+  state: {
+    batches: VariantStockDto["batches"];
+    tracked: boolean | null;
+    unknown: boolean;
+    choice: ExpiryChoice;
+  };
+  unitCode: string;
+  onChange: (choice: ExpiryChoice) => void;
+}) {
+  if (state.tracked === false)
+    return <p className="text-xs text-muted-foreground">No expiry tracking: no date printed.</p>;
+  const id = `labels-expiry-${pick.key}`;
+  const typedDate = state.choice.kind === "typed" ? state.choice.date : "";
+  const options = [
+    ...(pick.received
+      ? [
+          {
+            value: "receipt",
+            label: `This receipt${pick.received.batchNo ? ` · batch ${pick.received.batchNo}` : ""} · use by ${formatDate(pick.received.expiryDate)}`,
+          },
+        ]
+      : []),
+    ...state.batches
+      .filter((batch) => batch.expiryDate !== null)
+      .map((batch) => ({
+        value: `batch:${batch.id}`,
+        label: `${batch.batchNo ? `Batch ${batch.batchNo}` : "No batch no."} · use by ${formatDate(batch.expiryDate ?? "")}${batch.expired ? " (expired)" : ""} · ${formatQty(milliQty(batch.onHandMilli))} ${unitCode}`,
+      })),
+    { value: "typed", label: "Type a date" },
+    { value: "none", label: "No date on this label" },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="min-w-0 flex-1 basis-48">
+        <SelectControl
+          id={id}
+          ariaLabel={`Expiry date for ${pick.sku}`}
+          value={choiceValue(state.choice)}
+          onChange={(value) => onChange(choiceFromValue(value, typedDate))}
+          placeholder="Choose"
+          options={options}
+        />
+      </div>
+      {state.choice.kind === "typed" ? (
+        <Input
+          type="date"
+          aria-label={`Use-by date for ${pick.sku}`}
+          value={typedDate}
+          onChange={(event) => onChange({ kind: "typed", date: event.target.value })}
+          className="w-40"
+        />
+      ) : null}
+      {state.unknown ? (
+        <p className="w-full text-xs text-muted-foreground">
+          Batches cannot be listed without stock access; type the date.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function fromReceipt(receipt: GoodsReceiptDto): LabelPick[] {
   return receipt.lines.map((line) => {
     const received = line.qtyMilli + line.freeQtyMilli;
@@ -549,6 +722,9 @@ function fromReceipt(receipt: GoodsReceiptDto): LabelPick[] {
       unitCode: line.variant.unitCode,
       // A label per piece received; one shelf label for goods sold by weight.
       copies: received % 1000 === 0 ? Math.min(received / 1000, 999) : 1,
+      received: line.expiryDate ? { expiryDate: line.expiryDate, batchNo: line.batchNo } : null,
+      trackExpiry: line.variant.trackExpiry,
+      expiry: null,
     };
   });
 }
