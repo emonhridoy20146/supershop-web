@@ -17,7 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layers3, PackagePlus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { Money, Qty } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
@@ -442,6 +442,7 @@ function BundleEditor({
             Add a component
           </label>
           <EntityPicker<CatalogSearchResultDto>
+            create={CREATE_PRODUCT}
             id="bundle-add"
             value={null}
             onChange={add}

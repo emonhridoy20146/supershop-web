@@ -20,7 +20,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Money, Qty } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import { QtyInput } from "@/components/qty-input";
@@ -491,6 +491,7 @@ export function OrderLinesEditor({
           Items
         </label>
         <EntityPicker<CatalogSearchResultDto>
+          create={CREATE_PRODUCT}
           id="po-add"
           value={null}
           onChange={(result) => void add(result)}

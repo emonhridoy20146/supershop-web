@@ -18,7 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { describedBy, Field, FormError } from "@/components/form/field";
 import { PageHeader } from "@/components/page-header";
@@ -347,6 +347,7 @@ function RecordReferralDialog({
           ) : (
             <Field id="ref-customer" label="Referred by" required>
               <EntityPicker<CustomerDto>
+                create={CREATE_CUSTOMER}
                 id="ref-customer"
                 value={referrer}
                 onChange={(picked) => {

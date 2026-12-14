@@ -34,7 +34,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { Money, Qty } from "@/components/money";
@@ -293,6 +293,7 @@ function StartCountDialog({
                   And single products
                 </label>
                 <EntityPicker<CatalogSearchResultDto>
+                  create={CREATE_PRODUCT}
                   id="count-items"
                   value={null}
                   onChange={(item) => {

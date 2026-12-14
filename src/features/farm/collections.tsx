@@ -18,7 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
@@ -437,6 +437,7 @@ export function FarmCollectionNew({ handheld = false }: { handheld?: boolean }) 
                 >
                   <Field id={`${prefix}-product`} label={`Product ${index + 1}`} required>
                     <EntityPicker<CatalogSearchResultDto>
+                      create={CREATE_PRODUCT}
                       id={`${prefix}-product`}
                       value={null}
                       onChange={(result) =>

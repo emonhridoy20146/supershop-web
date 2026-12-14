@@ -60,6 +60,7 @@ import {
 } from "./api";
 import { categoryOptions } from "./category-tree";
 import { CourierSection } from "./courier-section";
+import { LazyQuickCreateButton } from "@/features/quick-create/lazy-button";
 
 const percentField = z.string().transform((value, ctx) => {
   try {
@@ -376,12 +377,15 @@ export function ProductForm({
   product,
   prefill,
   onCreated,
+  onCancel,
 }: {
   product?: ProductDto;
   /** A new product's starting values. */
   prefill?: ProductPrefill;
   /** Where a new product goes once added; its page by default. */
   onCreated?: (created: { productId: string; variantId: string }) => void;
+  /** Cancel in a quick-create dialog (05 §6a); back to the list by default. */
+  onCancel?: () => void;
 }) {
   const router = useRouter();
   const { can } = useSession();
@@ -525,7 +529,7 @@ export function ProductForm({
       dirty={isDirty && !saved}
       pending={pending}
       submitLabel={current ? "Save product" : "Add product"}
-      onCancel={current ? undefined : () => router.push("/products")}
+      onCancel={onCancel ?? (current ? undefined : () => router.push("/products"))}
       error={
         <FormError message={formError?.message ?? null} requestId={formError?.requestId ?? null} />
       }
@@ -558,16 +562,26 @@ export function ProductForm({
             control={form.control}
             name="categoryId"
             render={({ field }) => (
-              <SelectControl
-                id="product-categoryId"
-                value={field.value}
-                onChange={field.onChange}
-                placeholder={categories.isPending ? "Loading…" : "Choose a category"}
-                options={categoryChoices}
-                disabled={!canEdit}
-                invalid={Boolean(errors.categoryId)}
-                describedById={errors.categoryId ? "product-categoryId-error" : undefined}
-              />
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <SelectControl
+                    id="product-categoryId"
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder={categories.isPending ? "Loading…" : "Choose a category"}
+                    options={categoryChoices}
+                    disabled={!canEdit}
+                    invalid={Boolean(errors.categoryId)}
+                    describedById={errors.categoryId ? "product-categoryId-error" : undefined}
+                  />
+                </div>
+                {canEdit ? (
+                  <LazyQuickCreateButton
+                    entity="category"
+                    onCreated={(created) => field.onChange(created.id)}
+                  />
+                ) : null}
+              </div>
             )}
           />
         </Field>
@@ -576,15 +590,25 @@ export function ProductForm({
             control={form.control}
             name="brandId"
             render={({ field }) => (
-              <SelectControl
-                id="product-brandId"
-                value={field.value}
-                onChange={field.onChange}
-                placeholder="No brand"
-                noneLabel="No brand"
-                options={brandChoices}
-                disabled={!canEdit}
-              />
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <SelectControl
+                    id="product-brandId"
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder="No brand"
+                    noneLabel="No brand"
+                    options={brandChoices}
+                    disabled={!canEdit}
+                  />
+                </div>
+                {canEdit ? (
+                  <LazyQuickCreateButton
+                    entity="brand"
+                    onCreated={(created) => field.onChange(created.id)}
+                  />
+                ) : null}
+              </div>
             )}
           />
         </Field>
@@ -618,18 +642,28 @@ export function ProductForm({
             control={form.control}
             name="baseUnitId"
             render={({ field }) => (
-              <SelectControl
-                id="product-baseUnitId"
-                value={field.value}
-                onChange={field.onChange}
-                placeholder={units.isPending ? "Loading…" : "Choose a unit"}
-                options={unitChoices}
-                disabled={!canEdit || current !== null}
-                invalid={Boolean(errors.baseUnitId)}
-                describedById={
-                  errors.baseUnitId ? "product-baseUnitId-error" : "product-baseUnitId-hint"
-                }
-              />
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <SelectControl
+                    id="product-baseUnitId"
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder={units.isPending ? "Loading…" : "Choose a unit"}
+                    options={unitChoices}
+                    disabled={!canEdit || current !== null}
+                    invalid={Boolean(errors.baseUnitId)}
+                    describedById={
+                      errors.baseUnitId ? "product-baseUnitId-error" : "product-baseUnitId-hint"
+                    }
+                  />
+                </div>
+                {canEdit && current === null ? (
+                  <LazyQuickCreateButton
+                    entity="unit"
+                    onCreated={(created) => field.onChange(created.id)}
+                  />
+                ) : null}
+              </div>
             )}
           />
         </Field>

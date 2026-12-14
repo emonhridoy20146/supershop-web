@@ -19,7 +19,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { ImageUploadButton } from "@/components/image-upload";
@@ -410,6 +410,7 @@ export function AdBookingForm({ booking }: { booking?: AdBookingDto }) {
             </p>
           ) : (
             <EntityPicker<SupplierListItemDto>
+              create={CREATE_SUPPLIER}
               id="ab-supplier"
               value={supplier}
               onChange={(next) => {

@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { describedBy, Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
@@ -474,6 +474,7 @@ export function PrescriptionNew() {
           </Field>
           <Field id="rx-customer" label="Customer account" hint="Optional.">
             <EntityPicker<CustomerDto>
+              create={CREATE_CUSTOMER}
               id="rx-customer"
               value={customer}
               onChange={(value) => {

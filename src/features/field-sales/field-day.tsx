@@ -19,7 +19,7 @@ import {
 import { MapPin, Phone, Store, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Choices } from "@/components/form/choices";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
@@ -369,6 +369,7 @@ function OrderForm({ stop, beatId, onDone }: FormProps) {
           Add a product
         </label>
         <EntityPicker<CatalogSearchResultDto>
+          create={CREATE_PRODUCT}
           id="field-add"
           value={null}
           onChange={(item) => (item ? setLines((current) => addLine(current, item)) : null)}

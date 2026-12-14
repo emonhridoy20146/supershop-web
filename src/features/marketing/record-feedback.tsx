@@ -3,7 +3,7 @@
 import { formatBdPhone, uuidv7, type CustomerDto, type FeedbackDto } from "@supershop/shared";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,6 +71,7 @@ export function RecordDialog({ branchId, onClose }: { branchId: string; onClose:
           </DialogHeader>
           <Field id="fb-customer" label="Customer" hint="Optional: leave empty for a walk-in.">
             <EntityPicker<CustomerDto>
+              create={CREATE_CUSTOMER}
               id="fb-customer"
               value={customer}
               onChange={(picked) => {

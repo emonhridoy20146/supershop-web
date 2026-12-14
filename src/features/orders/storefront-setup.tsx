@@ -29,7 +29,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { ImageUploadButton } from "@/components/image-upload";
 import { PageHeader } from "@/components/page-header";
@@ -460,6 +460,7 @@ function FeaturedEditor({
           Add a product
         </label>
         <EntityPicker<CatalogSearchResultDto>
+          create={CREATE_PRODUCT}
           id="featured-add"
           value={null}
           onChange={add}

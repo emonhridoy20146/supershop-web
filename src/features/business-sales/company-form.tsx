@@ -13,7 +13,7 @@ import { MapPinPlus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER } from "@/components/entity-picker";
 import { Choices } from "@/components/form/choices";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
@@ -168,6 +168,7 @@ function CompanyFormView({ company }: { company?: BusinessCustomerDto }) {
             {form.customerMode === "existing" ? (
               <Field id="company-customer" label="Customer" required error={shown("customer")}>
                 <EntityPicker<CustomerDto>
+                  create={CREATE_CUSTOMER}
                   id="company-customer"
                   value={null}
                   onChange={(customer) =>

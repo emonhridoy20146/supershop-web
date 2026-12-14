@@ -24,7 +24,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { QtyInput } from "@/components/qty-input";
@@ -312,6 +312,7 @@ export function SupplierProductsTab({
             Add a product this supplier sells
           </label>
           <EntityPicker<CatalogSearchResultDto>
+            create={CREATE_PRODUCT}
             id="sp-add"
             value={picked}
             onChange={(item) => {

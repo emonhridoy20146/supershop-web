@@ -17,7 +17,7 @@ import { Printer, Tags, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { BarcodeSvg } from "@/components/barcode-svg";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { PageHeader } from "@/components/page-header";
 import { PrintRoot } from "@/components/print-root";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
@@ -549,6 +549,7 @@ function ProductLabels({ initial }: { initial: LabelPick[] }) {
               Products
             </label>
             <EntityPicker<CatalogSearchResultDto>
+              create={CREATE_PRODUCT}
               id="labels-add"
               value={null}
               onChange={add}

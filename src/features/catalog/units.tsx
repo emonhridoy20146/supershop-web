@@ -40,7 +40,16 @@ const unitSchema = z.object({
 });
 type UnitValues = z.input<typeof unitSchema>;
 
-function UnitForm({ unit, onClose }: { unit: UnitDto | null; onClose: () => void }) {
+export function UnitForm({
+  unit,
+  onClose,
+  onSaved,
+}: {
+  unit: UnitDto | null;
+  onClose: () => void;
+  /** A new unit, once added (the "+" quick-create picks it, 05 §6a). */
+  onSaved?: (created: UnitDto) => void;
+}) {
   const mutation = useMasterMutation<UnitDto>("units");
   const [id] = useState(() => uuidv7());
   const [formError, setFormError] = useState<string | null>(null);
@@ -61,7 +70,7 @@ function UnitForm({ unit, onClose }: { unit: UnitDto | null; onClose: () => void
           id: unit.id,
           update: { name: values.name, ifUnmodifiedSince: unit.updatedAt },
         });
-      else await mutation.mutateAsync({ id, create: { id, ...values } });
+      else onSaved?.(await mutation.mutateAsync({ id, create: { id, ...values } }));
       toast.success(unit ? "Unit saved" : `Unit ${values.code} added`);
       onClose();
     } catch (error) {

@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
@@ -566,6 +566,7 @@ function ConnectionCreate({
           supplierChoice={
             <Field id="edi-supplier" label="Supplier" required error={shown("supplierId")}>
               <EntityPicker<SupplierListItemDto>
+                create={CREATE_SUPPLIER}
                 id="edi-supplier"
                 value={null}
                 onChange={(value) => {

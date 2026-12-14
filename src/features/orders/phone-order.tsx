@@ -31,7 +31,7 @@ import { PhoneCall, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
@@ -298,6 +298,7 @@ export function PhoneOrderNew({ start }: { start?: PhoneOrderStart }) {
                   Known customer
                 </label>
                 <EntityPicker<CustomerDto>
+                  create={CREATE_CUSTOMER}
                   id="order-customer"
                   value={form.customer}
                   onChange={(value) => set({ customer: value })}
@@ -353,6 +354,7 @@ export function PhoneOrderNew({ start }: { start?: PhoneOrderStart }) {
                   Add a product
                 </label>
                 <EntityPicker<CatalogSearchResultDto>
+                  create={CREATE_PRODUCT}
                   id="order-add"
                   value={null}
                   onChange={(item) => {

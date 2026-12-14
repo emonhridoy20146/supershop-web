@@ -34,7 +34,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { describedBy, Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
@@ -690,6 +690,7 @@ function LinkCustomerDialog({
           </DialogHeader>
           <Field id="wa-customer" label="Customer" required error={problem}>
             <EntityPicker<CustomerDto>
+              create={CREATE_CUSTOMER}
               id="wa-customer"
               value={customer}
               onChange={setCustomer}

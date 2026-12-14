@@ -10,7 +10,7 @@ import {
 import { Scale, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
@@ -272,6 +272,7 @@ function PricesEditor({
             hint="Grade prices show once the benchmark is saved."
           >
             <EntityPicker<CatalogSearchResultDto>
+              create={CREATE_PRODUCT}
               id="prices-add"
               value={null}
               onChange={(result) => {

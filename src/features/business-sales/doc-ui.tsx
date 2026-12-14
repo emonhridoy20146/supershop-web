@@ -12,7 +12,7 @@ import {
 } from "@supershop/shared";
 import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Money } from "@/components/money";
 import { MoneyInput } from "@/components/money-input";
 import { QtyInput } from "@/components/qty-input";
@@ -125,6 +125,7 @@ export function DocLinesEditor({
           Add a product
         </label>
         <EntityPicker<CatalogSearchResultDto>
+          create={CREATE_PRODUCT}
           id="doc-add"
           value={null}
           onChange={(item) => (item ? onChange(addDocLine(lines, item)) : null)}

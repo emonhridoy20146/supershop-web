@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { Money } from "@/components/money";
@@ -253,6 +253,7 @@ function GoodsReceiptForm({
       >
         <Field id="grn-supplier" label="Supplier" required error={errors.supplierId}>
           <EntityPicker<SupplierListItemDto | SupplierRefDto>
+            create={CREATE_SUPPLIER}
             id="grn-supplier"
             value={supplier}
             onChange={(value) => {

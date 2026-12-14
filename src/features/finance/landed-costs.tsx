@@ -28,7 +28,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
@@ -377,6 +377,7 @@ export function LandedCostForm({ receiptId }: { receiptId: string | null }) {
           </Field>
           <Field id="landed-supplier" label="Billed by" required>
             <EntityPicker<SupplierListItemDto | SupplierRefDto>
+              create={CREATE_SUPPLIER}
               id="landed-supplier"
               value={supplier}
               onChange={(value) =>

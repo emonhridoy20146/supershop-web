@@ -4,7 +4,7 @@ import type { CatalogSearchResultDto, MilliQty } from "@supershop/shared";
 import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { QtyInput } from "@/components/qty-input";
 import { Button } from "@/components/ui/button";
 import { searchCatalog } from "@/features/suppliers/api";
@@ -89,6 +89,7 @@ export function LineItemsEditor({
           {label}
         </label>
         <EntityPicker<CatalogSearchResultDto>
+          create={CREATE_PRODUCT}
           id={id}
           value={null}
           onChange={add}

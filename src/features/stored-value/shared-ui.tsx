@@ -9,7 +9,7 @@ import {
   type CustomerDto,
   type GiftCardStatus,
 } from "@supershop/shared";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER } from "@/components/entity-picker";
 import { describedBy, Field } from "@/components/form/field";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -93,6 +93,7 @@ export function CustomerField({
   return (
     <Field id={id} label={label} hint={hint}>
       <EntityPicker<CustomerDto>
+        create={CREATE_CUSTOMER}
         id={id}
         value={value}
         onChange={onChange}

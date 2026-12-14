@@ -35,7 +35,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
@@ -449,6 +449,7 @@ export function PaymentBatchNew() {
                 >
                   <Field id={`${prefix}-supplier`} label={`Supplier ${index + 1}`} required>
                     <EntityPicker<SupplierListItemDto>
+                      create={CREATE_SUPPLIER}
                       id={`${prefix}-supplier`}
                       value={null}
                       onChange={(supplier) =>

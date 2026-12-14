@@ -167,9 +167,17 @@ function defaults(supplier: SupplierDto | null): FormInput {
 export function SupplierForm({
   supplier,
   canEdit = true,
+  initialName,
+  onCreated,
+  onCancel,
 }: {
   supplier?: SupplierDto;
   canEdit?: boolean;
+  /** A new supplier's name, e.g. what was typed in a picker (05 §6a). */
+  initialName?: string;
+  /** Where a new supplier goes once added; its page by default (05 §6a quick-create). */
+  onCreated?: (created: SupplierDto) => void;
+  onCancel?: () => void;
 }) {
   const router = useRouter();
   const { can } = useSession();
@@ -183,7 +191,10 @@ export function SupplierForm({
   );
   const form = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(formSchema),
-    defaultValues: defaults(current),
+    defaultValues: {
+      ...defaults(current),
+      ...(current === null && initialName ? { name: initialName } : {}),
+    },
   });
   const { errors, isDirty } = form.formState;
   const consignment = useWatch({ control: form.control, name: "isConsignment" });
@@ -241,7 +252,8 @@ export function SupplierForm({
         });
         setSaved(true);
         toast.success(`Supplier ${created.code} added`);
-        router.push(`/suppliers/${created.id}`);
+        if (onCreated) onCreated(created);
+        else router.push(`/suppliers/${created.id}`);
       }
     } catch (error) {
       const message = isStale(error)
@@ -258,7 +270,7 @@ export function SupplierForm({
       dirty={isDirty && !saved}
       pending={mutation.isPending}
       submitLabel={current ? "Save supplier" : "Add supplier"}
-      onCancel={current ? undefined : () => router.push("/suppliers")}
+      onCancel={onCancel ?? (current ? undefined : () => router.push("/suppliers"))}
       error={
         <FormError message={formError?.message ?? null} requestId={formError?.requestId ?? null} />
       }

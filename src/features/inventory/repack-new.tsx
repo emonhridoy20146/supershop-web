@@ -14,7 +14,7 @@ import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { Qty } from "@/components/money";
@@ -54,6 +54,7 @@ function ItemPicker({
 }) {
   return (
     <EntityPicker<CatalogSearchResultDto>
+      create={CREATE_PRODUCT}
       id={id}
       value={null}
       onChange={(item) => item && onPick(item)}

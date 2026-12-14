@@ -60,14 +60,17 @@ type FormOutput = z.output<typeof formSchema>;
 export type Editing =
   { mode: "create"; parentId: string } | { mode: "edit"; category: CategoryDto };
 
-function CategoryForm({
+export function CategoryForm({
   editing,
   tree,
   onClose,
+  onSaved,
 }: {
   editing: Editing;
   tree: readonly CategoryNode[];
   onClose: () => void;
+  /** A new category, once added (the "+" quick-create picks it, 05 §6a). */
+  onSaved?: (created: CategoryDto) => void;
 }) {
   const mutation = useMasterMutation<CategoryDto>("categories");
   const [id] = useState(() => uuidv7());
@@ -137,7 +140,7 @@ function CategoryForm({
           });
         toast.success("Category saved");
       } else {
-        await mutation.mutateAsync({
+        const created = await mutation.mutateAsync({
           id,
           create: {
             id,
@@ -151,6 +154,7 @@ function CategoryForm({
           },
         });
         toast.success(`Category ${values.name} added`);
+        onSaved?.(created);
       }
       onClose();
     } catch (error) {

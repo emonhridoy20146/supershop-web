@@ -40,7 +40,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
@@ -303,6 +303,7 @@ function OpenAccountForm({
       {customer ? null : (
         <Field id="credit-customer" label="Customer" required error={errors.customer}>
           <EntityPicker<CustomerDto>
+            create={CREATE_CUSTOMER}
             id="credit-customer"
             value={null}
             onChange={(value) => {

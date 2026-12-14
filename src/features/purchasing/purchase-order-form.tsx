@@ -10,7 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
 import { PageHeader } from "@/components/page-header";
@@ -151,6 +151,7 @@ export function PurchaseOrderForm({ order }: { order?: PurchaseOrderDto }) {
       >
         <Field id="po-supplier" label="Supplier" required error={errors.supplier}>
           <EntityPicker<SupplierListItemDto | SupplierRefDto>
+            create={CREATE_SUPPLIER}
             id="po-supplier"
             value={supplier}
             onChange={(value) => {

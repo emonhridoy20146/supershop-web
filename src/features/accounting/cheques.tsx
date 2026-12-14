@@ -19,7 +19,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_CUSTOMER, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
@@ -213,6 +213,7 @@ function RecordChequeForm({ onDone }: { onDone: () => void }) {
           />
         ) : partyType === "supplier" ? (
           <EntityPicker<SupplierListItemDto>
+            create={CREATE_SUPPLIER}
             id="cheque-party"
             value={null}
             onChange={(value) => setParty(value ? { id: value.id, name: value.name } : null)}
@@ -226,6 +227,7 @@ function RecordChequeForm({ onDone }: { onDone: () => void }) {
           />
         ) : (
           <EntityPicker<CustomerDto>
+            create={CREATE_CUSTOMER}
             id="cheque-party"
             value={null}
             onChange={(value) => setParty(value ? { id: value.id, name: value.name } : null)}

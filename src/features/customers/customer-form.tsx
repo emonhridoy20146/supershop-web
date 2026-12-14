@@ -32,15 +32,32 @@ import { asksGuardian } from "./customer-form-model";
 import { GuardianFields } from "./guardian-fields";
 
 /** CUS-01: a customer's contact details; addresses are kept on the customer page. */
-function CustomerForm({ customer }: { customer?: CustomerDto }) {
+export function CustomerForm({
+  customer,
+  initialText,
+  onCreated,
+  onCancel,
+}: {
+  customer?: CustomerDto;
+  /** What was typed in a picker: a phone number goes to the phone, else to the name (05 §6a). */
+  initialText?: string;
+  /** Where a new customer goes once added; their page by default (05 §6a quick-create). */
+  onCreated?: (created: { id: string; name: string; phone: string | null }) => void;
+  onCancel?: () => void;
+}) {
   const router = useRouter();
+  const typedPhone = /^[+\d][\d\s-]{5,}$/.test(initialText?.trim() ?? "");
   const groups = useAllCustomerGroups("active");
   const mutation = useCustomerMutation();
   const current = customer ?? null;
   const [id] = useState(() => current?.id ?? uuidv7());
   const [addressId] = useState(() => uuidv7());
-  const [name, setName] = useState(current?.name ?? "");
-  const [phone, setPhone] = useState(current?.phone ?? "");
+  const [name, setName] = useState(
+    current?.name ?? (initialText && !typedPhone ? initialText.trim() : ""),
+  );
+  const [phone, setPhone] = useState(
+    current?.phone ?? (initialText && typedPhone ? initialText.replace(/[\s-]/g, "") : ""),
+  );
   const [email, setEmail] = useState(current?.email ?? "");
   const [birthDate, setBirthDate] = useState(current?.birthDate ?? "");
   const [groupId, setGroupId] = useState(current?.group?.id ?? "");
@@ -136,7 +153,8 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
       onSuccess: () => {
         setSaved(true);
         toast.success(current ? "Customer saved" : `${body.name} added`);
-        router.push(`/customers/${id}`);
+        if (!current && onCreated) onCreated({ id, name: body.name, phone: body.phone });
+        else router.push(`/customers/${id}`);
       },
       onError: (error) => {
         if (isGuardianRequired(error)) {
@@ -171,7 +189,9 @@ function CustomerForm({ customer }: { customer?: CustomerDto }) {
       dirty={touched && !saved}
       pending={mutation.isPending}
       submitLabel={current ? "Save customer" : "Add customer"}
-      onCancel={() => router.push(current ? `/customers/${current.id}` : "/customers")}
+      onCancel={
+        onCancel ?? (() => router.push(current ? `/customers/${current.id}` : "/customers"))
+      }
       error={<FormError message={formError} />}
     >
       <FormSection title="Contact" description="The phone number finds the customer at the till.">

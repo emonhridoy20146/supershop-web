@@ -18,7 +18,7 @@ import { Download, FileCheck2, Landmark, MinusCircle, Plus } from "lucide-react"
 import { useState } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { Money } from "@/components/money";
@@ -520,6 +520,7 @@ function RecordForm({ onDone }: { onDone: () => void }) {
       </DialogHeader>
       <Field id="advance-supplier" label="Supplier" required>
         <EntityPicker<SupplierListItemDto>
+          create={CREATE_SUPPLIER}
           id="advance-supplier"
           value={supplier}
           onChange={setSupplier}

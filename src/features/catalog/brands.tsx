@@ -34,7 +34,16 @@ import { useMasterMutation } from "./api";
 const brandSchema = z.object({ name: textSchema(80) });
 type BrandValues = z.input<typeof brandSchema>;
 
-function BrandForm({ brand, onClose }: { brand: BrandDto | null; onClose: () => void }) {
+export function BrandForm({
+  brand,
+  onClose,
+  onSaved,
+}: {
+  brand: BrandDto | null;
+  onClose: () => void;
+  /** A new brand, once added (the "+" quick-create picks it, 05 §6a). */
+  onSaved?: (created: BrandDto) => void;
+}) {
   const mutation = useMasterMutation<BrandDto>("brands");
   const [id] = useState(() => uuidv7());
   const [formError, setFormError] = useState<string | null>(null);
@@ -51,7 +60,7 @@ function BrandForm({ brand, onClose }: { brand: BrandDto | null; onClose: () => 
           id: brand.id,
           update: { name, ifUnmodifiedSince: brand.updatedAt },
         });
-      else await mutation.mutateAsync({ id, create: { id, name } });
+      else onSaved?.(await mutation.mutateAsync({ id, create: { id, name } }));
       toast.success(brand ? "Brand saved" : `Brand ${name} added`);
       onClose();
     } catch (error) {

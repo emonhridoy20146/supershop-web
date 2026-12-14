@@ -19,7 +19,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
@@ -784,6 +784,7 @@ function MoveFormView({
           hint="Leave empty for the supplier the unit was bought from."
         >
           <EntityPicker<SupplierListItemDto>
+            create={CREATE_SUPPLIER}
             id="move-supplier"
             value={supplier}
             onChange={(picked) => {

@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { DocumentPage } from "@/components/document-page";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT, CREATE_SUPPLIER } from "@/components/entity-picker";
 import { FilterBar } from "@/components/filter-bar";
 import { Field, FormError } from "@/components/form/field";
 import { FormLayout, FormSection } from "@/components/form/form-layout";
@@ -170,6 +170,7 @@ export function PriceListForm({ list }: { list: SupplierPriceListDto | null }) {
               Supplier
             </label>
             <EntityPicker<SupplierListItemDto | SupplierRefDto>
+              create={CREATE_SUPPLIER}
               id="price-list-supplier"
               value={supplier}
               onChange={(value) =>
@@ -250,6 +251,7 @@ export function PriceListForm({ list }: { list: SupplierPriceListDto | null }) {
               Add a product
             </label>
             <EntityPicker<CatalogSearchResultDto>
+              create={CREATE_PRODUCT}
               id="price-list-add"
               value={null}
               onChange={(item) => {

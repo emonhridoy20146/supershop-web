@@ -13,7 +13,7 @@ import { Trash2, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EntityPicker } from "@/components/entity-picker";
+import { EntityPicker, CREATE_PRODUCT } from "@/components/entity-picker";
 import { Field, FormError } from "@/components/form/field";
 import { PageHeader } from "@/components/page-header";
 import { QtyInput } from "@/components/qty-input";
@@ -191,6 +191,7 @@ export function AllocationPlanEditor({
           SKUs to send
         </label>
         <EntityPicker<CatalogSearchResultDto>
+          create={CREATE_PRODUCT}
           id="plan-add"
           value={null}
           onChange={add}

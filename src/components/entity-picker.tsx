@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, ScanLine } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/command";
 import { Skeleton } from "@/components/ui/misc";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { QuickCreatedRef, QuickCreateEntity } from "@/features/quick-create/core";
 import { cn } from "@/lib/cn";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
@@ -38,6 +39,7 @@ export function EntityPicker<T>({
   queryKey,
   invalid,
   disabled,
+  create,
 }: {
   id?: string;
   value: T | null;
@@ -51,6 +53,11 @@ export function EntityPicker<T>({
   queryKey: readonly unknown[];
   invalid?: boolean;
   disabled?: boolean;
+  /**
+   * 05 §6a: a "+" beside the picker that creates the record in a dialog and selects it. The new
+   * record is found with `search` (by its SKU, phone or name) and matched on `getKey`.
+   */
+  create?: QuickCreatePick;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -73,7 +80,7 @@ export function EntityPicker<T>({
     );
   };
 
-  return (
+  const picker = (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
@@ -167,4 +174,43 @@ export function EntityPicker<T>({
       </PopoverContent>
     </Popover>
   );
+  if (!create || disabled) return picker;
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <div className="min-w-0 flex-1">{picker}</div>
+      {/* The "+" and everything behind it load on demand (05 §6a, §11). */}
+      <Suspense fallback={null}>
+        <LazyPickerCreateSlot
+          create={create}
+          initialText={query.trim() || undefined}
+          search={search}
+          getKey={getKey}
+          onChange={onChange}
+        />
+      </Suspense>
+    </div>
+  );
 }
+
+const LazyPickerCreateSlot = lazy(async () => ({
+  default: (await import("@/features/quick-create/picker-slot")).PickerCreateSlot,
+})) as <T>(props: PickerCreateSlotProps<T>) => ReactNode;
+
+type PickerCreateSlotProps<T> = Parameters<
+  typeof import("@/features/quick-create/picker-slot").PickerCreateSlot<T>
+>[0];
+
+/** Which record a picker creates, and which of its keys the new record has. */
+export interface QuickCreatePick {
+  readonly entity: QuickCreateEntity;
+  /** The picker key of the new record; its id by default (a product picker uses the variant). */
+  readonly key?: (created: QuickCreatedRef) => string;
+}
+
+/** Product pickers keyed by variant id (CatalogSearchResultDto). */
+export const CREATE_PRODUCT: QuickCreatePick = {
+  entity: "product",
+  key: (created) => created.variantId ?? created.id,
+};
+export const CREATE_SUPPLIER: QuickCreatePick = { entity: "supplier" };
+export const CREATE_CUSTOMER: QuickCreatePick = { entity: "customer" };
