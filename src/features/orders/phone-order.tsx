@@ -95,7 +95,6 @@ export function phoneOrderProblems(form: PhoneOrderForm): Partial<Record<string,
   if (!form.customer) {
     const phone = normalizeBdPhone(form.newPhone);
     if (!phone || !isBdMobile(phone)) problems.newPhone = "Enter the caller's mobile number";
-    if (!form.newName.trim()) problems.newName = "Enter the caller's name";
   }
   if (form.lines.length === 0) problems.lines = "Add at least one product";
   else if (form.lines.some((line) => !line.qtyMilli || line.qtyMilli <= 0))
@@ -132,7 +131,8 @@ export function phoneOrderBody(
       : {
           customer: {
             phone: normalizeBdPhone(form.newPhone) ?? form.newPhone,
-            name: form.newName.trim(),
+            // D-276: the number is enough; the name can be added later.
+            name: form.newName.trim() || null,
           },
         }),
     lines: form.lines.map((line) => ({
@@ -332,7 +332,7 @@ export function PhoneOrderNew({ start }: { start?: PhoneOrderStart }) {
                       onChange={(event) => set({ newPhone: event.target.value })}
                     />
                   </Field>
-                  <Field id="new-name" label="Name" error={shown("newName")}>
+                  <Field id="new-name" label="Name (optional)" error={shown("newName")}>
                     <Input
                       id="new-name"
                       value={form.newName}

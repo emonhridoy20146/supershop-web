@@ -23,7 +23,8 @@ export function normalisePhone(text: string): string | null {
 
 /**
  * F3: attach a customer by phone or code (POS-04), or register one on the spot. Cashiers see
- * masked names and phones (D-083).
+ * masked names and phones (D-083). A new customer needs only the mobile number (D-276): type it,
+ * Enter finds it, and when nobody has it a second Enter adds it; the name can wait.
  */
 function CustomerDialogBody({
   pos,
@@ -106,6 +107,8 @@ function CustomerDialogBody({
     try {
       const customer = await pos.source.lookupCustomer(phone ? { phone } : { code: code ?? "" });
       setFound(customer);
+      // Nobody has this number: the next Enter adds it (D-276).
+      if (customer === null && phone && canCreate) setCreating(true);
       if (customer && customer.isActive) {
         const offer = canEnrol && customer.loyaltyConsent === false;
         await attach(customer, !offer);
@@ -121,13 +124,12 @@ function CustomerDialogBody({
   const create = async () => {
     const phone = normalisePhone(query);
     if (!phone) return setError("Enter the customer's mobile number");
-    if (name.trim() === "") return setError("Enter the customer's name");
     setPending(true);
     setError(null);
     try {
       const customer = await pos.source.createCustomer({
         id: uuidv7(),
-        name: name.trim(),
+        name: name.trim() || null,
         phone,
         loyaltyConsent: loyalty,
       });
@@ -182,11 +184,12 @@ function CustomerDialogBody({
           onChange={(event) => {
             setQuery(event.target.value);
             setFound(undefined);
+            setCreating(false);
           }}
           className="h-14 text-xl"
         />
         <PosButton size="lg" variant="primary" type="submit" disabled={pending} aria-busy={pending}>
-          {creating ? "Register" : "Find"}
+          {creating ? "Add" : "Find"}
         </PosButton>
       </form>
       {error ? <PosAlert tone="destructive">{error}</PosAlert> : null}
@@ -271,14 +274,22 @@ function CustomerDialogBody({
       ) : null}
       {found === null ? (
         <div className="flex flex-col gap-3">
-          <PosAlert tone="info">No customer has this number or code.</PosAlert>
+          <PosAlert tone="info">
+            {creating
+              ? "No customer has this number. Press Enter to add them; the name can wait."
+              : "No customer has this number or code."}
+          </PosAlert>
           {canCreate && normalisePhone(query) ? (
             creating ? (
               <div className="flex flex-col gap-3">
-                <PosField id="pos-new-customer-name" label="Name">
+                <PosField
+                  id="pos-new-customer-name"
+                  label="Name (optional)"
+                  hint="Can be added later on the customer's page."
+                >
                   <PosInput
                     id="pos-new-customer-name"
-                    autoFocus
+                    autoComplete="off"
                     value={name}
                     maxLength={120}
                     onChange={(event) => setName(event.target.value)}

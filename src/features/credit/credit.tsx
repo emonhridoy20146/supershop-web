@@ -69,7 +69,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
-import { customerKeys } from "@/features/customers/api";
+import { customerKeys, useCustomerMutation } from "@/features/customers/api";
 import { errorMessage, isStale } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
@@ -239,17 +239,23 @@ const searchCustomers = async (q: string) =>
   (await api.list<CustomerDto>("/customers", { query: { q, status: "active", pageSize: 20 } }))
     .data;
 
-function OpenAccountForm({
+export function OpenAccountForm({
   customer,
   onDone,
   onCancel,
 }: {
-  customer: Pick<CustomerDto, "id" | "name"> | null;
+  customer: (Pick<CustomerDto, "id" | "name"> & { givenName?: string | null }) | null;
   onDone: (customerId: string) => void;
   onCancel?: () => void;
 }) {
   const mutation = useCreditMutation();
-  const [picked, setPicked] = useState<Pick<CustomerDto, "id" | "name" | "code"> | null>(null);
+  const naming = useCustomerMutation();
+  const [picked, setPicked] = useState<
+    (Pick<CustomerDto, "id" | "name" | "code"> & { givenName: string | null }) | null
+  >(null);
+  // D-276: a customer known only by a number gives a name before credit is opened.
+  const [customerName, setCustomerName] = useState("");
+  const [askName, setAskName] = useState(false);
   const [limit, setLimit] = useState<Paisa | null>(null);
   const [terms, setTerms] = useState("30");
   const [grace, setGrace] = useState("0");
@@ -258,6 +264,8 @@ function OpenAccountForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const who = customer ?? picked;
+  const needsName = askName || (who !== null && who.givenName === null);
+  const pending = mutation.isPending || naming.isPending;
   return (
     <form
       noValidate
@@ -272,30 +280,44 @@ function OpenAccountForm({
         if (!/^\d+$/.test(terms) || termsDays > 365) problems.terms = "0 to 365 days";
         if (!/^\d+$/.test(grace) || graceDays > 365) problems.grace = "0 to 365 days";
         if (!reason.trim()) problems.reason = "Say why credit is given";
+        if (needsName && !customerName.trim()) {
+          problems.customerName = "A credit account needs the customer's name";
+        }
         Object.assign(problems, scopeProblems(scope));
         setErrors(problems);
         if (Object.values(problems).some(Boolean) || !who) return;
         // mutateAsync: the account query refreshes and this form unmounts before mutate's own
         // callbacks would run, which React Query then skips.
-        mutation
-          .mutateAsync({
-            method: "post",
-            path: "/credit-accounts",
-            body: {
-              customerId: who.id,
-              limitPaisa: limit,
-              termsDays,
-              graceDays,
-              ...scope,
-              reason: reason.trim(),
-            },
-          })
+        const name = customerName.trim();
+        const named = needsName
+          ? naming.mutateAsync({ method: "patch", path: `/customers/${who.id}`, body: { name } })
+          : Promise.resolve();
+        named
+          .then(() =>
+            mutation.mutateAsync({
+              method: "post",
+              path: "/credit-accounts",
+              body: {
+                customerId: who.id,
+                limitPaisa: limit,
+                termsDays,
+                graceDays,
+                ...scope,
+                reason: reason.trim(),
+              },
+            }),
+          )
           .then(
             () => {
-              toast.success(`Credit account opened for ${who.name}`);
+              toast.success(`Credit account opened for ${needsName ? name : who.name}`);
               onDone(who.id);
             },
-            (error: unknown) => setFormError(errorMessage(error)),
+            (error: unknown) => {
+              if (error instanceof ApiError && error.rule === "CUSTOMER_NAME_REQUIRED") {
+                setAskName(true);
+              }
+              setFormError(errorMessage(error));
+            },
           );
       }}
     >
@@ -308,7 +330,12 @@ function OpenAccountForm({
             value={null}
             onChange={(value) => {
               setErrors((all) => ({ ...all, customer: "" }));
-              setPicked(value ? { id: value.id, name: value.name, code: value.code } : null);
+              setPicked(
+                value
+                  ? { id: value.id, name: value.name, code: value.code, givenName: value.givenName }
+                  : null,
+              );
+              setAskName(false);
             }}
             search={searchCustomers}
             getKey={(value) => value.id}
@@ -329,6 +356,23 @@ function OpenAccountForm({
           />
         </Field>
       )}
+      {needsName ? (
+        <Field
+          id="credit-customer-name"
+          label="Customer's name"
+          required
+          hint="Known only by a mobile number so far. Statements and reminders carry this name."
+          error={errors.customerName}
+        >
+          <Input
+            id="credit-customer-name"
+            value={customerName}
+            onChange={(event) => setCustomerName(event.target.value)}
+            maxLength={120}
+            autoComplete="off"
+          />
+        </Field>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-3">
         <Field id="credit-limit" label="Credit limit" required error={errors.limit}>
           <MoneyInput id="credit-limit" value={limit} onChange={setLimit} />
@@ -382,12 +426,12 @@ function OpenAccountForm({
       </Field>
       <DialogFooter>
         {onCancel ? (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={mutation.isPending}>
+          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
             Cancel
           </Button>
         ) : null}
-        <Button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending}>
-          {mutation.isPending ? "Opening…" : "Open credit account"}
+        <Button type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? "Opening…" : "Open credit account"}
         </Button>
       </DialogFooter>
     </form>

@@ -783,6 +783,10 @@ export function CustomerPage({ id }: { id: string }) {
         status={
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={data.isActive ? "active" : "inactive"} />
+            {/* D-276: known by the number until someone adds a name. */}
+            {data.givenName === null && !data.masked ? (
+              <Badge tone="neutral">No name yet</Badge>
+            ) : null}
             <LegalHoldBadge subjectType="customer" subjectId={data.id} />
           </span>
         }

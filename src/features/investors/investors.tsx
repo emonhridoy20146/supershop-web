@@ -14,6 +14,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Building2, FileText, HandCoins, Handshake, Pencil, Plus, ReceiptText } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -57,7 +58,6 @@ import {
   useInvestorLedger,
   useInvestorMutation,
 } from "./api";
-import { ChargeDialog } from "./charges";
 import {
   agreementPeriodText,
   EMPTY_INVESTOR,
@@ -77,7 +77,14 @@ import {
   useInvestorPeriod,
 } from "./investor-ui";
 import { INVESTOR_CHARGES, INVESTOR_SETTLEMENTS, INVESTOR_STORES, INVESTORS } from "./nav";
-import { DraftDialog, SettlementsTable } from "./settlements";
+
+// Code-split (05 §11): the charge and settlement dialogs open on demand, and the settlements
+// table sits in a tab, so the investor pages do not carry them up front.
+const ChargeDialog = dynamic(async () => (await import("./charges")).ChargeDialog);
+const DraftDialog = dynamic(async () => (await import("./settlements")).DraftDialog);
+const SettlementsTable = dynamic(async () => (await import("./settlements")).SettlementsTable, {
+  loading: () => <PageSkeleton rows={3} />,
+});
 
 /**
  * FRN-01 (D-220): the people who fund investor stores — their contact and bank details, the

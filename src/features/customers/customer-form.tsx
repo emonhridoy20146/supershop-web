@@ -3,6 +3,7 @@
 import {
   birthDateSchema,
   businessDateOf,
+  customerLabel,
   normalizeBdPhone,
   uuidv7,
   type CustomerDto,
@@ -53,7 +54,8 @@ export function CustomerForm({
   const [id] = useState(() => current?.id ?? uuidv7());
   const [addressId] = useState(() => uuidv7());
   const [name, setName] = useState(
-    current?.name ?? (initialText && !typedPhone ? initialText.trim() : ""),
+    // D-276: the name as given; a customer known only by a number has none yet.
+    current ? (current.givenName ?? "") : initialText && !typedPhone ? initialText.trim() : "",
   );
   const [phone, setPhone] = useState(
     current?.phone ?? (initialText && typedPhone ? initialText.replace(/[\s-]/g, "") : ""),
@@ -89,8 +91,9 @@ export function CustomerForm({
 
   const submit = () => {
     const problems: Record<string, string> = {};
-    if (!name.trim()) problems.name = "Enter the customer's name";
     const normalized = phone.trim() ? normalizeBdPhone(phone) : null;
+    // D-276: a mobile number alone is enough; the name can be added later.
+    if (!name.trim() && !normalized) problems.name = "Enter a name or a mobile number";
     if (phone.trim() && normalized === null)
       problems.phone = "Enter a Bangladeshi mobile number, e.g. 01712 345678";
     if (birthDate && !birthDateSchema.safeParse(birthDate).success)
@@ -101,7 +104,7 @@ export function CustomerForm({
     if (Object.keys(problems).length > 0 || Object.keys(missing).length > 0) return;
     setFormError(null);
     const body = {
-      name: name.trim(),
+      name: name.trim() || null,
       phone: normalized,
       email: email.trim() || null,
       birthDate: birthDate || null,
@@ -118,6 +121,7 @@ export function CustomerForm({
           body: {
             ...changedValues(body, {
               ...current,
+              name: current.givenName,
               groupId: current.group?.id ?? null,
               loyaltyConsent: current.loyaltyConsent ?? false,
             }),
@@ -152,8 +156,9 @@ export function CustomerForm({
     mutation.mutate(request, {
       onSuccess: () => {
         setSaved(true);
-        toast.success(current ? "Customer saved" : `${body.name} added`);
-        if (!current && onCreated) onCreated({ id, name: body.name, phone: body.phone });
+        const label = customerLabel(body.name, body.phone);
+        toast.success(current ? "Customer saved" : `${label} added`);
+        if (!current && onCreated) onCreated({ id, name: label, phone: body.phone });
         else router.push(`/customers/${id}`);
       },
       onError: (error) => {
@@ -195,7 +200,12 @@ export function CustomerForm({
       error={<FormError message={formError} />}
     >
       <FormSection title="Contact" description="The phone number finds the customer at the till.">
-        <Field id="customer-name" label="Name" required error={errors.name}>
+        <Field
+          id="customer-name"
+          label="Name"
+          hint="Can be left empty when the customer gives a mobile number; add it later."
+          error={errors.name}
+        >
           <Input
             id="customer-name"
             value={name}
