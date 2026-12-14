@@ -76,7 +76,7 @@ import { EmployeeConsentsTab } from "./compliance";
 import { EmployeeForm } from "./employee-form";
 import { EmployeeTaxTab } from "./statutory-pay";
 import { LeaveBalances } from "./leave";
-import { PayslipList } from "./payroll";
+import { PayslipList } from "./payslip-list";
 
 const route = (id: string) => `/hr/employees/${id}`;
 

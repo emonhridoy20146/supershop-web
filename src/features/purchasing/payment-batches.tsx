@@ -84,6 +84,11 @@ import {
   type Answer,
   type DraftTransfer,
 } from "./payment-batch-model";
+import {
+  approvalByMaker,
+  SelfApprovalNote,
+  selfApprovalSuffix,
+} from "@/features/workflow/self-approval";
 
 const route = (id: string) => `/purchasing/payment-batches/${id}`;
 const batchesKey = ["purchasing", "payment-batches"] as const;
@@ -611,7 +616,10 @@ export function PaymentBatchPage({ id }: { id: string }) {
       </>
     );
   const data = batch.data;
-  const mine = data.createdBy?.id === me?.user.id;
+  // D-272: the owner may approve their own batch (a self-approval); anyone else may not.
+  const own = approvalByMaker(me, [data.createdBy?.id]);
+  const mine = own.self && !own.allowed;
+  const selfApproving = own.self && own.allowed;
   const canApprove = data.status === "draft" && can("payment_batch.approve") && !mine;
   const canFile =
     ["approved", "exported", "settled"].includes(data.status) && can("payment_batch.approve");
@@ -674,6 +682,9 @@ export function PaymentBatchPage({ id }: { id: string }) {
             content: (
               <div className="flex flex-col gap-3">
                 <DocumentApprovalPanel docType="payment_batch" refId={data.id} />
+                {data.status === "draft" && selfApproving && can("payment_batch.approve") ? (
+                  <SelfApprovalNote />
+                ) : null}
                 {data.status === "draft" && mine && can("payment_batch.approve") ? (
                   <Alert tone="info" title="Waiting for someone else">
                     You prepared this batch, so another approver signs it off.
@@ -782,7 +793,9 @@ export function PaymentBatchPage({ id }: { id: string }) {
                   {data.approvedAt ? (
                     <li>
                       Approved {formatDateTime(data.approvedAt)}
-                      {data.approvedBy ? ` by ${data.approvedBy.name}` : ""}
+                      {data.approvedBy
+                        ? ` by ${data.approvedBy.name}${selfApprovalSuffix(data.createdBy, data.approvedBy)}`
+                        : ""}
                     </li>
                   ) : null}
                   {data.exportedAt ? (

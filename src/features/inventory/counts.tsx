@@ -70,6 +70,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { inventoryKeys, useFractionUnits, useInventoryMutation, useLocations } from "./api";
 import { searchResultName } from "./line-items";
 import { itemName } from "./item-name";
+import { approvalByMaker } from "@/features/workflow/self-approval";
 
 const STATUS: Readonly<Record<StockCountStatus, { status: Status; label: string }>> = {
   open: { status: "pending", label: "Counting" },
@@ -839,7 +840,9 @@ export function CountPage({ id }: { id: string }) {
   const data = count.data;
   const editable = data.status === "open" && can("stock.count");
   /** Q-P2e (D-159): whoever started a count cannot post it; a second person does. */
-  const startedByMe = data.createdBy !== null && data.createdBy.id === me?.user.id;
+  // D-272: the owner may post a count they started (a self-approval).
+  const own = approvalByMaker(me, [data.createdBy?.id]);
+  const startedByMe = own.self && !own.allowed;
   const { summary } = data;
 
   const run = (kind: Exclude<Confirming, null>, reason: string) =>
@@ -977,9 +980,11 @@ export function CountPage({ id }: { id: string }) {
                 ) : null}
                 {data.status === "review" ? (
                   <Alert tone="warning" title="In review">
-                    {startedByMe
-                      ? "You started this count, so another person with the “post stock counts” permission checks and posts it. "
-                      : "Check the differences. Posting needs the “post stock counts” permission and must be done by someone other than the person who started the count. "}
+                    {own.self && own.allowed
+                      ? "You started this count. As the owner you may post it yourself; it is recorded as a self-approval. "
+                      : startedByMe
+                        ? "You started this count, so another person with the “post stock counts” permission checks and posts it. "
+                        : "Check the differences. Posting needs the “post stock counts” permission and must be done by someone other than the person who started the count. "}
                     Send it back to counting if something looks wrong.
                   </Alert>
                 ) : null}

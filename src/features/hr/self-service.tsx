@@ -21,7 +21,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import { hrKeys, useHrMutation } from "./api";
 import { AttendanceStatusBadge } from "./attendance";
-import { PayslipList } from "./payroll";
+import { PayslipList } from "./payslip-list";
 import { dateRange, daysText, LeaveBalances, LeaveForm, LeaveStatusBadge } from "./leave";
 
 /** Where the phone is, when it says; null when it will not (a phone clock-in needs it). */

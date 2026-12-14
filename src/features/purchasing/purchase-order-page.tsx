@@ -76,6 +76,11 @@ import {
 import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
 import { orderNumber, PurchaseOrderStatusBadge } from "./purchase-order-parts";
+import {
+  approvalByMaker,
+  SelfApprovalNote,
+  selfApprovalSuffix,
+} from "@/features/workflow/self-approval";
 
 function WarningsAlert({
   order,
@@ -435,7 +440,10 @@ export function PurchaseOrderPage({ id }: { id: string }) {
       </>
     );
   const data = order.data;
-  const mine = data.createdBy?.id === me.user.id;
+  // D-272: the owner may approve their own order (a self-approval); anyone else may not.
+  const own = approvalByMaker(me, [data.createdBy?.id]);
+  const mine = own.self && !own.allowed;
+  const selfApproving = own.self && own.allowed;
   const open = data.status === "approved" || data.status === "partial";
   const showCost = data.totalPaisa !== undefined;
   const shareActive =
@@ -641,6 +649,9 @@ export function PurchaseOrderPage({ id }: { id: string }) {
             content: (
               <div className="flex flex-col gap-3">
                 <DocumentApprovalPanel docType="purchase_order" refId={data.id} />
+                {data.status === "draft" && selfApproving && can("po.approve") ? (
+                  <SelfApprovalNote />
+                ) : null}
                 {data.status === "draft" && mine && can("po.approve") ? (
                   <Alert tone="info" title="Waiting for approval">
                     You drafted this order, so someone else must approve it.
@@ -783,7 +794,9 @@ export function PurchaseOrderPage({ id }: { id: string }) {
                   {data.approvedAt ? (
                     <li>
                       Approved {formatDateTime(data.approvedAt)}
-                      {data.approvedBy ? ` by ${data.approvedBy.name}` : ""}
+                      {data.approvedBy
+                        ? ` by ${data.approvedBy.name}${selfApprovalSuffix(data.createdBy, data.approvedBy)}`
+                        : ""}
                     </li>
                   ) : null}
                   {data.closedAt ? (

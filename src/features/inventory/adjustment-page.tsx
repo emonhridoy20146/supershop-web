@@ -30,6 +30,11 @@ import { PERMISSION_NAMES } from "@/lib/permission-names";
 import { useInventoryMutation } from "./api";
 import { itemName } from "./item-name";
 import { AdjustmentStatusBadge, useAdjustment } from "./adjustment-parts";
+import {
+  approvalByMaker,
+  SelfApprovalNote,
+  selfApprovalSuffix,
+} from "@/features/workflow/self-approval";
 
 type Confirming = "submit" | "approve" | "reject" | "delete" | null;
 
@@ -54,7 +59,10 @@ export function AdjustmentPage({ id }: { id: string }) {
       </>
     );
   const data = adjustment.data;
-  const mine = data.createdBy?.id === me.user.id || data.submittedBy?.id === me.user.id;
+  // D-272: the owner may approve their own adjustment (a self-approval); anyone else may not.
+  const own = approvalByMaker(me, [data.createdBy?.id, data.submittedBy?.id]);
+  const mine = own.self && !own.allowed;
+  const selfApproving = own.self && own.allowed;
   const canApprove = can("stock.adjust.approve") && !mine;
   const showCost = can("cost.view");
   const run = (kind: Exclude<Confirming, null>, reason: string) => {
@@ -182,6 +190,9 @@ export function AdjustmentPage({ id }: { id: string }) {
             content: (
               <div className="flex flex-col gap-3">
                 <DocumentApprovalPanel docType="stock_adjustment" refId={data.id} />
+                {data.status === "pending" && selfApproving && can("stock.adjust.approve") ? (
+                  <SelfApprovalNote />
+                ) : null}
                 {data.status === "pending" ? (
                   <Alert tone="warning" title="Waiting for approval">
                     Above the approval limit, so a person with “
@@ -296,7 +307,9 @@ export function AdjustmentPage({ id }: { id: string }) {
                   {data.approvedAt ? (
                     <li>
                       Approved {formatDateTime(data.approvedAt)}
-                      {data.approvedBy ? ` by ${data.approvedBy.name}` : ""}
+                      {data.approvedBy
+                        ? ` by ${data.approvedBy.name}${selfApprovalSuffix(data.createdBy, data.approvedBy)}`
+                        : ""}
                       {data.approvalNote ? ` — “${data.approvalNote}”` : ""}
                     </li>
                   ) : null}

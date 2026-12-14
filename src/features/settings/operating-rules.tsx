@@ -722,6 +722,7 @@ function SettingRow({
   canEdit: boolean;
 }) {
   const queryClient = useQueryClient();
+  const { me } = useSession();
   const kind = kindOf(setting.key, setting.defaultValue);
   const [text, setText] = useState(
     kind === "percent"
@@ -741,7 +742,9 @@ function SettingRow({
   const [error, setError] = useState<string | null>(null);
   const atBranch = branchId !== "";
   const wide = (STRUCTURED.has(kind) && kind !== "district") || kind === "longtext";
-  const editable = canEdit && (!atBranch || setting.branchOverride);
+  // D-272: a control over the owner's own powers is changed by the owner only.
+  const ownerLocked = setting.ownerOnly === true && !me.isOwner;
+  const editable = canEdit && !ownerLocked && (!atBranch || setting.branchOverride);
   const save = useMutation({
     mutationFn: (value: unknown) =>
       api.put<SettingDto>(`/settings/${setting.key}`, {
@@ -800,6 +803,7 @@ function SettingRow({
             <span>All branches: {show(setting, setting.globalValue ?? setting.defaultValue)}</span>
           ) : null}
           {atBranch && !setting.branchOverride ? <span>Set for all branches only.</span> : null}
+          {setting.ownerOnly ? <span>Only the owner can change this.</span> : null}
         </p>
       </div>
       <div className={cn("flex shrink-0 flex-col gap-1", !wide && "md:w-72 md:items-end")}>

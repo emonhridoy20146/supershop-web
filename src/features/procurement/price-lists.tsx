@@ -45,6 +45,7 @@ import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { procurementKeys, searchSuppliers, useProcurementMutation } from "./api";
 import { changeText, PRICE_LIST_STATUS } from "./model";
+import { approvalByMaker, SelfApprovalNote } from "@/features/workflow/self-approval";
 
 const route = (id: string) => `/purchasing/price-lists/${id}`;
 
@@ -500,7 +501,9 @@ export function PriceListPage({ id }: { id: string }) {
     );
   const data = list.data;
   const style = PRICE_LIST_STATUS[data.status];
-  const approver = can("price_list.approve") && data.createdBy?.id !== me.user.id;
+  // D-272: the owner may decide a list they prepared (a self-approval); anyone else may not.
+  const own = approvalByMaker(me, [data.createdBy?.id]);
+  const approver = can("price_list.approve") && own.allowed;
   const send = () =>
     mutation.mutate(
       { method: "post", path: `/supplier-price-lists/${data.id}/submit` },
@@ -596,6 +599,7 @@ export function PriceListPage({ id }: { id: string }) {
             content: (
               <div className="flex flex-col gap-3">
                 {data.note ? <p className="text-sm">Note: {data.note}</p> : null}
+                {data.status === "submitted" && approver && own.self ? <SelfApprovalNote /> : null}
                 {data.status === "submitted" && can("price_list.approve") && !approver ? (
                   <p className="text-sm text-muted-foreground">
                     You prepared this list: someone else approves it.

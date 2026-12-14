@@ -17,6 +17,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
+import { mayApproveOwn, SELF_APPROVAL_NOTE } from "@/features/workflow/self-approval";
 import { errorMessage } from "@/features/settings/common";
 import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
@@ -84,8 +85,11 @@ export function PriceChangeActions({
   const [confirming, setConfirming] = useState<Action | null>(null);
   const userId = me.user.id;
   const decide = can("product.price.approve") && canDecide(change, userId);
+  // D-272: the owner may approve (never reject) a change they asked for; cancel stays.
+  const ownApprove =
+    can("product.price.approve") && isOwnWaiting(change, userId) && mayApproveOwn(me);
   const cancel = can("product.price.update") && canCancel(change);
-  if (!decide && !cancel) return null;
+  if (!decide && !ownApprove && !cancel) return null;
   const label = `${change.variant.name}, ${whereOf(change)}`;
   const run = (kind: Action, reason?: string) =>
     action.mutate(
@@ -109,17 +113,19 @@ export function PriceChangeActions({
   const size = compact ? "sm" : "default";
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
+      {decide || ownApprove ? (
+        <Button
+          size={size}
+          onClick={() => setConfirming("approve")}
+          disabled={action.isPending}
+          aria-label={`Approve ${label}`}
+        >
+          <Check aria-hidden />
+          Approve
+        </Button>
+      ) : null}
       {decide ? (
         <>
-          <Button
-            size={size}
-            onClick={() => setConfirming("approve")}
-            disabled={action.isPending}
-            aria-label={`Approve ${label}`}
-          >
-            <Check aria-hidden />
-            Approve
-          </Button>
           <Button
             size={size}
             variant="outline"
@@ -158,6 +164,7 @@ export function PriceChangeActions({
             )}
             to <Price value={change.newPricePaisa} base="the base price" /> from{" "}
             {formatDateTime(change.effectiveAt)}, or at once if that time has passed.
+            {ownApprove ? ` ${SELF_APPROVAL_NOTE}` : null}
           </>
         }
         confirmLabel="Approve"

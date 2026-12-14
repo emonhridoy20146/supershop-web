@@ -78,6 +78,7 @@ import {
 } from "./payroll-model";
 import { PayslipView } from "./payslip";
 import { hoursText } from "./roster-model";
+import { MakerApprovalNote, selfApprovalSuffix } from "@/features/workflow/self-approval";
 
 const route = (id: string) => `/hr/payroll/${id}`;
 
@@ -439,6 +440,9 @@ export function PayrollRunPage({ id }: { id: string }) {
             label: "Payslips",
             content: (
               <div className="flex flex-col gap-3">
+                {data.status === "draft" && can("payroll.approve") ? (
+                  <MakerApprovalNote me={me} makerId={data.createdBy?.id} what="run" />
+                ) : null}
                 {data.status === "draft" && (data.pendingAttendance ?? 0) > 0 ? (
                   <Alert tone="warning" title="Attendance waiting for approval">
                     {data.pendingAttendance} day{data.pendingAttendance === 1 ? "" : "s"} in{" "}
@@ -573,7 +577,7 @@ export function PayrollRunPage({ id }: { id: string }) {
                     [
                       "Approved",
                       data.approvedAt
-                        ? `${formatDateTime(data.approvedAt)}${data.approvedBy ? ` by ${data.approvedBy.name}` : ""}`
+                        ? `${formatDateTime(data.approvedAt)}${data.approvedBy ? ` by ${data.approvedBy.name}${selfApprovalSuffix(data.createdBy, data.approvedBy)}` : ""}`
                         : "—",
                     ],
                     ["Paid", data.paidAt ? formatDateTime(data.paidAt) : "—"],
@@ -709,8 +713,8 @@ function PaymentForm({
                 const ids = (failure.details as { employeeIds?: string[] }).employeeIds ?? [];
                 const names = ids.map(
                   (employeeId) =>
-                    run.payslips?.find((slip) => slip.employee.id === employeeId)?.employee
-                      .name ?? "an employee",
+                    run.payslips?.find((slip) => slip.employee.id === employeeId)?.employee.name ??
+                    "an employee",
                 );
                 return setProblem(
                   `Wages go to a bank account or wallet only with the worker's written consent. None is on record for ${names.join(", ")}. Record it on their Consents tab, or pay them in cash.`,
@@ -965,68 +969,5 @@ function AdjustmentForm({ runId, payslipId }: { runId: string; payslipId: string
         </div>
       ) : null}
     </form>
-  );
-}
-
-/**
- * Payslips of one person: their own (`mine`, self-service, approved runs only) or an employee's
- * for those who see payroll.
- */
-export function PayslipList({ employeeId, mine = false }: { employeeId?: string; mine?: boolean }) {
-  const { me } = useSession();
-  const [open, setOpen] = useState<PayslipDto | null>(null);
-  const payslips = useQuery({
-    queryKey: hrKeys.list("payslips", { employeeId: employeeId ?? "", mine }),
-    queryFn: () =>
-      api.list<PayslipDto>("/payslips", {
-        query: {
-          ...(mine ? { mine: "true" } : { employeeId: employeeId ?? "" }),
-          pageSize: 24,
-          sort: "-period",
-        },
-      }),
-  });
-  if (payslips.isPending) return <PageSkeleton rows={2} />;
-  if (payslips.isError)
-    return <ErrorState error={payslips.error} onRetry={() => void payslips.refetch()} />;
-  if (payslips.data.data.length === 0)
-    return (
-      <EmptyState
-        icon={Banknote}
-        title="No payslips yet"
-        description={
-          mine ? "Your payslip appears here once the month's payroll is approved." : "None yet."
-        }
-      />
-    );
-  return (
-    <>
-      <ul className="flex flex-col gap-2" aria-label={mine ? "My payslips" : "Payslips"}>
-        {payslips.data.data.map((payslip) => (
-          <li key={payslip.id}>
-            <button
-              type="button"
-              onClick={() => setOpen(payslip)}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border bg-card p-3 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <span className="flex flex-col">
-                <span className="font-medium">{periodLabel(payslip.period)}</span>
-                <span className="text-muted-foreground">
-                  {payslip.paidAt ? `Paid ${formatDate(payslip.paidAt)}` : "Not paid yet"}
-                </span>
-              </span>
-              <Money value={paisa(payslip.netPaisa)} className="font-semibold" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <Dialog open={open !== null} onOpenChange={(value) => (value ? null : setOpen(null))}>
-        <DialogContent className="md:max-w-3xl">
-          {open ? (
-            <PayslipDialog payslip={open} businessName={me.business.name} canAdjust={false} />
-          ) : null}
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }

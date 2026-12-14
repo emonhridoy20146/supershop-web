@@ -53,7 +53,7 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { hrKeys, searchEmployees, useHrMutation } from "./api";
 import { payslipSections, SEPARATION_LABELS, type PayslipSection } from "./payroll-model";
-
+import { MakerApprovalNote, selfApprovalSuffix } from "@/features/workflow/self-approval";
 
 // Advances (HRM-07) ----------------------------------------------------------------------------
 
@@ -743,6 +743,9 @@ export function SettlementPage({ id }: { id: string }) {
             label: "Dues",
             content: (
               <div className="flex flex-col gap-3">
+                {data.status === "draft" && can("payroll.approve") ? (
+                  <MakerApprovalNote me={me} makerId={data.createdBy?.id} what="settlement" />
+                ) : null}
                 {data.overdue && data.status !== "paid" && data.status !== "cancelled" ? (
                   <Alert tone="destructive" title="Final dues are late">
                     The law wants them paid by {formatDate(data.payByOn)}.
@@ -773,7 +776,7 @@ export function SettlementPage({ id }: { id: string }) {
                     [
                       "Approved",
                       data.approvedAt
-                        ? `${formatDateTime(data.approvedAt)}${data.approvedBy ? ` by ${data.approvedBy.name}` : ""}`
+                        ? `${formatDateTime(data.approvedAt)}${data.approvedBy ? ` by ${data.approvedBy.name}${selfApprovalSuffix(data.createdBy, data.approvedBy)}` : ""}`
                         : "—",
                     ],
                     [

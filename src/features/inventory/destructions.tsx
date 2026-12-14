@@ -70,6 +70,11 @@ import {
 } from "./api";
 import { LineItemsEditor, lineErrors, type ItemLine } from "./line-items";
 import { itemName } from "./item-name";
+import {
+  approvalByMaker,
+  SelfApprovalNote,
+  selfApprovalSuffix,
+} from "@/features/workflow/self-approval";
 
 const STATUS: Readonly<Record<DestructionStatus, { status: Status; label: string }>> = {
   draft: { status: "pending", label: "Awaiting approval" },
@@ -774,7 +779,10 @@ export function DestructionPage({ id }: { id: string }) {
     );
   const data = record.data;
   const draft = data.status === "draft";
-  const mine = data.createdBy?.id === me.user.id;
+  // D-272: the owner may approve their own record (a self-approval); anyone else may not.
+  const own = approvalByMaker(me, [data.createdBy?.id]);
+  const mine = own.self && !own.allowed;
+  const selfApproving = own.self && own.allowed;
   const canApprove = draft && can("stock.adjust.approve") && !mine;
   const showCost = data.valuePaisa !== undefined;
   const kind = confirming ?? "approve";
@@ -859,6 +867,9 @@ export function DestructionPage({ id }: { id: string }) {
             label: "Record",
             content: (
               <div className="flex flex-col gap-3">
+                {draft && selfApproving && can("stock.adjust.approve") ? (
+                  <SelfApprovalNote />
+                ) : null}
                 {draft && mine && can("stock.adjust.approve") ? (
                   <Alert tone="info" title="Waiting for approval">
                     You recorded this, so someone else must approve it.
@@ -988,7 +999,9 @@ export function DestructionPage({ id }: { id: string }) {
                   {data.approvedAt ? (
                     <li>
                       Approved {formatDateTime(data.approvedAt)}
-                      {data.approvedBy ? ` by ${data.approvedBy.name}` : ""}
+                      {data.approvedBy
+                        ? ` by ${data.approvedBy.name}${selfApprovalSuffix(data.createdBy, data.approvedBy)}`
+                        : ""}
                       {data.approvalNote ? ` — ${data.approvalNote}` : ""}
                     </li>
                   ) : null}
