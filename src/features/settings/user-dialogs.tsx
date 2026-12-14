@@ -182,7 +182,9 @@ export function ResetPasswordDialog({
           <DialogHeader>
             <DialogTitle>Reset the password of {user.name}?</DialogTitle>
             <DialogDescription>
-              They are signed out everywhere and must choose their own password at the next sign-in.
+              They are signed out everywhere. They must sign in once on the web back office (in a
+              browser) and choose their own password before a desktop till accepts them. Resetting
+              again only gives them another temporary password.
             </DialogDescription>
           </DialogHeader>
           <Field

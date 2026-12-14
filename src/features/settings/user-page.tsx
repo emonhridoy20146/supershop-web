@@ -852,7 +852,7 @@ export function UserPage({ id }: { id: string }) {
         open={secret !== null}
         onOpenChange={(open) => !open && setSecret(null)}
         title="Temporary password"
-        description={`Pass this on to ${data.name}; it works once.`}
+        description={`Pass this on to ${data.name}. They sign in once on the web back office with it and choose their own password; a desktop till accepts only that new password.`}
         secret={secret}
       />
     </>
