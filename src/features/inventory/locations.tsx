@@ -379,7 +379,7 @@ export function LocationsManager() {
               ariaLabel="Status"
               options={[
                 { value: "active", label: "Active" },
-                { value: "all", label: "All" },
+                { value: "all", label: "Any status" },
               ]}
             />
           </div>

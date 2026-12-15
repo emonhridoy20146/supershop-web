@@ -1,15 +1,26 @@
 import {
   formatBDT,
   formatQty,
+  groupLakh,
   formatTakaPlain,
   milliQty,
   paisa,
+  type MilliQty,
   type ReportCell,
   type ReportColumnKind,
   type ReportRowDto,
   formatSignedPercentBp,
 } from "@supershop/shared";
 import { formatDate, formatDateTime } from "@/lib/format";
+
+/** A quantity on screen, grouped like money: "4,489.100", "1,20,000" (D-278). CSV and inputs
+ * keep formatQty's plain form. */
+export function formatQtyGrouped(qty: MilliQty): string {
+  const [whole = "0", fraction] = formatQty(qty).split(".");
+  const sign = whole.startsWith("-") ? "-" : "";
+  const grouped = sign + groupLakh(Math.abs(Number(whole)));
+  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
+}
 
 /** Numbers line up on the right; words and dates on the left. */
 export function isNumericKind(kind: ReportColumnKind): boolean {
@@ -27,7 +38,7 @@ export function formatCell(kind: ReportColumnKind, value: ReportCell): string {
     case "money":
       return formatBDT(paisa(Number(value)));
     case "qty":
-      return formatQty(milliQty(Number(value)));
+      return formatQtyGrouped(milliQty(Number(value)));
     case "int":
       return Number(value).toLocaleString("en-US");
     case "percent_bp": {

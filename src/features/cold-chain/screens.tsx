@@ -397,7 +397,7 @@ export function ColdUnitsList() {
                 options: [
                   { value: "true", label: "In use" },
                   { value: "false", label: "Not in use" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "In use or not" },
                 ],
                 onChange: (active) => update({ active }),
               },

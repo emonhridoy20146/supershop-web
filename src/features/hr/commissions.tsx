@@ -220,7 +220,7 @@ export function CommissionSchemes() {
                 options: [
                   { value: "active", label: "Active" },
                   { value: "inactive", label: "Inactive" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "Any status" },
                 ],
                 onChange: (active) => update({ active }),
               },

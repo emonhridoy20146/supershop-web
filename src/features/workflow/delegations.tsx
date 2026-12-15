@@ -150,7 +150,7 @@ export function DelegationsList() {
                 label: "In force",
                 value: state.filters.active ?? "",
                 options: [
-                  { value: "", label: "Any" },
+                  { value: "", label: "In force or not" },
                   { value: "true", label: "In force today" },
                   { value: "false", label: "Not in force" },
                 ],

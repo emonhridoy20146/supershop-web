@@ -352,7 +352,7 @@ export function RecurringExpenses() {
               options={[
                 { value: "active", label: "Active" },
                 { value: "inactive", label: "Paused" },
-                { value: "all", label: "All" },
+                { value: "all", label: "Any status" },
               ]}
             />
           </div>

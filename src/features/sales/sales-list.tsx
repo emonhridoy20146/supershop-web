@@ -165,7 +165,7 @@ export function SalesList() {
                 label: "Status",
                 value: state.filters.status ?? "all",
                 options: [
-                  { value: "all", label: "Completed or voided" },
+                  { value: "all", label: "Any status" },
                   { value: "completed", label: "Completed" },
                   { value: "voided", label: "Voided" },
                 ],
@@ -176,7 +176,7 @@ export function SalesList() {
                 label: "Review",
                 value: state.filters.needsReview || "any",
                 options: [
-                  { value: "any", label: "Any" },
+                  { value: "any", label: "Reviewed or not" },
                   { value: "true", label: "To review (stock, offline bills)" },
                 ],
                 onChange: (value) => update({ needsReview: value === "any" ? "" : value }),

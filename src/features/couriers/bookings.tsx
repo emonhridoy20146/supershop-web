@@ -174,7 +174,7 @@ export function CourierBookingsList() {
                 label: "Cash",
                 value: state.filters.unremitted || ANY,
                 options: [
-                  { value: ANY, label: "Any" },
+                  { value: ANY, label: "Remitted or not" },
                   { value: YES, label: "Delivered, cash not paid to us yet" },
                 ],
                 onChange: (value) => update({ unremitted: fromAny(value) }),

@@ -88,7 +88,7 @@ export function NotificationCentre() {
                 label: "Show",
                 value: state.filters.unread || "any",
                 options: [
-                  { value: "any", label: "All" },
+                  { value: "any", label: "Read or unread" },
                   { value: "true", label: "Unread only" },
                   { value: "false", label: "Read only" },
                 ],

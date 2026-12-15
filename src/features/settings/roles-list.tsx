@@ -18,7 +18,7 @@ import { RoleBadges } from "./role-badges";
 const STATUS_OPTIONS = [
   { value: "active", label: "Active" },
   { value: "inactive", label: "Archived" },
-  { value: "all", label: "All" },
+  { value: "all", label: "Any status" },
 ] as const;
 
 const columns: ColumnDef<RoleListItemDto>[] = [

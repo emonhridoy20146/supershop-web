@@ -185,7 +185,7 @@ export function OrderSchedulesList() {
                 label: "How often",
                 value: state.filters.frequency || ANY,
                 options: [
-                  { value: ANY, label: "Any" },
+                  { value: ANY, label: "Any frequency" },
                   ...ORDER_SCHEDULE_FREQUENCIES.map((frequency) => ({
                     value: frequency,
                     label: ORDER_SCHEDULE_FREQUENCY_LABELS[frequency],

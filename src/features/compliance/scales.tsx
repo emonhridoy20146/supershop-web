@@ -136,7 +136,7 @@ export function ScalesList() {
                 options: [
                   { value: "true", label: "In use" },
                   { value: "false", label: "Retired" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "In use or retired" },
                 ],
                 onChange: (active) => update({ active }),
               },

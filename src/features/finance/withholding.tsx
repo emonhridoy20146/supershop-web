@@ -263,7 +263,7 @@ export function WithholdingsList() {
                 label: "Deposit",
                 value: state.filters.status ?? "all",
                 options: [
-                  { value: "all", label: "Any" },
+                  { value: "all", label: "Deposited or not" },
                   { value: "due", label: "Still to deposit" },
                   { value: "deposited", label: "Deposited" },
                 ],

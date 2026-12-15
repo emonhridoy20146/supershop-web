@@ -182,7 +182,7 @@ export function ShelfCamerasList() {
                 options: [
                   { value: "active", label: "In use" },
                   { value: "inactive", label: "Switched off" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "In use or off" },
                 ],
                 onChange: (active) => update({ active }),
               },

@@ -534,7 +534,7 @@ export function BinsScreen() {
                 options: [
                   { value: "active", label: "In use" },
                   { value: "inactive", label: "Out of use" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "Any status" },
                 ],
                 onChange: (value) => update({ status: value }),
               },

@@ -9,7 +9,7 @@ import { fetchAllPages } from "./api";
 export const STATUS_FILTER_OPTIONS = [
   { value: "active", label: "Active" },
   { value: "inactive", label: "Inactive" },
-  { value: "all", label: "All" },
+  { value: "all", label: "Any status" },
 ] as const;
 
 /** Every branch (for pickers and filters), in code order. */

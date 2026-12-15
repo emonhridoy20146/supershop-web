@@ -359,7 +359,7 @@ function GovernmentPrices() {
                 options: [
                   { value: "active", label: "In force" },
                   { value: "inactive", label: "Withdrawn" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "Any status" },
                 ],
                 onChange: (status) => update({ status }),
               },
@@ -641,7 +641,7 @@ function PurchaseLimits() {
                 options: [
                   { value: "active", label: "In force" },
                   { value: "inactive", label: "Switched off" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "Any status" },
                 ],
                 onChange: (status) => update({ status }),
               },

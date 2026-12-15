@@ -148,7 +148,7 @@ export function LicencesList() {
                 options: [
                   { value: "true", label: "Current" },
                   { value: "false", label: "Renewed or inactive" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "Current or not" },
                 ],
                 onChange: (active) => update({ active }),
               },

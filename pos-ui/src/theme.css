@@ -130,8 +130,10 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Geist has no taka sign (৳, U+09F3). The Bengali face draws it at full size beside the
+     digits; without it each device's own fallback draws it, often tiny (D-278). */
+  --font-sans: var(--font-geist-sans), var(--font-taka, "Noto Sans Bengali");
+  --font-mono: var(--font-geist-mono), var(--font-taka, "Noto Sans Bengali");
 
   --color-background: var(--background);
   --color-paper: var(--paper);

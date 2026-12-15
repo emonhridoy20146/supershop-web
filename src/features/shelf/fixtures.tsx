@@ -374,7 +374,7 @@ export function FixturesList() {
                 options: [
                   { value: "active", label: "In use" },
                   { value: "inactive", label: "Not in use" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "Any status" },
                 ],
                 onChange: (status) => update({ status }),
               },

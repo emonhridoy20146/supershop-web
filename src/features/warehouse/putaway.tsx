@@ -713,7 +713,7 @@ export function PutawayScreen() {
                   { value: "open", label: "To put away" },
                   { value: "done", label: "Put away" },
                   { value: "cancelled", label: "Cancelled" },
-                  { value: "any", label: "All" },
+                  { value: "any", label: "Any status" },
                 ],
                 onChange: (value) => update({ status: value === "any" ? "" : value }),
               },

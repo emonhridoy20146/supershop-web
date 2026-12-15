@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { milliQty } from "@supershop/shared";
 import {
   compareCells,
   csvCell,
   formatCell,
+  formatQtyGrouped,
   groupByLabel,
   isNumericKind,
   linkHref,
@@ -139,5 +141,14 @@ describe("report centre", () => {
     expect(accountsOnly.flatMap((area) => area.reports.map((report) => report.href))).toEqual([
       "/reports/balance_sheet",
     ]);
+  });
+});
+
+describe("formatQtyGrouped (D-278)", () => {
+  it("groups quantity totals like money and keeps the three decimals of weighed goods", () => {
+    expect(formatQtyGrouped(milliQty(4_489_100))).toBe("4,489.100");
+    expect(formatQtyGrouped(milliQty(120_000_000))).toBe("1,20,000");
+    expect(formatQtyGrouped(milliQty(-1_234_500))).toBe("-1,234.500");
+    expect(formatQtyGrouped(milliQty(-500))).toBe("-0.500");
   });
 });

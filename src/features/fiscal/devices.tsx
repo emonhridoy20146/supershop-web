@@ -401,7 +401,7 @@ export function FiscalDevicesList() {
                 options: [
                   { value: "active", label: "In use" },
                   { value: "retired", label: "Retired" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "Any status" },
                 ],
                 onChange: (status) => update({ status }),
               },

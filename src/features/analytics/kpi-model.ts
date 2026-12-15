@@ -1,6 +1,5 @@
 import {
   formatPercentBp,
-  formatQty,
   KPI_BRANCH_SUBJECTS,
   KPI_KEY_KINDS,
   KPI_SUBJECT_KEYS,
@@ -16,6 +15,7 @@ import {
 } from "@supershop/shared";
 import { readPercentBp } from "@/features/settings/config-fields";
 import type { Tone } from "./insights-model";
+import { formatQtyGrouped } from "@/features/reports/report-cells";
 
 /**
  * BIZ-10: KPI targets. A target is typed in the KPI's own unit — taka, a percentage, a count or a
@@ -148,7 +148,7 @@ export function targetValue(kpi: KpiKey, form: Pick<KpiForm, "target" | "targetP
 export function targetText(kpi: KpiKey, value: number): string {
   const kind = KPI_KEY_KINDS[kpi];
   if (kind === "percent_bp") return formatPercentBp(value);
-  if (kind === "qty") return formatQty(milliQty(value));
+  if (kind === "qty") return formatQtyGrouped(milliQty(value));
   return String(value);
 }
 

@@ -149,7 +149,7 @@ export function AdvancesList() {
                 options: [
                   { value: "true", label: "Still being recovered" },
                   { value: "false", label: "Repaid" },
-                  { value: "all", label: "All" },
+                  { value: "all", label: "Recovering or repaid" },
                 ],
                 onChange: (value) => update({ open: value === "all" ? "" : value }),
               },

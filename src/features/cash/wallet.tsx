@@ -270,7 +270,7 @@ export function WalletTakings() {
                   options: [
                     { value: "unverified", label: "To verify" },
                     { value: "verified", label: "Verified" },
-                    { value: "all", label: "All" },
+                    { value: "all", label: "Any status" },
                   ],
                   onChange: (status) => update({ status }),
                 },
