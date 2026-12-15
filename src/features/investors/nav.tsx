@@ -3,11 +3,15 @@
 import { Building2, HandCoins, Handshake, ReceiptText } from "lucide-react";
 import { SectionTabs } from "@/components/section-tabs";
 
-export const FRANCHISE = "/franchise";
-export const INVESTORS = `${FRANCHISE}/investors`;
-export const INVESTOR_STORES = `${FRANCHISE}/stores`;
-export const INVESTOR_CHARGES = `${FRANCHISE}/charges`;
-export const INVESTOR_SETTLEMENTS = `${FRANCHISE}/settlements`;
+import {
+  FRANCHISE,
+  INVESTOR_CHARGES,
+  INVESTOR_SETTLEMENTS,
+  INVESTOR_STORES,
+  INVESTORS,
+} from "./routes";
+
+export { FRANCHISE, INVESTOR_CHARGES, INVESTOR_SETTLEMENTS, INVESTOR_STORES, INVESTORS };
 
 /** FRN-01…04: the investor stores section — every tab needs only `investor.view`. */
 export function FranchiseNav() {
