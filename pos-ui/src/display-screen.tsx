@@ -44,7 +44,8 @@ export function CustomerDisplay({ channel }: { channel: string }) {
         className={cn(shell, "items-center justify-center gap-6 p-10 text-center")}
       >
         <p className="text-4xl text-muted-foreground">
-          {state.customerName
+          {/* A masked name ("Ra*** B***") reads badly in a thank-you: then no name (CFD-08). */}
+          {state.customerName && !state.customerName.includes("*")
             ? `Thank you, ${state.customerName}, for shopping with us`
             : "Thank you for shopping with us"}
         </p>
@@ -106,7 +107,9 @@ export function CustomerDisplay({ channel }: { channel: string }) {
         ) : null}
       </header>
       {last ? (
-        <div className="flex items-center justify-between gap-6 bg-primary/20 px-8 py-6">
+        // The big "just scanned" bar only where there is height to spare; below that the line is
+        // marked in the list itself (design pass C1).
+        <div className="hidden items-center justify-between gap-6 bg-primary/20 px-8 py-6 [@media(min-height:800px)]:flex">
           <span className="min-w-0 truncate text-4xl font-semibold">{last.name}</span>
           <span className="flex items-baseline gap-4 text-3xl">
             <span className="text-muted-foreground">{last.qty} ×</span>
@@ -114,9 +117,23 @@ export function CustomerDisplay({ channel }: { channel: string }) {
           </span>
         </div>
       ) : null}
-      <ol className="min-h-0 flex-1 overflow-hidden px-8 py-4 text-2xl">
-        {state.lines.slice(-12).map((line, index) => (
-          <li key={`${line.name}-${index}`} className="flex flex-col border-b border-border py-2">
+      {/* Newest at the bottom and always in view; older lines fade out at the top (C1). */}
+      <ol
+        aria-label={`${state.lines.length} items`}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col justify-end overflow-hidden px-8 py-4 text-2xl",
+          state.lines.length > 3 &&
+            "[mask-image:linear-gradient(to_bottom,transparent,black_4rem)]",
+        )}
+      >
+        {state.lines.slice(-30).map((line, index, shown) => (
+          <li
+            key={`${line.name}-${index}`}
+            className={cn(
+              "flex shrink-0 flex-col border-b border-border py-2",
+              line === last && shown.length > 1 && "-mx-3 rounded-md bg-primary/15 px-3",
+            )}
+          >
             <span className="flex justify-between gap-4">
               <span className="min-w-0 truncate">{line.name}</span>
               <PosMoney value={line.gross} />
@@ -156,27 +173,29 @@ export function CustomerDisplay({ channel }: { channel: string }) {
           {state.payTo.qrText ? (
             <QrSvg
               text={state.payTo.qrText}
-              label={`${state.payTo.method} QR code`}
+              label={`${state.payTo.label} QR code`}
               className="size-56 rounded-md bg-paper p-2"
             />
           ) : null}
           {state.payTo.qrUrl ? (
             <Picture
               src={state.payTo.qrUrl}
-              alt={`${state.payTo.method} QR code`}
+              alt={`${state.payTo.label} QR code`}
               className="size-48 rounded-md bg-paper p-2"
             />
           ) : null}
           <div className="text-center">
-            <p className="text-xl text-muted-foreground">
-              Pay with {state.payTo.method}
-              {state.payTo.number ? ` to ${state.payTo.label}` : ""}
-            </p>
+            <p className="text-2xl font-semibold">Pay with {state.payTo.label}</p>
             {state.payTo.amountPaisa ? (
               <PosMoney value={state.payTo.amountPaisa} className="block text-5xl font-bold" />
             ) : null}
             {state.payTo.number ? (
-              <p className="font-mono text-5xl font-bold tracking-wider">{state.payTo.number}</p>
+              <p className="text-xl text-muted-foreground">
+                to{" "}
+                <span className="font-mono text-5xl font-bold tracking-wider text-foreground">
+                  {state.payTo.number}
+                </span>
+              </p>
             ) : (
               <p className="text-3xl font-semibold">Scan the QR code</p>
             )}
@@ -301,6 +320,7 @@ function IdleBody({
       )}
       <p className="text-5xl font-semibold">{state?.shopName ?? "Welcome"}</p>
       <p className="text-2xl text-muted-foreground">Welcome — your items will appear here.</p>
+      <Clock />
     </>
   );
 }
@@ -363,6 +383,31 @@ function PlaylistSlides({
       {logoUrl ? (
         <Picture src={logoUrl} alt="" className="absolute top-0 left-0 max-h-20 max-w-48" />
       ) : null}
+    </div>
+  );
+}
+
+/** The time and date between bills (design pass C4), Bangladesh time. */
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const zone = { timeZone: "Asia/Dhaka" } as const;
+  return (
+    <div className="mt-6 flex flex-col items-center gap-1" aria-hidden>
+      <span className="text-7xl font-semibold tabular-nums">
+        {now.toLocaleTimeString("en-GB", { ...zone, hour: "2-digit", minute: "2-digit" })}
+      </span>
+      <span className="text-2xl text-muted-foreground">
+        {now.toLocaleDateString("en-GB", {
+          ...zone,
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        })}
+      </span>
     </div>
   );
 }
