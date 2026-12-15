@@ -31,6 +31,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { searchCatalog } from "@/features/suppliers/api";
 import { useInventoryMutation, useLocations } from "./api";
 import { itemRefOf, searchResultName, type ItemRef } from "./line-items";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 interface Output {
   readonly key: string;
@@ -233,17 +234,19 @@ export function RepackNew() {
             />
           </Field>
           <Field id="repack-location" label="Location">
-            <SelectControl
-              id="repack-location"
-              value={locationId}
-              onChange={setLocationId}
-              placeholder="The default location"
-              noneLabel="The default location"
-              options={(locations.data ?? []).map((location) => ({
-                value: location.id,
-                label: `${location.code} · ${location.name}`,
-              }))}
-            />
+            <WithQuickCreate entity="location" onCreated={(created) => setLocationId(created.id)}>
+              <SelectControl
+                id="repack-location"
+                value={locationId}
+                onChange={setLocationId}
+                placeholder="The default location"
+                noneLabel="The default location"
+                options={(locations.data ?? []).map((location) => ({
+                  value: location.id,
+                  label: `${location.code} · ${location.name}`,
+                }))}
+              />
+            </WithQuickCreate>
           </Field>
         </FormSection>
 

@@ -61,6 +61,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { stockLineText, useWarehouseMutation, useWarehouseStaff, warehouseKeys } from "./api";
 import { PICK_LIST_STATUS, pickProgress, staffLabel } from "./distribution";
 import { WarehouseNav } from "./nav";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const qty = (value: number, unit: string) => `${formatQty(milliQty(value))} ${unit}`;
 const isWeighed = (unitCode: string) => unitCode === "kg" || unitCode === "l";
@@ -208,19 +209,21 @@ function PlanPicking({ onDone }: { onDone: () => void }) {
         </fieldset>
       )}
       <Field id="plan-location" label="Pick from" hint="Empty: the branch's main location">
-        <SelectControl
-          id="plan-location"
-          value={locationId}
-          onChange={setLocationId}
-          placeholder="Main location"
-          noneLabel="Main location"
-          options={(locations.data ?? [])
-            .filter((location) => location.type !== "quarantine" && location.type !== "damaged")
-            .map((location) => ({
-              value: location.id,
-              label: `${location.code} · ${location.name}`,
-            }))}
-        />
+        <WithQuickCreate entity="location" onCreated={(created) => setLocationId(created.id)}>
+          <SelectControl
+            id="plan-location"
+            value={locationId}
+            onChange={setLocationId}
+            placeholder="Main location"
+            noneLabel="Main location"
+            options={(locations.data ?? [])
+              .filter((location) => location.type !== "quarantine" && location.type !== "damaged")
+              .map((location) => ({
+                value: location.id,
+                label: `${location.code} · ${location.name}`,
+              }))}
+          />
+        </WithQuickCreate>
       </Field>
       {planner ? (
         <Field id="plan-picker" label="Picker" hint="Empty: assign later">

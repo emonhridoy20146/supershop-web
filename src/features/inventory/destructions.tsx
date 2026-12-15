@@ -75,6 +75,7 @@ import {
   SelfApprovalNote,
   selfApprovalSuffix,
 } from "@/features/workflow/self-approval";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const STATUS: Readonly<Record<DestructionStatus, { status: Status; label: string }>> = {
   draft: { status: "pending", label: "Awaiting approval" },
@@ -550,20 +551,29 @@ function DestructionForm({ record }: { record?: DestructionDto }) {
           />
         </Field>
         <Field id="ds-location" label="Taken from">
-          <SelectControl
-            id="ds-location"
-            value={locationId}
-            onChange={(value) => {
+          <WithQuickCreate
+            entity="location"
+            onCreated={(created) => {
+              const value = created.id;
               touch();
               setLocationId(value);
             }}
-            placeholder="Default location"
-            noneLabel="Default location (sales floor)"
-            options={(locations.data ?? []).map((location) => ({
-              value: location.id,
-              label: `${location.code} · ${location.name}`,
-            }))}
-          />
+          >
+            <SelectControl
+              id="ds-location"
+              value={locationId}
+              onChange={(value) => {
+                touch();
+                setLocationId(value);
+              }}
+              placeholder="Default location"
+              noneLabel="Default location (sales floor)"
+              options={(locations.data ?? []).map((location) => ({
+                value: location.id,
+                label: `${location.code} · ${location.name}`,
+              }))}
+            />
+          </WithQuickCreate>
         </Field>
       </FormSection>
       <FormSection

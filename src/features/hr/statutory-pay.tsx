@@ -57,6 +57,7 @@ import { api, ApiError } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { hrKeys, searchEmployees, useHrMutation } from "./api";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 type Tone = "neutral" | "info" | "success" | "warning" | "destructive";
 
@@ -1118,18 +1119,20 @@ function DepositForm({ month, onDone }: { month: SalaryTaxMonthDto; onDone: () =
         </DialogDescription>
       </DialogHeader>
       <Field id="deposit-account" label="Paid from" required error={errors.cashAccountId}>
-        <SelectControl
-          id="deposit-account"
-          value={accountId}
-          onChange={setAccountId}
-          placeholder={banks.isPending ? "Loading…" : "Choose a bank account"}
-          invalid={Boolean(errors.cashAccountId)}
-          describedById={errors.cashAccountId ? "deposit-account-error" : undefined}
-          options={(banks.data ?? []).map((account) => ({
-            value: account.id,
-            label: account.name,
-          }))}
-        />
+        <WithQuickCreate entity="cashAccount" onCreated={(created) => setAccountId(created.id)}>
+          <SelectControl
+            id="deposit-account"
+            value={accountId}
+            onChange={setAccountId}
+            placeholder={banks.isPending ? "Loading…" : "Choose a bank account"}
+            invalid={Boolean(errors.cashAccountId)}
+            describedById={errors.cashAccountId ? "deposit-account-error" : undefined}
+            options={(banks.data ?? []).map((account) => ({
+              value: account.id,
+              label: account.name,
+            }))}
+          />
+        </WithQuickCreate>
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="deposit-challan" label="Challan number" required error={errors.challanNo}>

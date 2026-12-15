@@ -5,7 +5,20 @@ import { createContext } from "react";
  * The little every picker with a "+" needs before anything loads (05 §6a, §11): which permission
  * creates each record, and how deep the quick-create dialogs are. The rest loads on demand.
  */
-export type QuickCreateEntity = "product" | "supplier" | "customer" | "brand" | "category" | "unit";
+export type QuickCreateEntity =
+  | "product"
+  | "supplier"
+  | "customer"
+  | "brand"
+  | "category"
+  | "unit"
+  // Round 2 (D-274): set-up records picked in forms.
+  | "expenseCategory"
+  | "cashAccount"
+  | "location"
+  | "department"
+  | "designation"
+  | "customerGroup";
 
 export const QUICK_CREATE_PERMISSION: Readonly<Record<QuickCreateEntity, Permission>> = {
   product: "product.create",
@@ -14,6 +27,28 @@ export const QUICK_CREATE_PERMISSION: Readonly<Record<QuickCreateEntity, Permiss
   brand: "brand.manage",
   category: "category.manage",
   unit: "unit.manage",
+  expenseCategory: "expense.manage",
+  cashAccount: "cash_account.manage",
+  location: "location.manage",
+  department: "employee.manage",
+  designation: "employee.manage",
+  customerGroup: "customer_group.manage",
+};
+
+/** How the "+" and its dialog name each record ("New cash or bank account"). */
+export const QUICK_CREATE_NOUN: Readonly<Record<QuickCreateEntity, string>> = {
+  product: "product",
+  supplier: "supplier",
+  customer: "customer",
+  brand: "brand",
+  category: "category",
+  unit: "unit",
+  expenseCategory: "expense category",
+  cashAccount: "cash or bank account",
+  location: "stock location",
+  department: "department",
+  designation: "designation",
+  customerGroup: "customer group",
 };
 
 /** Nesting stops here: a new product may add a brand, but that brand dialog adds nothing. */

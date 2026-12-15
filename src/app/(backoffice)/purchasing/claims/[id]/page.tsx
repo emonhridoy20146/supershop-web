@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequirePermission } from "@/features/auth/require-permission";
-import { ClaimPage } from "@/features/procurement/claims";
+import { ClaimPage } from "@/features/procurement/claim-page";
 
 export const metadata: Metadata = { title: "Supplier claim" };
 

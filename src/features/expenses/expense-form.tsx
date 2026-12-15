@@ -36,6 +36,7 @@ import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
 import { useExpenseCategories, useLedgerMutation } from "./api";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const searchStaff = async (q: string) =>
   (
@@ -153,11 +154,11 @@ export function ExpenseNew() {
         <Alert tone="warning" title="No expense category in use" className="mb-4">
           {can("expense.manage") ? (
             <>
-              Add one under{" "}
+              Add one with the “+” beside Category, or under{" "}
               <Link href="/expenses/categories" className="underline">
                 Categories
-              </Link>{" "}
-              first.
+              </Link>
+              .
             </>
           ) : (
             "Ask a manager to add the shop's expense categories first."
@@ -201,14 +202,19 @@ export function ExpenseNew() {
                 : undefined
             }
           >
-            <SelectControl
-              id="expense-category"
-              value={categoryId}
-              onChange={setCategoryId}
-              placeholder={categories.isPending ? "Loading…" : "Choose a category"}
-              options={active.map((category) => ({ value: category.id, label: category.name }))}
-              invalid={Boolean(errors.category)}
-            />
+            <WithQuickCreate
+              entity="expenseCategory"
+              onCreated={(created) => setCategoryId(created.id)}
+            >
+              <SelectControl
+                id="expense-category"
+                value={categoryId}
+                onChange={setCategoryId}
+                placeholder={categories.isPending ? "Loading…" : "Choose a category"}
+                options={active.map((category) => ({ value: category.id, label: category.name }))}
+                invalid={Boolean(errors.category)}
+              />
+            </WithQuickCreate>
           </Field>
           <Field id="expense-amount" label="Amount" required error={errors.amount}>
             <MoneyInput id="expense-amount" value={amount} onChange={setAmount} />
@@ -268,17 +274,19 @@ export function ExpenseNew() {
               ) : undefined
             }
           >
-            <SelectControl
-              id="expense-account"
-              value={accountId}
-              onChange={setAccountId}
-              placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
-              options={usable.map((entry) => ({
-                value: entry.id,
-                label: `${cashAccountLabel(entry)} (${CASH_ACCOUNT_TYPE_LABELS[entry.type].toLowerCase()})`,
-              }))}
-              invalid={Boolean(errors.account)}
-            />
+            <WithQuickCreate entity="cashAccount" onCreated={(created) => setAccountId(created.id)}>
+              <SelectControl
+                id="expense-account"
+                value={accountId}
+                onChange={setAccountId}
+                placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
+                options={usable.map((entry) => ({
+                  value: entry.id,
+                  label: `${cashAccountLabel(entry)} (${CASH_ACCOUNT_TYPE_LABELS[entry.type].toLowerCase()})`,
+                }))}
+                invalid={Boolean(errors.account)}
+              />
+            </WithQuickCreate>
           </Field>
           <Field
             id="expense-date"

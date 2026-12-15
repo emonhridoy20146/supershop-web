@@ -40,6 +40,7 @@ import {
   useDesignations,
   useHrMutation,
 } from "./api";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const codeSchema = z
   .string()
@@ -305,6 +306,8 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDto }) {
       placeholder: string;
       disabled?: boolean;
       hint?: string;
+      /** 05 §6a: a "+" beside the select that adds the record and chooses it. */
+      quickCreate?: "department" | "designation";
     },
   ) => (
     <Field
@@ -317,18 +320,30 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDto }) {
       <Controller
         control={form.control}
         name={name}
-        render={({ field }) => (
-          <SelectControl
-            id={`employee-${name}`}
-            value={field.value}
-            onChange={field.onChange}
-            placeholder={extra.placeholder}
-            noneLabel={extra.noneLabel}
-            disabled={extra.disabled}
-            invalid={Boolean(errors[name])}
-            options={options}
-          />
-        )}
+        render={({ field }) => {
+          const control = (
+            <SelectControl
+              id={`employee-${name}`}
+              value={field.value}
+              onChange={field.onChange}
+              placeholder={extra.placeholder}
+              noneLabel={extra.noneLabel}
+              disabled={extra.disabled}
+              invalid={Boolean(errors[name])}
+              options={options}
+            />
+          );
+          return extra.quickCreate && !extra.disabled ? (
+            <WithQuickCreate
+              entity={extra.quickCreate}
+              onCreated={(created) => field.onChange(created.id)}
+            >
+              {control}
+            </WithQuickCreate>
+          ) : (
+            control
+          );
+        }}
       />
     </Field>
   );
@@ -414,7 +429,11 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDto }) {
           "departmentId",
           "Department",
           (departments.data ?? []).map((row) => ({ value: row.id, label: row.name })),
-          { placeholder: departments.isPending ? "Loading…" : "None", noneLabel: "None" },
+          {
+            placeholder: departments.isPending ? "Loading…" : "None",
+            noneLabel: "None",
+            quickCreate: "department",
+          },
         )}
         {select(
           "designationId",
@@ -423,7 +442,11 @@ export function EmployeeForm({ employee }: { employee?: EmployeeDto }) {
             value: row.id,
             label: row.grade ? `${row.name} (${row.grade})` : row.name,
           })),
-          { placeholder: designations.isPending ? "Loading…" : "None", noneLabel: "None" },
+          {
+            placeholder: designations.isPending ? "Loading…" : "None",
+            noneLabel: "None",
+            quickCreate: "designation",
+          },
         )}
         {text("joinedOn", "Joined on", {
           type: "date",

@@ -61,6 +61,7 @@ import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { formatPercent } from "@/lib/format";
 import { useAllUnits, useProductMutation } from "./api";
 import { ProductStatusBadge } from "./product-parts";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 type Mutation = ReturnType<typeof useProductMutation>;
 
@@ -651,16 +652,18 @@ function AddPackDialog({
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field id="pack-unit" label="Called" required error={errors.unit}>
-          <SelectControl
-            id="pack-unit"
-            value={unitId}
-            onChange={setUnitId}
-            placeholder={units.isPending ? "Loading…" : "e.g. Carton"}
-            options={(units.data ?? [])
-              .filter((unit) => unit.id !== base.id)
-              .map((unit) => ({ value: unit.id, label: `${unit.name} (${unit.code})` }))}
-            invalid={Boolean(errors.unit)}
-          />
+          <WithQuickCreate entity="unit" onCreated={(created) => setUnitId(created.id)}>
+            <SelectControl
+              id="pack-unit"
+              value={unitId}
+              onChange={setUnitId}
+              placeholder={units.isPending ? "Loading…" : "e.g. Carton"}
+              options={(units.data ?? [])
+                .filter((unit) => unit.id !== base.id)
+                .map((unit) => ({ value: unit.id, label: `${unit.name} (${unit.code})` }))}
+              invalid={Boolean(errors.unit)}
+            />
+          </WithQuickCreate>
         </Field>
         <Field id="pack-factor" label="Holds" required error={errors.factor}>
           <QtyInput

@@ -40,6 +40,7 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { purchasingKeys } from "./api";
 import { budgetScope, periodLabel, periodOf, usageTone, usedPercent } from "./otb-model";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 /** PUR-15 (D-194): what each month may buy, company-wide or per branch and category. */
 
@@ -195,9 +196,7 @@ export function OtbBudgets() {
               <Money value={paisa(budget.budgetPaisa)} />
             </span>
             <span
-              className={
-                budget.remainingPaisa < 0 ? "text-sm text-destructive-strong" : "text-sm"
-              }
+              className={budget.remainingPaisa < 0 ? "text-sm text-destructive-strong" : "text-sm"}
             >
               Open to buy <Money value={paisa(budget.remainingPaisa)} />
             </span>
@@ -256,9 +255,7 @@ function BudgetForm({
   const [period, setPeriod] = useState(budget?.period ?? defaultPeriod);
   const [branchId, setBranchId] = useState(budget?.branch?.id ?? EVERY);
   const [categoryId, setCategoryId] = useState(budget?.category?.id ?? EVERY);
-  const [amount, setAmount] = useState<Paisa | null>(
-    budget ? paisa(budget.budgetPaisa) : null,
-  );
+  const [amount, setAmount] = useState<Paisa | null>(budget ? paisa(budget.budgetPaisa) : null);
   const [notes, setNotes] = useState(budget?.notes ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const save = useMutation({
@@ -332,17 +329,19 @@ function BudgetForm({
               />
             </Field>
             <Field id="otb-category" label="Goods" error={server.categoryId}>
-              <SelectControl
-                id="otb-category"
-                value={categoryId}
-                onChange={setCategoryId}
-                placeholder={categories.isPending ? "Loading…" : "All goods"}
-                noneLabel="All goods"
-                options={(categories.data ?? []).map((category) => ({
-                  value: category.id,
-                  label: category.name,
-                }))}
-              />
+              <WithQuickCreate entity="category" onCreated={(created) => setCategoryId(created.id)}>
+                <SelectControl
+                  id="otb-category"
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  placeholder={categories.isPending ? "Loading…" : "All goods"}
+                  noneLabel="All goods"
+                  options={(categories.data ?? []).map((category) => ({
+                    value: category.id,
+                    label: category.name,
+                  }))}
+                />
+              </WithQuickCreate>
             </Field>
           </div>
         </>

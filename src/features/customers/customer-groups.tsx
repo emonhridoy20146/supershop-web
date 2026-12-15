@@ -28,7 +28,16 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { formatPercent } from "@/lib/format";
 import { customerKeys, useCustomerMutation } from "./api";
 
-function GroupForm({ group, onClose }: { group: CustomerGroupDto | null; onClose: () => void }) {
+export function CustomerGroupForm({
+  group,
+  onClose,
+  onSaved,
+}: {
+  group: CustomerGroupDto | null;
+  onClose: () => void;
+  /** A new record, once added (the "+" quick-create picks it, 05 §6a). */
+  onSaved?: (created: { id: string; name: string }) => void;
+}) {
   const mutation = useCustomerMutation();
   const [id] = useState(() => uuidv7());
   const [name, setName] = useState(group?.name ?? "");
@@ -64,6 +73,7 @@ function GroupForm({ group, onClose }: { group: CustomerGroupDto | null; onClose
       {
         onSuccess: () => {
           toast.success(group ? "Group saved" : `Group ${name.trim()} added`);
+          if (!group) onSaved?.({ id, name: name.trim() });
           onClose();
         },
         onError: (error) =>
@@ -291,7 +301,7 @@ export function CustomerGroupsList() {
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent>
           {editing ? (
-            <GroupForm
+            <CustomerGroupForm
               key={editing === "new" ? "new" : editing.id}
               group={editing === "new" ? null : editing}
               onClose={() => setEditing(null)}

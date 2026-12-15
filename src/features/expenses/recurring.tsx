@@ -47,6 +47,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { expenseKeys, useExpenseCategories, useLedgerMutation } from "./api";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 /** "1st", "2nd", "23rd": the day of the month an item falls on. */
 export function ordinalDay(day: number): string {
@@ -169,17 +170,22 @@ function RecurringForm({ item, onDone }: { item: RecurringExpenseDto | null; onD
       <FormError message={formError} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="recurring-category" label="Category" required error={errors.category}>
-          <SelectControl
-            id="recurring-category"
-            value={categoryId}
-            onChange={setCategoryId}
-            placeholder={categories.isPending ? "Loading…" : "Choose a category"}
-            options={categoryChoices.map((category) => ({
-              value: category.id,
-              label: category.name,
-            }))}
-            invalid={Boolean(errors.category)}
-          />
+          <WithQuickCreate
+            entity="expenseCategory"
+            onCreated={(created) => setCategoryId(created.id)}
+          >
+            <SelectControl
+              id="recurring-category"
+              value={categoryId}
+              onChange={setCategoryId}
+              placeholder={categories.isPending ? "Loading…" : "Choose a category"}
+              options={categoryChoices.map((category) => ({
+                value: category.id,
+                label: category.name,
+              }))}
+              invalid={Boolean(errors.category)}
+            />
+          </WithQuickCreate>
         </Field>
         <Field id="recurring-amount" label="Amount each month" required error={errors.amount}>
           <MoneyInput id="recurring-amount" value={amount} onChange={setAmount} />
@@ -194,17 +200,19 @@ function RecurringForm({ item, onDone }: { item: RecurringExpenseDto | null; onD
           />
         </Field>
         <Field id="recurring-account" label="Paid from" required error={errors.account}>
-          <SelectControl
-            id="recurring-account"
-            value={accountId}
-            onChange={setAccountId}
-            placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
-            options={usable.map((account) => ({
-              value: account.id,
-              label: `${cashAccountLabel(account)} (${CASH_ACCOUNT_TYPE_LABELS[account.type].toLowerCase()})`,
-            }))}
-            invalid={Boolean(errors.account)}
-          />
+          <WithQuickCreate entity="cashAccount" onCreated={(created) => setAccountId(created.id)}>
+            <SelectControl
+              id="recurring-account"
+              value={accountId}
+              onChange={setAccountId}
+              placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
+              options={usable.map((account) => ({
+                value: account.id,
+                label: `${cashAccountLabel(account)} (${CASH_ACCOUNT_TYPE_LABELS[account.type].toLowerCase()})`,
+              }))}
+              invalid={Boolean(errors.account)}
+            />
+          </WithQuickCreate>
         </Field>
       </div>
       <Field id="recurring-payee" label="Paid to">

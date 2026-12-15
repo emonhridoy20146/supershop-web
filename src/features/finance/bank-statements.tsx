@@ -55,6 +55,7 @@ import {
   statementProgress,
 } from "./bank-rec-model";
 import { detailedError, financeKeys } from "./common";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const route = (id: string) => `/cash/bank-statements/${id}`;
 const keys = {
@@ -290,13 +291,15 @@ function ImportForm({ onDone }: { onDone: (statement: BankStatementDto | null) =
         </DialogDescription>
       </DialogHeader>
       <Field id="statement-bank" label="Bank account" required>
-        <SelectControl
-          id="statement-bank"
-          value={cashAccountId}
-          onChange={setCashAccountId}
-          placeholder={banks.isPending ? "Loading…" : "Choose the bank account"}
-          options={(banks.data ?? []).map((bank) => ({ value: bank.id, label: bank.name }))}
-        />
+        <WithQuickCreate entity="cashAccount" onCreated={(created) => setCashAccountId(created.id)}>
+          <SelectControl
+            id="statement-bank"
+            value={cashAccountId}
+            onChange={setCashAccountId}
+            placeholder={banks.isPending ? "Loading…" : "Choose the bank account"}
+            options={(banks.data ?? []).map((bank) => ({ value: bank.id, label: bank.name }))}
+          />
+        </WithQuickCreate>
       </Field>
       <Field id="statement-file" label="Statement file" required>
         <Input

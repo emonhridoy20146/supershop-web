@@ -49,6 +49,7 @@ import {
   useUnpaidCollections,
 } from "./api";
 import { disbursementCsv, payoutGroups } from "./model";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const columns: ColumnDef<FarmPayoutDto>[] = [
   {
@@ -286,16 +287,21 @@ export function FarmPayoutNew() {
               />
             </Field>
             <Field id="payout-account" label="Paid from" required hint="A mobile-wallet account">
-              <SelectControl
-                id="payout-account"
-                value={accountId}
-                onChange={setAccountId}
-                placeholder={accounts.isPending ? "Loading…" : "Choose the wallet account"}
-                options={(accounts.data ?? []).map((account) => ({
-                  value: account.id,
-                  label: `${account.name}${account.branch ? ` · ${account.branch.code}` : " · all branches"}`,
-                }))}
-              />
+              <WithQuickCreate
+                entity="cashAccount"
+                onCreated={(created) => setAccountId(created.id)}
+              >
+                <SelectControl
+                  id="payout-account"
+                  value={accountId}
+                  onChange={setAccountId}
+                  placeholder={accounts.isPending ? "Loading…" : "Choose the wallet account"}
+                  options={(accounts.data ?? []).map((account) => ({
+                    value: account.id,
+                    label: `${account.name}${account.branch ? ` · ${account.branch.code}` : " · all branches"}`,
+                  }))}
+                />
+              </WithQuickCreate>
             </Field>
             <Field
               id="payout-reference"

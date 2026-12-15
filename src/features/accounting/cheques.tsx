@@ -44,6 +44,7 @@ import { useListScreen } from "@/features/settings/list-screen";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { cashAccountLabel, useCashAccounts } from "@/features/cash/api";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 export const CHEQUE_STATUS_LABELS: Readonly<Record<ChequeStatus, string>> = {
   pending: "Pending",
@@ -389,16 +390,18 @@ function StatusForm({
               : undefined
           }
         >
-          <SelectControl
-            id="cheque-bank-account"
-            value={bankId}
-            onChange={setBankId}
-            placeholder={banks.isPending ? "Loading…" : "Choose a bank account"}
-            options={(banks.data ?? []).map((account) => ({
-              value: account.id,
-              label: cashAccountLabel(account),
-            }))}
-          />
+          <WithQuickCreate entity="cashAccount" onCreated={(created) => setBankId(created.id)}>
+            <SelectControl
+              id="cheque-bank-account"
+              value={bankId}
+              onChange={setBankId}
+              placeholder={banks.isPending ? "Loading…" : "Choose a bank account"}
+              options={(banks.data ?? []).map((account) => ({
+                value: account.id,
+                label: cashAccountLabel(account),
+              }))}
+            />
+          </WithQuickCreate>
         </Field>
       ) : null}
       <Field id="cheque-status-note" label="Note">

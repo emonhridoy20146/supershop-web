@@ -5,7 +5,12 @@ import { useContext, useState, type ComponentType, type ReactNode } from "react"
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { cn } from "@/lib/cn";
-import { QuickCreateDepthContext, quickCreateVisible, type QuickCreateEntity } from "./core";
+import {
+  QUICK_CREATE_NOUN,
+  QuickCreateDepthContext,
+  quickCreateVisible,
+  type QuickCreateEntity,
+} from "./core";
 import type { QuickCreated } from "./entities";
 
 type DialogComponent = (typeof import("./quick-create-dialog"))["QuickCreateDialog"];
@@ -48,7 +53,7 @@ export function QuickCreateButton({
       setLoading(false);
     }
   };
-  const noun = entity;
+  const noun = QUICK_CREATE_NOUN[entity];
   return (
     <>
       <Button

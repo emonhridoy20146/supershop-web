@@ -51,7 +51,16 @@ export function groupByType(accounts: readonly CashAccountDto[]) {
   }).filter((group) => group.rows.length > 0);
 }
 
-function AccountForm({ account, onDone }: { account: CashAccountDto | null; onDone: () => void }) {
+export function CashAccountForm({
+  account,
+  onDone,
+  onSaved,
+}: {
+  account: CashAccountDto | null;
+  onDone: () => void;
+  /** A new record, once added (the "+" quick-create picks it, 05 §6a). */
+  onSaved?: (created: { id: string; name: string }) => void;
+}) {
   const { me, activeBranch } = useSession();
   const mutation = useCashMutation();
   const [id] = useState(() => uuidv7());
@@ -110,6 +119,7 @@ function AccountForm({ account, onDone }: { account: CashAccountDto | null; onDo
     mutation.mutate(request, {
       onSuccess: () => {
         toast.success(account ? `${name.trim()} saved` : `${name.trim()} added`);
+        if (!account) onSaved?.({ id, name: name.trim() });
         onDone();
       },
       onError: (error) =>
@@ -365,7 +375,7 @@ export function CashAccounts() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           {target ? (
-            <AccountForm
+            <CashAccountForm
               key={target === "new" ? "new" : target.id}
               account={target === "new" ? null : target}
               onDone={() => setOpen(false)}

@@ -72,6 +72,7 @@ import { searchCatalog } from "@/features/suppliers/api";
 import { ApiError, api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { purchasingKeys, usePurchasingMutation } from "./api";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 export function ReturnStatusBadge({ status }: { status: PurchaseReturnStatus }) {
   return status === "posted" ? (
@@ -630,20 +631,29 @@ function PurchaseReturnForm({
           />
         </Field>
         <Field id="pr-location" label="Taken from" error={errors.locationId}>
-          <SelectControl
-            id="pr-location"
-            value={locationId}
-            onChange={(value) => {
+          <WithQuickCreate
+            entity="location"
+            onCreated={(created) => {
+              const value = created.id;
               setTouched(true);
               setLocationId(value);
             }}
-            placeholder="Default location"
-            noneLabel="Default location (sales floor)"
-            options={(locations.data ?? []).map((location) => ({
-              value: location.id,
-              label: `${location.code} · ${location.name}`,
-            }))}
-          />
+          >
+            <SelectControl
+              id="pr-location"
+              value={locationId}
+              onChange={(value) => {
+                setTouched(true);
+                setLocationId(value);
+              }}
+              placeholder="Default location"
+              noneLabel="Default location (sales floor)"
+              options={(locations.data ?? []).map((location) => ({
+                value: location.id,
+                label: `${location.code} · ${location.name}`,
+              }))}
+            />
+          </WithQuickCreate>
         </Field>
         <Field id="pr-notes" label="Notes" className="md:col-span-2">
           <Textarea

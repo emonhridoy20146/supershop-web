@@ -97,6 +97,7 @@ import {
   type SettlementLineForm,
 } from "./model";
 import { DetailList, LineMatch, SettlementStatus } from "./shared-ui";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const ANY = "any";
 const fromAny = (value: string) => (value === ANY ? "" : value);
@@ -431,18 +432,26 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
                 : undefined
             }
           >
-            <SelectControl
-              id="si-bank"
-              value={form.cashAccountId}
-              onChange={(cashAccountId) => set({ cashAccountId })}
-              placeholder={banks.isPending ? "Loading…" : "Choose the bank account"}
-              noneLabel={centralApplies ? "The central settlement account" : undefined}
-              invalid={Boolean(problems.cashAccountId)}
-              options={(banks.data ?? []).map((bank) => ({
-                value: bank.id,
-                label: cashAccountLabel(bank),
-              }))}
-            />
+            <WithQuickCreate
+              entity="cashAccount"
+              onCreated={(created) => {
+                const cashAccountId = created.id;
+                set({ cashAccountId });
+              }}
+            >
+              <SelectControl
+                id="si-bank"
+                value={form.cashAccountId}
+                onChange={(cashAccountId) => set({ cashAccountId })}
+                placeholder={banks.isPending ? "Loading…" : "Choose the bank account"}
+                noneLabel={centralApplies ? "The central settlement account" : undefined}
+                invalid={Boolean(problems.cashAccountId)}
+                options={(banks.data ?? []).map((bank) => ({
+                  value: bank.id,
+                  label: cashAccountLabel(bank),
+                }))}
+              />
+            </WithQuickCreate>
           </Field>
           <Field
             id="si-net"
@@ -744,16 +753,24 @@ export function NewSettlement() {
                 : undefined
             }
           >
-            <SelectControl
-              id="op-account"
-              value={form.cashAccountId}
-              onChange={(cashAccountId) => set({ cashAccountId })}
-              options={(accounts.data ?? []).map((account) => ({
-                value: account.id,
-                label: cashAccountLabel(account),
-              }))}
-              placeholder={accounts.isPending ? "Loading…" : "Choose the account"}
-            />
+            <WithQuickCreate
+              entity="cashAccount"
+              onCreated={(created) => {
+                const cashAccountId = created.id;
+                set({ cashAccountId });
+              }}
+            >
+              <SelectControl
+                id="op-account"
+                value={form.cashAccountId}
+                onChange={(cashAccountId) => set({ cashAccountId })}
+                options={(accounts.data ?? []).map((account) => ({
+                  value: account.id,
+                  label: cashAccountLabel(account),
+                }))}
+                placeholder={accounts.isPending ? "Loading…" : "Choose the account"}
+              />
+            </WithQuickCreate>
           </Field>
           <Field
             id="op-net"

@@ -44,6 +44,7 @@ import {
   fixtureShape,
   type FixtureForm,
 } from "./planogram-model";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 /** CAT-17 (D-186): the branch's shelving — gondolas, chillers, end caps — and their layouts. */
 
@@ -265,17 +266,25 @@ export function FixtureDialog({
               className="sm:col-span-2"
               hint="Where the goods on this fixture are counted"
             >
-              <SelectControl
-                id="fixture-location"
-                value={form.locationId}
-                onChange={(locationId) => set({ locationId })}
-                options={sellable.map((location) => ({
-                  value: location.id,
-                  label: `${location.code} · ${location.name}`,
-                }))}
-                placeholder={locations.isPending ? "Loading…" : "None"}
-                noneLabel="None"
-              />
+              <WithQuickCreate
+                entity="location"
+                onCreated={(created) => {
+                  const locationId = created.id;
+                  set({ locationId });
+                }}
+              >
+                <SelectControl
+                  id="fixture-location"
+                  value={form.locationId}
+                  onChange={(locationId) => set({ locationId })}
+                  options={sellable.map((location) => ({
+                    value: location.id,
+                    label: `${location.code} · ${location.name}`,
+                  }))}
+                  placeholder={locations.isPending ? "Loading…" : "None"}
+                  noneLabel="None"
+                />
+              </WithQuickCreate>
             </Field>
             <Field id="fixture-notes" label="Notes" className="sm:col-span-2">
               <Textarea

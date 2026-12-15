@@ -68,6 +68,7 @@ import {
   type ReceiveCount,
 } from "./distribution";
 import { WarehouseNav } from "./nav";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const qty = (value: number, unit: string) => `${formatQty(milliQty(value))} ${unit}`;
 const isWeighed = (unitCode: string) => unitCode === "kg" || unitCode === "l";
@@ -743,19 +744,21 @@ function DispatchForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () 
         </div>
       )}
       <Field id="dispatch-location" label="Leaves from" hint="Empty: where the goods were picked">
-        <SelectControl
-          id="dispatch-location"
-          value={fromLocationId}
-          onChange={setFromLocationId}
-          placeholder="As picked"
-          noneLabel="As picked"
-          options={(locations.data ?? [])
-            .filter((location) => location.type !== "quarantine" && location.type !== "damaged")
-            .map((location) => ({
-              value: location.id,
-              label: `${location.code} · ${location.name}`,
-            }))}
-        />
+        <WithQuickCreate entity="location" onCreated={(created) => setFromLocationId(created.id)}>
+          <SelectControl
+            id="dispatch-location"
+            value={fromLocationId}
+            onChange={setFromLocationId}
+            placeholder="As picked"
+            noneLabel="As picked"
+            options={(locations.data ?? [])
+              .filter((location) => location.type !== "quarantine" && location.type !== "damaged")
+              .map((location) => ({
+                value: location.id,
+                label: `${location.code} · ${location.name}`,
+              }))}
+          />
+        </WithQuickCreate>
       </Field>
       {serials.fields}
       <FormError message={mutation.error ? errorMessage(mutation.error) : null} />
@@ -905,19 +908,21 @@ function ReceiveForm({ shipment, onDone }: { shipment: ShipmentDto; onDone: () =
           : `${discrepancies.length} line${discrepancies.length === 1 ? "" : "s"} will be raised as a discrepancy against ${shipment.fromBranch.name}.`}
       </p>
       <Field id="receive-location" label="Into" hint="Empty: the branch's main location">
-        <SelectControl
-          id="receive-location"
-          value={toLocationId}
-          onChange={setToLocationId}
-          placeholder="Main location"
-          noneLabel="Main location"
-          options={(locations.data ?? [])
-            .filter((location) => location.type !== "quarantine" && location.type !== "damaged")
-            .map((location) => ({
-              value: location.id,
-              label: `${location.code} · ${location.name}`,
-            }))}
-        />
+        <WithQuickCreate entity="location" onCreated={(created) => setToLocationId(created.id)}>
+          <SelectControl
+            id="receive-location"
+            value={toLocationId}
+            onChange={setToLocationId}
+            placeholder="Main location"
+            noneLabel="Main location"
+            options={(locations.data ?? [])
+              .filter((location) => location.type !== "quarantine" && location.type !== "damaged")
+              .map((location) => ({
+                value: location.id,
+                label: `${location.code} · ${location.name}`,
+              }))}
+          />
+        </WithQuickCreate>
       </Field>
       <Field id="receive-note" label="Note">
         <Textarea

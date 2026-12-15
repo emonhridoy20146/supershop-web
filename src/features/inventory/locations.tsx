@@ -50,12 +50,15 @@ import { SelectControl, SwitchRow } from "@/features/settings/form-controls";
 import { useInventoryMutation, useLocations } from "./api";
 import { LineItemsEditor, lineErrors, type ItemLine } from "./line-items";
 
-function LocationForm({
+export function LocationForm({
   location,
   onClose,
+  onSaved,
 }: {
   location: LocationDto | null;
   onClose: () => void;
+  /** A new record, once added (the "+" quick-create picks it, 05 §6a). */
+  onSaved?: (created: { id: string; name: string }) => void;
 }) {
   const mutation = useInventoryMutation();
   const [id] = useState(() => uuidv7());
@@ -95,6 +98,7 @@ function LocationForm({
     mutation.mutate(request, {
       onSuccess: () => {
         toast.success(location ? "Location saved" : `Location ${code.trim().toUpperCase()} added`);
+        if (!location) onSaved?.({ id, name: `${code.trim().toUpperCase()} · ${name.trim()}` });
         onClose();
       },
       onError: (error) =>

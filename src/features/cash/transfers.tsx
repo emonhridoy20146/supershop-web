@@ -37,6 +37,7 @@ import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate } from "@/lib/format";
 import { cashAccountLabel, cashKeys, useCashAccounts, useCashMutation } from "./api";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 /** The till is never a side of a transfer: drawer cash moves through the shift (D-101). */
 export function transferAccounts(accounts: readonly CashAccountDto[]): CashAccountDto[] {
@@ -143,24 +144,28 @@ function TransferForm({ onDone }: { onDone: () => void }) {
             ) : undefined
           }
         >
-          <SelectControl
-            id="transfer-from"
-            value={fromId}
-            onChange={setFromId}
-            placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
-            options={options(toId)}
-            invalid={Boolean(errors.from)}
-          />
+          <WithQuickCreate entity="cashAccount" onCreated={(created) => setFromId(created.id)}>
+            <SelectControl
+              id="transfer-from"
+              value={fromId}
+              onChange={setFromId}
+              placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
+              options={options(toId)}
+              invalid={Boolean(errors.from)}
+            />
+          </WithQuickCreate>
         </Field>
         <Field id="transfer-to" label="To" required error={errors.to}>
-          <SelectControl
-            id="transfer-to"
-            value={toId}
-            onChange={setToId}
-            placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
-            options={options(fromId)}
-            invalid={Boolean(errors.to)}
-          />
+          <WithQuickCreate entity="cashAccount" onCreated={(created) => setToId(created.id)}>
+            <SelectControl
+              id="transfer-to"
+              value={toId}
+              onChange={setToId}
+              placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
+              options={options(fromId)}
+              invalid={Boolean(errors.to)}
+            />
+          </WithQuickCreate>
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

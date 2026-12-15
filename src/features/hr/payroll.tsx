@@ -79,6 +79,7 @@ import {
 import { PayslipView } from "./payslip";
 import { hoursText } from "./roster-model";
 import { MakerApprovalNote, selfApprovalSuffix } from "@/features/workflow/self-approval";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const route = (id: string) => `/hr/payroll/${id}`;
 
@@ -751,16 +752,18 @@ function PaymentForm({
         To pay: <Money value={paisa(run.unpaidByMethod[method] ?? 0)} className="font-medium" />
       </p>
       <Field id="pay-account" label="From" required>
-        <SelectControl
-          id="pay-account"
-          value={accountId}
-          onChange={setAccountId}
-          placeholder={accounts.isPending ? "Loading…" : "Choose the account"}
-          options={usable.map((account) => ({
-            value: account.id,
-            label: cashAccountLabel(account),
-          }))}
-        />
+        <WithQuickCreate entity="cashAccount" onCreated={(created) => setAccountId(created.id)}>
+          <SelectControl
+            id="pay-account"
+            value={accountId}
+            onChange={setAccountId}
+            placeholder={accounts.isPending ? "Loading…" : "Choose the account"}
+            options={usable.map((account) => ({
+              value: account.id,
+              label: cashAccountLabel(account),
+            }))}
+          />
+        </WithQuickCreate>
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="pay-date" label="Paid on">

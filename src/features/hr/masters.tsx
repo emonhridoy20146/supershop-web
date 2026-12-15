@@ -55,6 +55,26 @@ const DESIGNATIONS: LookupKind = {
   withGrade: true,
 };
 
+/** A new department or designation, from a "+" beside its picker (05 §6a). */
+export function NewLookupForm({
+  kind,
+  onDone,
+  onSaved,
+}: {
+  kind: "department" | "designation";
+  onDone: () => void;
+  onSaved: (created: { id: string; name: string }) => void;
+}) {
+  return (
+    <LookupForm
+      kind={kind === "department" ? DEPARTMENTS : DESIGNATIONS}
+      row={null}
+      onDone={onDone}
+      onSaved={onSaved}
+    />
+  );
+}
+
 /** HRM-01: departments employees belong to. */
 export function DepartmentsScreen() {
   const [status, setStatus] = useState<"active" | "all">("active");
@@ -210,10 +230,13 @@ function LookupForm({
   kind,
   row,
   onDone,
+  onSaved,
 }: {
   kind: LookupKind;
   row: Lookup | null;
   onDone: () => void;
+  /** A new record, once added (the "+" quick-create picks it, 05 §6a). */
+  onSaved?: (created: { id: string; name: string }) => void;
 }) {
   const mutation = useHrMutation<Lookup>();
   const [id] = useState(uuidv7);
@@ -240,6 +263,7 @@ function LookupForm({
           {
             onSuccess: () => {
               toast.success(row ? `${name.trim()} saved` : `${name.trim()} added`);
+              if (!row) onSaved?.({ id, name: name.trim() });
               onDone();
             },
           },

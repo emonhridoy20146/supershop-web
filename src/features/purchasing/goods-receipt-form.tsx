@@ -45,6 +45,7 @@ import {
   type ReceiptLine,
 } from "./receipt-lines";
 import { receiptNumber, useReceipt } from "./goods-receipt-parts";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const searchSuppliers = async (q: string) =>
   (
@@ -341,20 +342,29 @@ function GoodsReceiptForm({
           />
         </Field>
         <Field id="grn-location" label="Put away in" error={errors.locationId}>
-          <SelectControl
-            id="grn-location"
-            value={locationId}
-            onChange={(value) => {
+          <WithQuickCreate
+            entity="location"
+            onCreated={(created) => {
+              const value = created.id;
               touch();
               setLocationId(value);
             }}
-            placeholder="Default location"
-            noneLabel="Default location (sales floor)"
-            options={(locations.data ?? []).map((location) => ({
-              value: location.id,
-              label: `${location.code} · ${location.name}`,
-            }))}
-          />
+          >
+            <SelectControl
+              id="grn-location"
+              value={locationId}
+              onChange={(value) => {
+                touch();
+                setLocationId(value);
+              }}
+              placeholder="Default location"
+              noneLabel="Default location (sales floor)"
+              options={(locations.data ?? []).map((location) => ({
+                value: location.id,
+                label: `${location.code} · ${location.name}`,
+              }))}
+            />
+          </WithQuickCreate>
         </Field>
       </FormSection>
       <section className="flex flex-col gap-3" aria-label="Items received">

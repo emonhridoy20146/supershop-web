@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { PageSkeleton } from "@/components/states";
 import {
   AD_PLACEMENT_LABELS,
   businessDateOf,
@@ -24,7 +26,6 @@ import { DISPLAY_ADS, DISPLAY_PLAYS } from "@/features/display-ads/playlists";
 import { errorMessage } from "@/features/settings/common";
 import { formatDateTime } from "@/lib/format";
 import { useAdBookingMutation } from "./api";
-import { BillDialog, BookingBills } from "./bills";
 import { billBlock, hasDelivery } from "./bills-model";
 import { BookingLoading } from "./booking-loading";
 import { AdBookingStatusBadge } from "./bookings";
@@ -41,6 +42,12 @@ import {
   unitsText,
   unitsWithinBudget,
 } from "./model";
+
+// Code-split (05 §11): the bills tab and the bill dialog load when they are opened.
+const BillDialog = dynamic(async () => (await import("./bills")).BillDialog);
+const BookingBills = dynamic(async () => (await import("./bills")).BookingBills, {
+  loading: () => <PageSkeleton rows={3} />,
+});
 
 /**
  * ADS-01 (D-224): one ad booking — what it shows, where and when, its price; book or cancel.

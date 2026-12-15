@@ -1,4 +1,4 @@
-import { QUICK_CREATE_PERMISSION, type QuickCreateEntity } from "./core";
+import { QUICK_CREATE_NOUN, QUICK_CREATE_PERMISSION, type QuickCreateEntity } from "./core";
 
 export {
   MAX_QUICK_CREATE_DEPTH,
@@ -16,14 +16,12 @@ export type { QuickCreatedRef as QuickCreated } from "./core";
  */
 export const QUICK_CREATE: Readonly<
   Record<QuickCreateEntity, { readonly noun: string; readonly permission: string }>
-> = {
-  product: { noun: "product", permission: QUICK_CREATE_PERMISSION.product },
-  supplier: { noun: "supplier", permission: QUICK_CREATE_PERMISSION.supplier },
-  customer: { noun: "customer", permission: QUICK_CREATE_PERMISSION.customer },
-  brand: { noun: "brand", permission: QUICK_CREATE_PERMISSION.brand },
-  category: { noun: "category", permission: QUICK_CREATE_PERMISSION.category },
-  unit: { noun: "unit", permission: QUICK_CREATE_PERMISSION.unit },
-};
+> = Object.fromEntries(
+  (Object.keys(QUICK_CREATE_NOUN) as QuickCreateEntity[]).map((entity) => [
+    entity,
+    { noun: QUICK_CREATE_NOUN[entity], permission: QUICK_CREATE_PERMISSION[entity] },
+  ]),
+) as Record<QuickCreateEntity, { readonly noun: string; readonly permission: string }>;
 
 /** Page-sized forms get a wide dialog with its own title; the others bring their own. */
 export const PAGE_FORMS: ReadonlySet<QuickCreateEntity> = new Set([

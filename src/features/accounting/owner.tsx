@@ -38,6 +38,7 @@ import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { useListScreen } from "@/features/settings/list-screen";
 import { formatDate } from "@/lib/format";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 export const OWNER_TYPE_LABELS: Readonly<Record<OwnerTransactionType, string>> = {
   drawing: "Drawing",
@@ -149,17 +150,19 @@ function OwnerForm({ onDone }: { onDone: () => void }) {
             ) : undefined
           }
         >
-          <SelectControl
-            id="owner-account"
-            value={accountId}
-            onChange={setAccountId}
-            placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
-            options={usable.map((entry) => ({
-              value: entry.id,
-              label: `${cashAccountLabel(entry)} (${CASH_ACCOUNT_TYPE_LABELS[entry.type].toLowerCase()})`,
-            }))}
-            invalid={Boolean(errors.account)}
-          />
+          <WithQuickCreate entity="cashAccount" onCreated={(created) => setAccountId(created.id)}>
+            <SelectControl
+              id="owner-account"
+              value={accountId}
+              onChange={setAccountId}
+              placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
+              options={usable.map((entry) => ({
+                value: entry.id,
+                label: `${cashAccountLabel(entry)} (${CASH_ACCOUNT_TYPE_LABELS[entry.type].toLowerCase()})`,
+              }))}
+              invalid={Boolean(errors.account)}
+            />
+          </WithQuickCreate>
         </Field>
         <Field id="owner-amount" label="Amount" required error={errors.amount}>
           <MoneyInput id="owner-amount" value={amount} onChange={setAmount} />

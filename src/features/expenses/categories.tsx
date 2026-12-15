@@ -34,12 +34,15 @@ import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { expenseAccounts, useChartAccounts, useExpenseCategories, useLedgerMutation } from "./api";
 
-function CategoryForm({
+export function ExpenseCategoryForm({
   category,
   onDone,
+  onSaved,
 }: {
   category: ExpenseCategoryDto | null;
   onDone: () => void;
+  /** A new record, once added (the "+" quick-create picks it, 05 §6a). */
+  onSaved?: (created: { id: string; name: string }) => void;
 }) {
   const { can } = useSession();
   const mutation = useLedgerMutation();
@@ -74,6 +77,7 @@ function CategoryForm({
       {
         onSuccess: () => {
           toast.success(category ? "Category saved" : "Category added");
+          if (!category) onSaved?.({ id, name: name.trim() });
           onDone();
         },
         onError: (error) => setFormError(errorMessage(error)),
@@ -249,7 +253,7 @@ export function ExpenseCategories() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           {target ? (
-            <CategoryForm
+            <ExpenseCategoryForm
               key={target === "new" ? "new" : target.id}
               category={target === "new" ? null : target}
               onDone={() => setOpen(false)}

@@ -72,6 +72,7 @@ import { useQuery } from "@tanstack/react-query";
 import { inventoryKeys, useFractionUnits, useInventoryMutation, useLocations } from "./api";
 import { LineItemsEditor, lineErrors, type ItemLine } from "./line-items";
 import { itemName } from "./item-name";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const STATUS: Readonly<Record<TransferStatus, { status: Status; label: string }>> = {
   requested: { status: "pending", label: "Requested" },
@@ -533,17 +534,19 @@ function QuantitiesDialog({
           </DialogHeader>
           <FormError message={formError} />
           <Field id="transfer-location" label={mode === "dispatch" ? "Take from" : "Put into"}>
-            <SelectControl
-              id="transfer-location"
-              value={locationId}
-              onChange={setLocationId}
-              placeholder="The default location"
-              noneLabel="The default location"
-              options={(locations.data ?? []).map((location) => ({
-                value: location.id,
-                label: `${location.code} · ${location.name}`,
-              }))}
-            />
+            <WithQuickCreate entity="location" onCreated={(created) => setLocationId(created.id)}>
+              <SelectControl
+                id="transfer-location"
+                value={locationId}
+                onChange={setLocationId}
+                placeholder="The default location"
+                noneLabel="The default location"
+                options={(locations.data ?? []).map((location) => ({
+                  value: location.id,
+                  label: `${location.code} · ${location.name}`,
+                }))}
+              />
+            </WithQuickCreate>
           </Field>
           <ul className="flex flex-col divide-y rounded-md border" aria-label="Items">
             {lines.map((line) => (

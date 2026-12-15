@@ -21,6 +21,7 @@ import {
   Plus,
   ReceiptText,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -73,7 +74,6 @@ import {
   useInvestorStore,
   useStorePnl,
 } from "./api";
-import { ChargeDialog } from "./charges";
 import {
   agreementBody,
   agreementEditBody,
@@ -100,7 +100,14 @@ import {
   useInvestorPeriod,
 } from "./investor-ui";
 import { INVESTOR_CHARGES, INVESTOR_SETTLEMENTS, INVESTOR_STORES, INVESTORS } from "./nav";
-import { DraftDialog, SettlementsTable } from "./settlements";
+
+// Code-split (05 §11): the charge and settlement dialogs open on demand, and the settlements
+// table sits in a tab, so the store pages do not carry them up front.
+const ChargeDialog = dynamic(async () => (await import("./charges")).ChargeDialog);
+const DraftDialog = dynamic(async () => (await import("./settlements")).DraftDialog);
+const SettlementsTable = dynamic(async () => (await import("./settlements")).SettlementsTable, {
+  loading: () => <PageSkeleton rows={3} />,
+});
 
 /**
  * FRN-01, 02 (D-220): an investor store's agreement — which branch, the money put in, the share

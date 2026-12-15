@@ -89,6 +89,7 @@ import {
   SelfApprovalNote,
   selfApprovalSuffix,
 } from "@/features/workflow/self-approval";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const route = (id: string) => `/purchasing/payment-batches/${id}`;
 const batchesKey = ["purchasing", "payment-batches"] as const;
@@ -388,16 +389,21 @@ export function PaymentBatchNew() {
         <FormSection title="From">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="batch-account" label="Bank account" required>
-              <SelectControl
-                id="batch-account"
-                value={accountId}
-                onChange={setAccountId}
-                placeholder={accounts.isPending ? "Loading…" : "Choose the bank account"}
-                options={usable.map((account) => ({
-                  value: account.id,
-                  label: `${account.name}${account.accountNo ? ` · ${account.accountNo}` : ""}`,
-                }))}
-              />
+              <WithQuickCreate
+                entity="cashAccount"
+                onCreated={(created) => setAccountId(created.id)}
+              >
+                <SelectControl
+                  id="batch-account"
+                  value={accountId}
+                  onChange={setAccountId}
+                  placeholder={accounts.isPending ? "Loading…" : "Choose the bank account"}
+                  options={usable.map((account) => ({
+                    value: account.id,
+                    label: `${account.name}${account.accountNo ? ` · ${account.accountNo}` : ""}`,
+                  }))}
+                />
+              </WithQuickCreate>
             </Field>
             <Field id="batch-date" label="Value date" required hint="The day the bank should pay">
               <Input

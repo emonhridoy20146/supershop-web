@@ -71,6 +71,7 @@ import { inventoryKeys, useFractionUnits, useInventoryMutation, useLocations } f
 import { searchResultName } from "./line-items";
 import { itemName } from "./item-name";
 import { approvalByMaker } from "@/features/workflow/self-approval";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const STATUS: Readonly<Record<StockCountStatus, { status: Status; label: string }>> = {
   open: { status: "pending", label: "Counting" },
@@ -258,17 +259,19 @@ function StartCountDialog({
               />
             </Field>
             <Field id="count-location" label="Location" hint="One location per count sheet.">
-              <SelectControl
-                id="count-location"
-                value={locationId}
-                onChange={setLocationId}
-                placeholder="The sales floor"
-                noneLabel="The sales floor"
-                options={(locations.data ?? []).map((location) => ({
-                  value: location.id,
-                  label: `${location.code} · ${location.name}`,
-                }))}
-              />
+              <WithQuickCreate entity="location" onCreated={(created) => setLocationId(created.id)}>
+                <SelectControl
+                  id="count-location"
+                  value={locationId}
+                  onChange={setLocationId}
+                  placeholder="The sales floor"
+                  noneLabel="The sales floor"
+                  options={(locations.data ?? []).map((location) => ({
+                    value: location.id,
+                    label: `${location.code} · ${location.name}`,
+                  }))}
+                />
+              </WithQuickCreate>
             </Field>
           </div>
           {type === "cycle" ? (

@@ -92,6 +92,7 @@ import {
   type DraftForm,
   type PaymentForm,
 } from "./settlement-model";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 /**
  * FRN-03 (D-221): the periodic gross-profit share settlement of an investor store — drafted by
@@ -1148,17 +1149,25 @@ function PayDialog({
             readOnly
           />
         ) : (
-          <SelectControl
-            id="pay-account"
-            value={form.cashAccountId}
-            onChange={(cashAccountId) => set({ cashAccountId })}
-            options={usable.map((account) => ({
-              value: account.id,
-              label: cashAccountLabel(account),
-            }))}
-            placeholder={usable.length === 0 ? "No account of this kind" : "Choose the account"}
-            invalid={Boolean(problems.cashAccountId)}
-          />
+          <WithQuickCreate
+            entity="cashAccount"
+            onCreated={(created) => {
+              const cashAccountId = created.id;
+              set({ cashAccountId });
+            }}
+          >
+            <SelectControl
+              id="pay-account"
+              value={form.cashAccountId}
+              onChange={(cashAccountId) => set({ cashAccountId })}
+              options={usable.map((account) => ({
+                value: account.id,
+                label: cashAccountLabel(account),
+              }))}
+              placeholder={usable.length === 0 ? "No account of this kind" : "Choose the account"}
+              invalid={Boolean(problems.cashAccountId)}
+            />
+          </WithQuickCreate>
         )}
       </Field>
       <Field

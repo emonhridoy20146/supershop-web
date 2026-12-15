@@ -29,6 +29,7 @@ import { useFractionUnits, useInventoryMutation, useLocations } from "./api";
 import { LineItemsEditor, lineErrors, type ItemLine } from "./line-items";
 import { itemName } from "./item-name";
 import { useAdjustment } from "./adjustment-parts";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 type Direction = "out" | "in";
 
@@ -172,17 +173,19 @@ export function AdjustmentForm({ adjustment }: { adjustment?: AdjustmentDto }) {
           />
         </Field>
         <Field id="adjustment-location" label="Location" hint="Where the stock is (or is found).">
-          <SelectControl
-            id="adjustment-location"
-            value={locationId}
-            onChange={setLocationId}
-            placeholder="The default location"
-            noneLabel="The default location"
-            options={(locations.data ?? []).map((location) => ({
-              value: location.id,
-              label: `${location.code} · ${location.name}`,
-            }))}
-          />
+          <WithQuickCreate entity="location" onCreated={(created) => setLocationId(created.id)}>
+            <SelectControl
+              id="adjustment-location"
+              value={locationId}
+              onChange={setLocationId}
+              placeholder="The default location"
+              noneLabel="The default location"
+              options={(locations.data ?? []).map((location) => ({
+                value: location.id,
+                label: `${location.code} · ${location.name}`,
+              }))}
+            />
+          </WithQuickCreate>
         </Field>
         <Field
           id="adjustment-notes"

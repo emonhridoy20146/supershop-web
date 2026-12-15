@@ -72,6 +72,7 @@ import {
   type RemittanceLineForm,
 } from "./model";
 import { RemittanceMatch, RemittanceStatus } from "./shared-ui";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const ANY = "any";
 const fromAny = (value: string) => (value === ANY ? "" : value);
@@ -535,17 +536,25 @@ export function NewRemittance() {
                 : undefined
             }
           >
-            <SelectControl
-              id="cr-account"
-              value={form.cashAccountId}
-              onChange={(cashAccountId) => set({ cashAccountId })}
-              options={(accounts.data ?? []).map((account) => ({
-                value: account.id,
-                label: cashAccountLabel(account),
-              }))}
-              placeholder={accounts.isPending ? "Loading…" : "Choose the account"}
-              invalid={Boolean(problems.cashAccountId)}
-            />
+            <WithQuickCreate
+              entity="cashAccount"
+              onCreated={(created) => {
+                const cashAccountId = created.id;
+                set({ cashAccountId });
+              }}
+            >
+              <SelectControl
+                id="cr-account"
+                value={form.cashAccountId}
+                onChange={(cashAccountId) => set({ cashAccountId })}
+                options={(accounts.data ?? []).map((account) => ({
+                  value: account.id,
+                  label: cashAccountLabel(account),
+                }))}
+                placeholder={accounts.isPending ? "Loading…" : "Choose the account"}
+                invalid={Boolean(problems.cashAccountId)}
+              />
+            </WithQuickCreate>
           </Field>
           <Field
             id="cr-net"

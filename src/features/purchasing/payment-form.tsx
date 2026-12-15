@@ -57,6 +57,7 @@ import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { purchasingKeys, usePurchasingMutation } from "./api";
 import { allocationProblem, autoAllocate } from "./supplier-payments";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const searchSuppliers = async (q: string) =>
   (
@@ -288,14 +289,19 @@ export function SupplierPaymentNew({ supplierId }: { supplierId: string | null }
               ) : undefined
             }
           >
-            <SelectControl
-              id="pay-account"
-              value={accountId}
-              onChange={setAccountId}
-              placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
-              options={usable.map((entry) => ({ value: entry.id, label: cashAccountLabel(entry) }))}
-              invalid={Boolean(errors.account)}
-            />
+            <WithQuickCreate entity="cashAccount" onCreated={(created) => setAccountId(created.id)}>
+              <SelectControl
+                id="pay-account"
+                value={accountId}
+                onChange={setAccountId}
+                placeholder={accounts.isPending ? "Loading…" : "Choose an account"}
+                options={usable.map((entry) => ({
+                  value: entry.id,
+                  label: cashAccountLabel(entry),
+                }))}
+                invalid={Boolean(errors.account)}
+              />
+            </WithQuickCreate>
           </Field>
           <Field
             id="pay-date"

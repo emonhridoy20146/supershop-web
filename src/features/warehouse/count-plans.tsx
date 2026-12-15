@@ -38,6 +38,7 @@ import { api } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { stockLineText, useWarehouseMutation, warehouseKeys } from "./api";
 import { WarehouseNav } from "./nav";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 /** What each class means, said once on the screen. */
 const CLASS_TEXT: Readonly<Record<AbcClass, string>> = {
@@ -160,19 +161,21 @@ function RunForm({ plan, onDone }: { plan: CountPlanDto; onDone: () => void }) {
           }}
         >
           <Field id="run-location" label="Location" hint="Empty: every location with bins">
-            <SelectControl
-              id="run-location"
-              value={locationId}
-              onChange={setLocationId}
-              placeholder="Every location"
-              noneLabel="Every location"
-              options={(locations.data ?? [])
-                .filter((location) => location.type !== "quarantine")
-                .map((location) => ({
-                  value: location.id,
-                  label: `${location.code} · ${location.name}`,
-                }))}
-            />
+            <WithQuickCreate entity="location" onCreated={(created) => setLocationId(created.id)}>
+              <SelectControl
+                id="run-location"
+                value={locationId}
+                onChange={setLocationId}
+                placeholder="Every location"
+                noneLabel="Every location"
+                options={(locations.data ?? [])
+                  .filter((location) => location.type !== "quarantine")
+                  .map((location) => ({
+                    value: location.id,
+                    label: `${location.code} · ${location.name}`,
+                  }))}
+              />
+            </WithQuickCreate>
           </Field>
           <FormError message={mutation.error ? errorMessage(mutation.error) : null} />
           <DialogFooter>

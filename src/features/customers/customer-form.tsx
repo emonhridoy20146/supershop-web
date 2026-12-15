@@ -31,6 +31,7 @@ import { ApiError } from "@/lib/api";
 import { useAllCustomerGroups, useCustomer, useCustomerMutation } from "./api";
 import { asksGuardian } from "./customer-form-model";
 import { GuardianFields } from "./guardian-fields";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 /** CUS-01: a customer's contact details; addresses are kept on the customer page. */
 export function CustomerForm({
@@ -272,17 +273,26 @@ export function CustomerForm({
           />
         </Field>
         <Field id="customer-group" label="Group" error={errors.groupId}>
-          <SelectControl
-            id="customer-group"
-            value={groupId}
-            onChange={(value) => {
+          <WithQuickCreate
+            entity="customerGroup"
+            onCreated={(created) => {
+              const value = created.id;
               touch();
               setGroupId(value);
             }}
-            placeholder="No group"
-            noneLabel="No group"
-            options={(groups.data ?? []).map((group) => ({ value: group.id, label: group.name }))}
-          />
+          >
+            <SelectControl
+              id="customer-group"
+              value={groupId}
+              onChange={(value) => {
+                touch();
+                setGroupId(value);
+              }}
+              placeholder="No group"
+              noneLabel="No group"
+              options={(groups.data ?? []).map((group) => ({ value: group.id, label: group.name }))}
+            />
+          </WithQuickCreate>
         </Field>
         <div className="md:col-span-2">
           <SwitchRow

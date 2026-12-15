@@ -22,6 +22,22 @@ const FORMS: Readonly<Record<QuickCreateEntity, ComponentType<QuickFormProps>>> 
   brand: dynamic(async () => (await import("./forms")).BrandQuickForm, { loading }),
   category: dynamic(async () => (await import("./forms")).CategoryQuickForm, { loading }),
   unit: dynamic(async () => (await import("./forms")).UnitQuickForm, { loading }),
+  expenseCategory: dynamic(async () => (await import("./forms-setup")).ExpenseCategoryQuickForm, {
+    loading,
+  }),
+  cashAccount: dynamic(async () => (await import("./forms-setup")).CashAccountQuickForm, {
+    loading,
+  }),
+  location: dynamic(async () => (await import("./forms-setup")).LocationQuickForm, { loading }),
+  department: dynamic(async () => (await import("./forms-setup")).DepartmentQuickForm, {
+    loading,
+  }),
+  designation: dynamic(async () => (await import("./forms-setup")).DesignationQuickForm, {
+    loading,
+  }),
+  customerGroup: dynamic(async () => (await import("./forms-setup")).CustomerGroupQuickForm, {
+    loading,
+  }),
 };
 
 /**

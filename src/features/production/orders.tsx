@@ -90,6 +90,7 @@ import {
   useActiveRecipes,
   useProductionMutation,
 } from "./recipe-parts";
+import { WithQuickCreate } from "@/features/quick-create/lazy-button";
 
 const orderRoute = (id: string) => `/production/orders/${id}`;
 const today = () => businessDateOf(new Date());
@@ -449,19 +450,21 @@ export function ProductionOrderNew() {
             label="Kitchen location"
             hint="Where ingredients are taken from and goods put; empty for the branch's default"
           >
-            <SelectControl
-              id="order-location"
-              value={locationId}
-              onChange={setLocationId}
-              placeholder={locations.isPending ? "Loading…" : "The default location"}
-              noneLabel="The default location"
-              options={(locations.data ?? [])
-                .filter((location) => location.type !== "quarantine")
-                .map((location) => ({
-                  value: location.id,
-                  label: `${location.code} · ${location.name}`,
-                }))}
-            />
+            <WithQuickCreate entity="location" onCreated={(created) => setLocationId(created.id)}>
+              <SelectControl
+                id="order-location"
+                value={locationId}
+                onChange={setLocationId}
+                placeholder={locations.isPending ? "Loading…" : "The default location"}
+                noneLabel="The default location"
+                options={(locations.data ?? [])
+                  .filter((location) => location.type !== "quarantine")
+                  .map((location) => ({
+                    value: location.id,
+                    label: `${location.code} · ${location.name}`,
+                  }))}
+              />
+            </WithQuickCreate>
           </Field>
           <Field id="order-notes" label="Notes" hint="Optional" className="sm:col-span-2">
             <Textarea
@@ -1331,19 +1334,21 @@ export function ProductionPlan() {
         />
         <div className="flex w-full flex-col gap-1.5 sm:w-64">
           <Label htmlFor="plan-location">Kitchen location</Label>
-          <SelectControl
-            id="plan-location"
-            value={locationId}
-            onChange={setLocationId}
-            placeholder={locations.isPending ? "Loading…" : "The default location"}
-            noneLabel="The default location"
-            options={(locations.data ?? [])
-              .filter((location) => location.type !== "quarantine")
-              .map((location) => ({
-                value: location.id,
-                label: `${location.code} · ${location.name}`,
-              }))}
-          />
+          <WithQuickCreate entity="location" onCreated={(created) => setLocationId(created.id)}>
+            <SelectControl
+              id="plan-location"
+              value={locationId}
+              onChange={setLocationId}
+              placeholder={locations.isPending ? "Loading…" : "The default location"}
+              noneLabel="The default location"
+              options={(locations.data ?? [])
+                .filter((location) => location.type !== "quarantine")
+                .map((location) => ({
+                  value: location.id,
+                  label: `${location.code} · ${location.name}`,
+                }))}
+            />
+          </WithQuickCreate>
         </div>
       </div>
       {!working.branchId || suggestions.isPending ? (
