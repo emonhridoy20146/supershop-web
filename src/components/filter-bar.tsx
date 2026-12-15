@@ -213,7 +213,7 @@ export function FilterBar({
 }) {
   const hasFilters = filters.length > 0 || dateRange !== undefined;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-slot="filter-bar" className="flex flex-wrap items-center gap-2">
       {search ? <SearchBox {...search} compact={dateRange !== undefined} /> : null}
       {hasFilters ? (
         <>

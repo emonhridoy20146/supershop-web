@@ -20,8 +20,11 @@ import { useSession } from "@/features/auth/session";
 import { useListScreen } from "@/features/settings/list-screen";
 import { scaleKeys } from "./api";
 import { capacityText, loadText, scaleHref, whereText } from "./model";
-import { ScaleDialog } from "./scale-form";
 import { ScaleStateBadge } from "./state-badge";
+import dynamic from "next/dynamic";
+
+// Opens on a click; not part of the first screen (05 §11).
+const ScaleDialog = dynamic(async () => (await import("./scale-form")).ScaleDialog);
 
 const makeText = (scale: LabelScaleDto) =>
   [LABEL_SCALE_VENDOR_LABELS[scale.vendor], scale.model].filter(Boolean).join(" ");

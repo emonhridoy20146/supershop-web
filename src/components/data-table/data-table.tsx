@@ -244,8 +244,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-start">
-        <div className="min-w-0 flex-1">{props.toolbar}</div>
+      {/* Below lg the filter bar's controls and these actions share one wrapping row (D-278 O1;
+          the rule is in globals.css). */}
+      <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:items-start">
+        <div data-slot="table-toolbar" className="min-w-0 flex-1">
+          {props.toolbar}
+        </div>
         <div className="flex items-center gap-2" data-print="hide">
           {props.exportRows ? (
             <Button
@@ -255,7 +259,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               aria-busy={exporting}
             >
               <Download aria-hidden />
-              {exporting ? "Exporting…" : "Export CSV"}
+              <span className="max-sm:sr-only">{exporting ? "Exporting…" : "Export CSV"}</span>
             </Button>
           ) : null}
           <DropdownMenu open={columnsOpen} onOpenChange={setColumnsOpen}>

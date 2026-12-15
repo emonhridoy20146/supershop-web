@@ -11,7 +11,6 @@ import { FilterBar } from "@/components/filter-bar";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/session";
 import { useAllBranches } from "@/features/settings/common";
@@ -20,12 +19,9 @@ import { formatDateTime } from "@/lib/format";
 import { cameraKeys, usePilotBranch } from "./api";
 import { CameraDialog } from "./camera-form";
 import { FindingsTable } from "./findings";
-import { baysText, cameraHref, cameraStateText, cameraStateTone } from "./model";
+import { baysText, cameraHref, cameraStateText } from "./model";
 import { ShelfCameraNav } from "./nav";
-
-export function CameraStateBadge({ camera }: { camera: ShelfCameraDto }) {
-  return <Badge tone={cameraStateTone(camera)}>{cameraStateText(camera)}</Badge>;
-}
+import { CameraStateBadge, KeyHint } from "./parts";
 
 const lastText = (camera: ShelfCameraDto) =>
   camera.lastCaptureAt ? formatDateTime(camera.lastCaptureAt) : "No picture yet";
@@ -103,25 +99,6 @@ function PilotNotice() {
     <Alert tone="warning" title="This branch is not the pilot store">
       Shelf cameras run only at {store ? `${store.code} · ${store.name}` : "the pilot store"}.
       Switch to that branch to add or see its cameras.
-    </Alert>
-  );
-}
-
-/** How the camera system sends its pictures: a key with that one right. */
-export function KeyHint({ cameraId }: { cameraId?: string }) {
-  const { can } = useSession();
-  const path = `/api/v1/shelf-cameras/${cameraId ?? "{camera id}"}/captures`;
-  return (
-    <Alert tone="info" title="Connecting the camera system">
-      It sends each picture&apos;s slots to <span className="font-mono break-all">{path}</span> with
-      an API key that has only the &ldquo;shelf camera report&rdquo; right.{" "}
-      {can("api_key.manage") ? (
-        <Link href="/settings/api-keys/new" className="font-medium underline">
-          Issue a key
-        </Link>
-      ) : (
-        "Someone who manages API keys issues it."
-      )}
     </Alert>
   );
 }

@@ -143,3 +143,15 @@
 [data-print-root] {
   display: none;
 }
+
+/*
+ * Phone and tablet list header (05 §6, D-278 O1): below 1024 px a data table's filter bar and its
+ * Export / Columns buttons share one wrapping row. The toolbar wrapper and the bar step aside so
+ * their controls join the table header's flex row. Unlayered, so it wins over the bar's `flex`.
+ */
+@media (width < 64rem) {
+  [data-slot="table-toolbar"],
+  [data-slot="table-toolbar"] > [data-slot="filter-bar"] {
+    display: contents;
+  }
+}

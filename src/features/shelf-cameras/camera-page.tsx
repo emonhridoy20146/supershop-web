@@ -15,11 +15,14 @@ import { useSession } from "@/features/auth/session";
 import { errorMessage } from "@/features/settings/common";
 import { formatDateTime } from "@/lib/format";
 import { useCameraMutation, useShelfCamera } from "./api";
-import { CameraDialog } from "./camera-form";
-import { CameraStateBadge, KeyHint } from "./cameras";
+import { CameraStateBadge, KeyHint } from "./parts";
 import { CapturesTable } from "./captures";
 import { FindingsTable } from "./findings";
 import { baysText, SHELF_CAMERAS } from "./model";
+import dynamic from "next/dynamic";
+
+// Opens on a click; not part of the first screen (05 §11).
+const CameraDialog = dynamic(async () => (await import("./camera-form")).CameraDialog);
 
 const CRUMB = { label: "Shelf cameras", href: SHELF_CAMERAS };
 
