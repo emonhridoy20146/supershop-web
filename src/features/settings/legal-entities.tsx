@@ -73,6 +73,7 @@ export function LegalEntitiesScreen() {
     <>
       <PageHeader
         title="Legal entities"
+        breadcrumbs={[{ label: "Settings", href: "/settings" }, { label: "Legal entities" }]}
         description="The companies your branches trade under. Each has its own BIN and TIN, its own VAT return and its own name on receipts and invoices."
         primaryAction={
           manage ? (

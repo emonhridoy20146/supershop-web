@@ -62,20 +62,28 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSession } from "@/features/auth/session";
-import { CustomerReferrals } from "@/features/marketing/referrals";
-import { CustomerConsents } from "@/features/messaging/consents";
 import { CustomerMessages } from "@/features/messaging/message-log";
 import { errorMessage } from "@/features/settings/common";
 import { SelectControl } from "@/features/settings/form-controls";
 import { CustomerWallet } from "@/features/stored-value/wallet";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
-import { CustomerInsights } from "./customer-insights";
 import { customerKeys, useCustomer, useCustomerMutation } from "./api";
 import { CREDIT_TONE } from "./customers-list";
-import { CustomerTier } from "./tiers";
 import { LegalHoldBadge } from "@/features/legal-holds/held-badge";
 import { useLegalHoldActions } from "@/features/legal-holds/hold-link";
+
+// Code-split (05 §11): the tabs past the row ("More") load when they are opened.
+const CustomerTier = dynamic(async () => (await import("./tiers")).CustomerTier);
+const CustomerReferrals = dynamic(
+  async () => (await import("@/features/marketing/referrals")).CustomerReferrals,
+);
+const CustomerInsights = dynamic(
+  async () => (await import("./customer-insights")).CustomerInsights,
+);
+const CustomerConsents = dynamic(
+  async () => (await import("@/features/messaging/consents")).CustomerConsents,
+);
 
 /** The tickets tab brings the service desk list; it loads when opened (8.5). */
 const CustomerTickets = dynamic(
@@ -826,9 +834,31 @@ export function CustomerPage({ id }: { id: string }) {
             subject: { id: data.id, label: `${data.code} · ${data.name}` },
           }),
         ]}
+        // Tab order (05 §6b): what the shop does with a customer most, first; the rest under
+        // "More": loyalty details, service, consent and privacy last.
         tabs={[
           { value: "overview", label: "Overview", content: <Overview customer={data} /> },
+          // Purchase history needs the full customer details (AUTH-14, D-083).
+          ...(can("customer.view_details")
+            ? [{ value: "purchases", label: "Purchases", content: <Purchases customer={data} /> }]
+            : []),
+          ...(can("credit.view")
+            ? [{ value: "credit", label: "Credit", content: <CreditSummary customer={data} /> }]
+            : []),
           { value: "points", label: "Points", content: <Points customer={data} /> },
+          // MKT-06: the customer's wallet (store credit): balance, top-up, pay-out, cashback.
+          ...(can("wallet.view")
+            ? [{ value: "wallet", label: "Wallet", content: <CustomerWallet customer={data} /> }]
+            : []),
+          ...(can("message.view")
+            ? [
+                {
+                  value: "messages",
+                  label: "Messages",
+                  content: <CustomerMessages customerId={data.id} />,
+                },
+              ]
+            : []),
           { value: "tier", label: "Tier", content: <CustomerTier customerId={data.id} /> },
           // MKT-07: their code to share, and who brought whom.
           {
@@ -836,11 +866,9 @@ export function CustomerPage({ id }: { id: string }) {
             label: "Referrals",
             content: <CustomerReferrals customer={data} />,
           },
-          // Purchase history needs the full customer details (AUTH-14, D-083).
+          // MKT-11: their buying pattern (the customer 360 view).
           ...(can("customer.view_details")
             ? [
-                { value: "purchases", label: "Purchases", content: <Purchases customer={data} /> },
-                // MKT-11: their buying pattern (the customer 360 view).
                 {
                   value: "insights",
                   label: "Insights",
@@ -858,34 +886,12 @@ export function CustomerPage({ id }: { id: string }) {
                 },
               ]
             : []),
-          // MKT-06: the customer's wallet (store credit): balance, top-up, pay-out, cashback.
-          ...(can("wallet.view")
-            ? [
-                {
-                  value: "wallet",
-                  label: "Wallet",
-                  content: <CustomerWallet customer={data} />,
-                },
-              ]
-            : []),
-          ...(can("credit.view")
-            ? [{ value: "credit", label: "Credit", content: <CreditSummary customer={data} /> }]
-            : []),
           // CUS-07: what may be sent to them, by purpose and channel.
           {
             value: "consent",
             label: "Consent",
             content: <CustomerConsents customerId={data.id} customerName={data.name} />,
           },
-          ...(can("message.view")
-            ? [
-                {
-                  value: "messages",
-                  label: "Messages",
-                  content: <CustomerMessages customerId={data.id} />,
-                },
-              ]
-            : []),
           ...(can("privacy.view")
             ? [
                 {

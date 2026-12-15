@@ -11,31 +11,31 @@ export const ORDERS = `${B2B_ROOT}/orders`;
 
 const TABS: readonly { readonly tab: SectionTab; readonly permission: Permission }[] = [
   {
-    tab: { href: `${B2B_ROOT}/customers`, label: "Companies", icon: Building2 },
+    tab: { href: `${B2B_ROOT}/customers`, group: "Selling", label: "Companies", icon: Building2 },
     permission: "business_customer.view",
   },
   {
-    tab: { href: `${B2B_ROOT}/price-lists`, label: "Price lists", icon: Tags },
+    tab: { href: `${B2B_ROOT}/orders`, group: "Selling", label: "Orders", icon: ClipboardList },
     permission: "business_customer.view",
   },
   {
-    tab: { href: `${B2B_ROOT}/quotes`, label: "Quotes", icon: FileText },
+    tab: { href: `${B2B_ROOT}/quotes`, group: "Selling", label: "Quotes", icon: FileText },
     permission: "business_customer.view",
   },
   {
-    tab: { href: `${B2B_ROOT}/orders`, label: "Orders", icon: ClipboardList },
+    tab: { href: `${B2B_ROOT}/challans`, group: "Selling", label: "Challans", icon: Truck },
     permission: "business_customer.view",
   },
   {
-    tab: { href: `${B2B_ROOT}/challans`, label: "Challans", icon: Truck },
+    tab: { href: `${B2B_ROOT}/price-lists`, group: "Prices", label: "Price lists", icon: Tags },
     permission: "business_customer.view",
   },
   {
-    tab: { href: `${B2B_ROOT}/beats`, label: "Beats", icon: Route },
+    tab: { href: `${B2B_ROOT}/beats`, group: "Field sales", label: "Beats", icon: Route },
     permission: "beat.manage",
   },
   {
-    tab: { href: `${B2B_ROOT}/visits`, label: "Visits", icon: MapPinned },
+    tab: { href: `${B2B_ROOT}/visits`, group: "Field sales", label: "Visits", icon: MapPinned },
     permission: "beat.manage",
   },
 ];

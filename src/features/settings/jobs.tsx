@@ -178,6 +178,7 @@ export function BackgroundJobs() {
     <>
       <PageHeader
         title="Background jobs"
+        breadcrumbs={[{ label: "Settings", href: "/settings" }, { label: "Background jobs" }]}
         description="Work the system does on its own: price changes, alerts, suggestions, recurring expenses and the nightly checks. Times are Bangladesh time."
       />
       <div className="flex flex-col gap-6">

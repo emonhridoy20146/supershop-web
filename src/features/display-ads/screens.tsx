@@ -13,7 +13,6 @@ import { describedBy, Field, FormError } from "@/components/form/field";
 import { FilterBar } from "@/components/filter-bar";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,7 +37,6 @@ import {
   patchScreenBody,
   placeText,
   SCREEN_STATE_LABELS,
-  SCREEN_STATE_TONES,
   screenHref,
   screenProblems,
   screenState,
@@ -46,17 +44,11 @@ import {
   type ScreenForm,
   type ScreenProblems,
 } from "./screens-model";
+import { ScreenStateBadge } from "./screen-state-badge";
+
+export { ScreenStateBadge };
 
 /** ADS-01 (D-223): the in-store screens on the shop floor and whether each is playing. */
-
-export function ScreenStateBadge({
-  screen,
-}: {
-  screen: Pick<SignageScreenDto, "isActive" | "silent" | "lastSeenAt">;
-}) {
-  const state = screenState(screen);
-  return <Badge tone={SCREEN_STATE_TONES[state]}>{SCREEN_STATE_LABELS[state]}</Badge>;
-}
 
 const columns: ColumnDef<SignageScreenDto>[] = [
   {

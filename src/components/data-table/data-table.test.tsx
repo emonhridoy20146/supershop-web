@@ -119,7 +119,8 @@ describe("DataTable", () => {
     await userEvent.click(
       within(table).getAllByRole("checkbox", { name: "Select row" })[0] as HTMLElement,
     );
-    const bar = screen.getByRole("region", { name: "Bulk actions" });
+    // The bar loads when the first row is selected (05 §11).
+    const bar = await screen.findByRole("region", { name: "Bulk actions" });
     expect(within(bar).getByText("1 selected")).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Deactivate" })).toBeInTheDocument();
   });
@@ -143,7 +144,7 @@ describe("DataTable", () => {
     for (const box of within(table).getAllByRole("checkbox", { name: "Select row" })) {
       await userEvent.click(box);
     }
-    await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Resolve" }));
     await userEvent.type(screen.getByLabelText(/Resolution note/), "Checked with the cashier");
     await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
     expect(runAll).toHaveBeenCalledTimes(1);

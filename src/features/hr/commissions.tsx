@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   businessDateOf,
   COMMISSION_BASES,
@@ -46,7 +47,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MultiPick } from "@/features/analytics/multi-pick";
 import { useSession } from "@/features/auth/session";
 import { useAllCategories } from "@/features/catalog/api";
 import { categoryOptions } from "@/features/catalog/category-tree";
@@ -73,6 +73,9 @@ import {
   type SchemeProblems,
   type TierForm,
 } from "./commission-model";
+
+// Code-split (05 §11): the many-choice picker belongs to the scheme form, not the lists.
+const MultiPick = dynamic(async () => (await import("@/features/analytics/multi-pick")).MultiPick);
 
 /** HRM-09: commission and incentive schemes, and what each person earned from them a month. */
 

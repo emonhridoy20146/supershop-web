@@ -295,6 +295,7 @@ export function StatutoryParameters() {
     <>
       <PageHeader
         title="Statutory values"
+        breadcrumbs={[{ label: "Settings", href: "/settings" }, { label: "Statutory values" }]}
         description="VAT, VDS and TDS rates, thresholds, the return calendar and labour-law values. When the government changes one, enter the new value with the date it takes effect and its source."
       />
       <div className="flex flex-col gap-4">

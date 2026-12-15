@@ -123,14 +123,14 @@ export function SupplierPage({ id }: { id: string }) {
             content: <SupplierForm key={data.updatedAt} supplier={data} canEdit={canManage} />,
           },
           {
-            value: "accounts",
-            label: "Payout accounts",
-            content: <SupplierAccountsTab supplier={data} canManage={canManage} />,
-          },
-          {
             value: "products",
             label: "Products",
             content: <SupplierProductsTab supplierId={data.id} canManage={canManage} />,
+          },
+          {
+            value: "statement",
+            label: "Statement",
+            content: <SupplierStatementTab supplierId={data.id} />,
           },
           ...(can("supplier_terms.manage") || can("rebate.view")
             ? [
@@ -142,6 +142,11 @@ export function SupplierPage({ id }: { id: string }) {
               ]
             : []),
           {
+            value: "accounts",
+            label: "Payout accounts",
+            content: <SupplierAccountsTab supplier={data} canManage={canManage} />,
+          },
+          {
             value: "documents",
             label: "Documents",
             content: <SupplierDocumentsTab supplierId={data.id} />,
@@ -150,11 +155,6 @@ export function SupplierPage({ id }: { id: string }) {
             value: "compliance",
             label: "Compliance",
             content: <SupplierComplianceTab supplierId={data.id} />,
-          },
-          {
-            value: "statement",
-            label: "Statement",
-            content: <SupplierStatementTab supplierId={data.id} />,
           },
           ...(can("supplier.portal.manage")
             ? [{ value: "portal", label: "Portal", content: <SupplierPortalTab supplier={data} /> }]

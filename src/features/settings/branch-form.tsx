@@ -29,6 +29,7 @@ import {
   type SensitiveSite,
 } from "@supershop/shared";
 import { Copy, ExternalLink, Plus, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Control } from "react-hook-form";
@@ -42,7 +43,6 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { mapLink, pointText, readPoint } from "@/features/maps/geo";
-import { AddressSearch } from "@/features/store/address-search";
 import { formatDate, formatPhone } from "@/lib/format";
 import { useBranchMutation } from "./api";
 import { regionLabel, useActiveRegions } from "./branches-list";
@@ -51,6 +51,11 @@ import { isStale } from "./common";
 import { ViewOnlyNotice } from "./view-only-notice";
 import { SelectControl, SwitchRow } from "./form-controls";
 import { blankToNull, changedValues, wholeNumber } from "./form-values";
+
+// Code-split (05 §11): the map search loads with the location section, not with the page.
+const AddressSearch = dynamic(
+  async () => (await import("@/features/store/address-search")).AddressSearch,
+);
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** The Bangladeshi week starts on Saturday. */

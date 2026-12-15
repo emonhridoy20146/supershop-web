@@ -1273,6 +1273,7 @@ export function OperatingRules() {
     <>
       <PageHeader
         title="Operating rules"
+        breadcrumbs={[{ label: "Settings", href: "/settings" }, { label: "Operating rules" }]}
         description="How selling, the till, loyalty, credit, purchasing and stock work. Some rules can differ by branch."
       />
       <div className="mb-6 flex max-w-md flex-col gap-1.5">

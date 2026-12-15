@@ -33,6 +33,7 @@ const MASTER_PATHS = [
 const TABS: readonly (SectionTab & { anyOf?: readonly Permission[] })[] = [
   {
     href: "/products",
+    group: "Products",
     label: "Products",
     icon: Package,
     match: (pathname) =>
@@ -40,36 +41,58 @@ const TABS: readonly (SectionTab & { anyOf?: readonly Permission[] })[] = [
       (pathname.startsWith("/products/") &&
         !MASTER_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))),
   },
-  { href: "/products/categories", label: "Categories", icon: FolderTree },
-  { href: "/products/brands", label: "Brands", icon: Tag },
-  { href: "/products/units", label: "Units", icon: Ruler },
-  { href: "/products/price-groups", label: "Price groups", icon: Layers, anyOf: ["product.view"] },
   {
-    href: "/products/price-rules",
-    label: "Price rules",
-    icon: Gavel,
-    anyOf: ["product.view", "promotion.view"],
+    href: "/products/price-list",
+    group: "Prices",
+    label: "Price list",
+    icon: ListOrdered,
+    anyOf: ["product.view"],
   },
-  { href: "/products/price-list", label: "Price list", icon: ListOrdered, anyOf: ["product.view"] },
   {
     href: "/products/price-changes",
+    group: "Prices",
     label: "Price changes",
     icon: History,
     anyOf: ["product.view"],
   },
   {
     href: "/products/markdowns",
+    group: "Prices",
     label: "Near-expiry markdowns",
     icon: BadgePercent,
     anyOf: ["product.view"],
   },
   {
+    href: "/products/labels",
+    group: "Products",
+    label: "Labels",
+    icon: Printer,
+    anyOf: ["label.print"],
+  },
+  {
+    href: "/products/price-groups",
+    group: "Prices",
+    label: "Price groups",
+    icon: Layers,
+    anyOf: ["product.view"],
+  },
+  {
+    href: "/products/price-rules",
+    group: "Prices",
+    label: "Price rules",
+    icon: Gavel,
+    anyOf: ["product.view", "promotion.view"],
+  },
+  {
     href: "/products/import",
+    group: "Products",
     label: "Import and export",
     icon: FileSpreadsheet,
     anyOf: ["product.import", "stock.import", "product.export"],
   },
-  { href: "/products/labels", label: "Labels", icon: Printer, anyOf: ["label.print"] },
+  { href: "/products/categories", group: "Set-up", label: "Categories", icon: FolderTree },
+  { href: "/products/brands", group: "Set-up", label: "Brands", icon: Tag },
+  { href: "/products/units", group: "Set-up", label: "Units", icon: Ruler },
 ];
 
 export function CatalogNav() {

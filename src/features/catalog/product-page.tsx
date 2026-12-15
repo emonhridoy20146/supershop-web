@@ -105,6 +105,7 @@ export function ProductPage({ id }: { id: string }) {
             label: "Details",
             content: <ProductForm key={data.updatedAt} product={data} />,
           },
+          { value: "prices", label: "Prices", content: <PricesTab product={data} /> },
           {
             value: "images",
             label: "Pictures",
@@ -115,7 +116,6 @@ export function ProductPage({ id }: { id: string }) {
             label: "Branches",
             content: <BranchesTab product={data} canEdit={canEdit} />,
           },
-          { value: "prices", label: "Prices", content: <PricesTab product={data} /> },
           {
             value: "quantity-prices",
             label: "Quantity prices",

@@ -34,12 +34,18 @@ const TABS: readonly {
   readonly workspace?: true;
 }[] = [
   {
-    tab: { href: `${ANALYTICS_ROOT}/executive`, label: "Executive", icon: Gauge },
+    tab: {
+      href: `${ANALYTICS_ROOT}/executive`,
+      group: "Dashboards",
+      label: "Executive",
+      icon: Gauge,
+    },
     anyOf: ["analytics.view"],
   },
   {
     tab: {
       href: ANALYTICS_ROOT,
+      group: "Dashboards",
       label: "Explore",
       icon: Compass,
       match: (pathname) => pathname === ANALYTICS_ROOT,
@@ -48,37 +54,67 @@ const TABS: readonly {
     workspace: true,
   },
   {
-    tab: { href: SCHEDULES, label: "Scheduled emails", icon: CalendarClock },
-    anyOf: ["analytics.manage"],
-    workspace: true,
-  },
-  {
-    tab: { href: `${ANALYTICS_ROOT}/insights`, label: "Insights", icon: Lightbulb },
+    tab: {
+      href: `${ANALYTICS_ROOT}/insights`,
+      group: "Dashboards",
+      label: "Insights",
+      icon: Lightbulb,
+    },
     anyOf: ["analytics.view", "loss_prevention.view"],
   },
   {
-    tab: { href: `${ANALYTICS_ROOT}/kpis`, label: "KPI targets", icon: Target },
+    tab: { href: `${ANALYTICS_ROOT}/kpis`, group: "Targets", label: "KPI targets", icon: Target },
     anyOf: ["kpi.view"],
   },
   {
-    tab: { href: `${ANALYTICS_ROOT}/scorecards`, label: "Scorecards", icon: ClipboardCheck },
+    tab: {
+      href: `${ANALYTICS_ROOT}/scorecards`,
+      group: "Targets",
+      label: "Scorecards",
+      icon: ClipboardCheck,
+    },
     anyOf: ["kpi.view"],
   },
   {
-    tab: { href: `${ANALYTICS_ROOT}/forecasts`, label: "Forecast", icon: LineChart },
+    tab: {
+      href: `${ANALYTICS_ROOT}/forecasts`,
+      group: "Forecasting",
+      label: "Forecast",
+      icon: LineChart,
+    },
     anyOf: ["forecast.view"],
   },
   {
-    tab: { href: `${ANALYTICS_ROOT}/events`, label: "Events", icon: CalendarRange },
+    tab: {
+      href: `${ANALYTICS_ROOT}/events`,
+      group: "Forecasting",
+      label: "Events",
+      icon: CalendarRange,
+    },
     anyOf: ["forecast.view"],
   },
   {
-    tab: { href: `${ANALYTICS_ROOT}/assortment`, label: "Assortment", icon: Layers },
+    tab: {
+      href: `${ANALYTICS_ROOT}/assortment`,
+      group: "Range",
+      label: "Assortment",
+      icon: Layers,
+    },
     anyOf: ["forecast.view"],
   },
   {
-    tab: { href: `${ANALYTICS_ROOT}/affinity`, label: "Bought together", icon: ShoppingBasket },
+    tab: {
+      href: `${ANALYTICS_ROOT}/affinity`,
+      group: "Range",
+      label: "Bought together",
+      icon: ShoppingBasket,
+    },
     anyOf: ["forecast.view"],
+  },
+  {
+    tab: { href: SCHEDULES, group: "Sharing", label: "Scheduled emails", icon: CalendarClock },
+    anyOf: ["analytics.manage"],
+    workspace: true,
   },
 ];
 

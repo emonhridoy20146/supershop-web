@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   businessDateOf,
   type DisplayPlayReportDto,
@@ -34,7 +35,10 @@ import {
   screenPlaysHref,
   seenText,
 } from "./screens-model";
-import { ScreenDialog, ScreenStateBadge } from "./screens";
+import { ScreenStateBadge } from "./screen-state-badge";
+
+// Code-split (05 §11): the edit dialog comes with the screens list; it loads when opened.
+const ScreenDialog = dynamic(async () => (await import("./screens")).ScreenDialog);
 
 /** ADS-01 (D-223): one in-store screen, its player's setup and what it showed lately. */
 

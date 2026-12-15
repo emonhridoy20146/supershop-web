@@ -1,20 +1,18 @@
 "use client";
 
-import { Check, ChevronsUpDown, Store } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronsUpDown, Store } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useSession } from "@/features/auth/session";
 
 /** The branch the user works in; every branch-scoped call sends it as X-Branch-Id (04 §2). */
+// The branch list loads when the switcher first opens (05 §11).
+const BranchMenu = lazy(async () => ({ default: (await import("./branch-menu")).BranchMenu }));
+
 export function BranchSwitcher() {
-  const { me, activeBranch, setActiveBranch } = useSession();
+  const { me, activeBranch } = useSession();
+  const [open, setOpen] = useState(false);
   if (me.branches.length === 0) {
     return <span className="text-sm text-muted-foreground">No branch assigned</span>;
   }
@@ -28,7 +26,7 @@ export function BranchSwitcher() {
     );
   }
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -41,23 +39,11 @@ export function BranchSwitcher() {
           <ChevronsUpDown className="ml-auto opacity-60" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-        <DropdownMenuLabel>Work in branch</DropdownMenuLabel>
-        {me.branches.map((branch) => (
-          <DropdownMenuItem
-            key={branch.id}
-            onSelect={() => {
-              if (branch.id === activeBranch?.id) return;
-              setActiveBranch(branch.id);
-              toast.success(`Now working in ${branch.name}`);
-            }}
-          >
-            <span className="w-10 font-mono text-xs text-muted-foreground">{branch.code}</span>
-            <span className="flex-1 truncate">{branch.name}</span>
-            {branch.id === activeBranch?.id ? <Check aria-label="Current branch" /> : null}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
+      {open ? (
+        <Suspense fallback={null}>
+          <BranchMenu />
+        </Suspense>
+      ) : null}
     </DropdownMenu>
   );
 }

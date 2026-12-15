@@ -1,13 +1,11 @@
 "use client";
 
-import { Bell, CheckCheck } from "lucide-react";
-import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useState } from "react";
+import { Bell } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useMarkRead, useUnreadCount } from "./api";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { useUnreadCount } from "./api";
 
 const SKELETON_ROWS = [0, 1, 2];
 
@@ -22,9 +20,8 @@ export function BellPanelSkeleton() {
   );
 }
 
-const BellPanel = dynamic(async () => (await import("./bell-panel")).BellPanel, {
-  loading: () => <BellPanelSkeleton />,
-});
+// The panel's frame and list load when the bell first opens (05 §11).
+const BellContent = lazy(async () => ({ default: (await import("./bell-content")).BellContent }));
 
 /** "9+" past nine, so the badge stays small. */
 export function badgeCount(count: number): string {
@@ -35,7 +32,6 @@ export function badgeCount(count: number): string {
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const unread = useUnreadCount();
-  const markRead = useMarkRead();
   const count = unread.data?.unread ?? 0;
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -57,34 +53,11 @@ export function NotificationBell() {
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        aria-label="Notifications"
-        className="w-[min(24rem,calc(100vw-2rem))] p-0"
-      >
-        <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-          <span className="text-sm font-semibold">Notifications</span>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={count === 0 || markRead.isPending}
-            onClick={() => markRead.mutate(undefined)}
-          >
-            <CheckCheck aria-hidden />
-            Mark all read
-          </Button>
-        </div>
-        <div className="max-h-[60dvh] overflow-auto p-1">
-          {open ? <BellPanel onClose={() => setOpen(false)} /> : null}
-        </div>
-        <div className="border-t p-1">
-          <Button variant="ghost" className="w-full" asChild>
-            <Link href="/notifications" onClick={() => setOpen(false)}>
-              See all notifications
-            </Link>
-          </Button>
-        </div>
-      </PopoverContent>
+      {open ? (
+        <Suspense fallback={null}>
+          <BellContent count={count} onClose={() => setOpen(false)} />
+        </Suspense>
+      ) : null}
     </Popover>
   );
 }

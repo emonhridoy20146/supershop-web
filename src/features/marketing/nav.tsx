@@ -17,43 +17,61 @@ import { EmptyState } from "@/components/states";
 import { useSession } from "@/features/auth/session";
 
 export const MARKETING_TABS: readonly (SectionTab & { anyOf: readonly string[] })[] = [
-  { href: "/marketing/campaigns", label: "Campaigns", icon: Megaphone, anyOf: ["campaign.view"] },
+  {
+    href: "/marketing/campaigns",
+    group: "Customers",
+    label: "Campaigns",
+    icon: Megaphone,
+    anyOf: ["campaign.view"],
+  },
   {
     href: "/marketing/automations",
+    group: "Customers",
     label: "Automations",
     icon: Workflow,
     anyOf: ["campaign.view"],
   },
   {
+    href: "/marketing/referrals",
+    group: "Customers",
+    label: "Referrals",
+    icon: Gift,
+    anyOf: ["referral.manage"],
+  },
+  {
     href: "/marketing/feedback",
+    group: "Customers",
     label: "Feedback",
     icon: MessageSquareHeart,
     anyOf: ["feedback.view"],
   },
-  { href: "/marketing/referrals", label: "Referrals", icon: Gift, anyOf: ["referral.manage"] },
-  {
-    href: "/marketing/display-ads",
-    label: "Screen ads",
-    icon: MonitorPlay,
-    anyOf: ["display.manage"],
-  },
-  {
-    href: "/marketing/screens",
-    label: "Screens",
-    icon: Tv,
-    anyOf: ["display.manage"],
-  },
   {
     href: "/marketing/ad-bookings",
+    group: "In-store screens",
     label: "Ad bookings",
     icon: BadgeDollarSign,
     anyOf: ["ad_booking.view"],
   },
   {
+    href: "/marketing/display-ads",
+    group: "In-store screens",
+    label: "Screen ads",
+    icon: MonitorPlay,
+    anyOf: ["display.manage"],
+  },
+  {
     href: "/marketing/display-plays",
+    group: "In-store screens",
     label: "Proof of play",
     icon: BarChart3,
     anyOf: ["display.manage", "report.sales"],
+  },
+  {
+    href: "/marketing/screens",
+    group: "In-store screens",
+    label: "Screens",
+    icon: Tv,
+    anyOf: ["display.manage"],
   },
 ];
 

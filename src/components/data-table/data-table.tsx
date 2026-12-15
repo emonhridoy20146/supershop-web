@@ -17,18 +17,22 @@ import {
   Columns3,
   Download,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/misc";
 import {
   Select,
@@ -46,7 +50,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import { BulkActionBar, type BulkAction } from "./bulk-actions";
+import type { BulkAction } from "./bulk-actions";
+
+// Code-split (05 §11): the column menu and the bulk-action bar load when they are first used.
+const ColumnsMenu = lazy(async () => ({ default: (await import("./columns-menu")).ColumnsMenu }));
+const BulkActionBar = lazy(async () => ({
+  default: (await import("./bulk-actions")).BulkActionBar as ComponentType<{
+    rows: readonly unknown[];
+    actions: readonly BulkAction<unknown>[];
+    onClear: () => void;
+  }>,
+}));
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generics must match TanStack's declaration
@@ -184,6 +198,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
   });
 
   const selectedRows = table.getSelectedRowModel().rows.map((row) => row.original);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  // Once a row has been selected the bar stays, so its progress and result summary are kept.
+  const [bulkUsed, setBulkUsed] = useState(false);
+  useEffect(() => {
+    if (selectedRows.length > 0) setBulkUsed(true);
+  }, [selectedRows.length]);
   const pages = total === undefined ? 1 : Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total ?? 0);
@@ -238,35 +258,40 @@ export function DataTable<T>(props: DataTableProps<T>) {
               {exporting ? "Exporting…" : "Export CSV"}
             </Button>
           ) : null}
-          <DropdownMenu>
+          <DropdownMenu open={columnsOpen} onOpenChange={setColumnsOpen}>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="hidden md:inline-flex">
                 <Columns3 aria-hidden />
                 Columns
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Show columns</DropdownMenuLabel>
-              {table
-                .getAllLeafColumns()
-                .filter((column) => column.getCanHide())
-                .map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(value) => column.toggleVisibility(value === true)}
-                    onSelect={(event) => event.preventDefault()}
-                  >
-                    {column.columnDef.meta?.label ?? column.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
+            {columnsOpen ? (
+              <Suspense fallback={null}>
+                <ColumnsMenu
+                  columns={table
+                    .getAllLeafColumns()
+                    .filter((column) => column.getCanHide())
+                    .map((column) => ({
+                      id: column.id,
+                      label: column.columnDef.meta?.label ?? column.id,
+                      visible: column.getIsVisible(),
+                      toggle: (show: boolean) => column.toggleVisibility(show),
+                    }))}
+                />
+              </Suspense>
+            ) : null}
           </DropdownMenu>
         </div>
       </div>
 
-      {bulkActions.length > 0 ? (
-        <BulkActionBar rows={selectedRows} actions={bulkActions} onClear={() => setSelection({})} />
+      {bulkActions.length > 0 && (bulkUsed || selectedRows.length > 0) ? (
+        <Suspense fallback={null}>
+          <BulkActionBar
+            rows={selectedRows}
+            actions={bulkActions as readonly BulkAction<unknown>[]}
+            onClear={() => setSelection({})}
+          />
+        </Suspense>
       ) : null}
 
       {error ? (

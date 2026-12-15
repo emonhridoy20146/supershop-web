@@ -329,28 +329,11 @@ export function EmployeePage({ id }: { id: string }) {
           </Button>
         ) : undefined
       }
+      // Tab order (05 §6b): the person, then pay, then time off and papers; the rest under "More".
       tabs={[
         { value: "profile", label: "Profile", content: <Profile employee={data} /> },
-        { value: "documents", label: "Documents", content: <Documents employee={data} /> },
-        { value: "consents", label: "Consents", content: <EmployeeConsentsTab employee={data} /> },
-        ...(can("leave.view")
-          ? [
-              {
-                value: "leave",
-                label: "Leave",
-                content: <LeaveBalances employeeId={data.id} />,
-              },
-            ]
-          : []),
         ...(can("salary.view")
-          ? [
-              { value: "salary", label: "Salary", content: <Salary employee={data} /> },
-              {
-                value: "tax",
-                label: "Income tax",
-                content: <EmployeeTaxTab employee={data} />,
-              },
-            ]
+          ? [{ value: "salary", label: "Salary", content: <Salary employee={data} /> }]
           : []),
         ...(can("payroll.view")
           ? [
@@ -361,6 +344,26 @@ export function EmployeePage({ id }: { id: string }) {
               },
             ]
           : []),
+        ...(can("leave.view")
+          ? [
+              {
+                value: "leave",
+                label: "Leave",
+                content: <LeaveBalances employeeId={data.id} />,
+              },
+            ]
+          : []),
+        { value: "documents", label: "Documents", content: <Documents employee={data} /> },
+        ...(can("salary.view")
+          ? [
+              {
+                value: "tax",
+                label: "Income tax",
+                content: <EmployeeTaxTab employee={data} />,
+              },
+            ]
+          : []),
+        { value: "consents", label: "Consents", content: <EmployeeConsentsTab employee={data} /> },
       ]}
       timeline={{ entityType: "employee", entityId: data.id }}
     />

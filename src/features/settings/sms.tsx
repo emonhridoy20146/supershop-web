@@ -581,6 +581,7 @@ export function SmsSettings() {
     <>
       <PageHeader
         title="SMS"
+        breadcrumbs={[{ label: "Settings", href: "/settings" }, { label: "SMS" }]}
         description="What SMS cost this month, what each message says, and every message sent with its status and cost. Phone numbers are partly hidden."
         primaryAction={
           <Button asChild variant="outline">
