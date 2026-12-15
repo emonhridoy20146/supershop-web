@@ -14,6 +14,7 @@ const GROUPS: { title: string; shortcuts: { keys: string[]; label: string }[] }[
     title: "Everywhere",
     shortcuts: [
       { keys: ["Ctrl", "K"], label: "Search and commands (⌘ K on a Mac)" },
+      { keys: ["Alt", "M"], label: "Find a screen in the menu" },
       { keys: ["?"], label: "Show these shortcuts" },
       { keys: ["Esc"], label: "Close a dialog or menu" },
     ],

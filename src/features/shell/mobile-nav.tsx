@@ -3,7 +3,8 @@
 import { Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { Skeleton } from "@/components/ui/misc";
 import {
   Sheet,
   SheetContent,
@@ -13,18 +14,26 @@ import {
 } from "@/components/ui/sheet";
 import { useSession } from "@/features/auth/session";
 import { cn } from "@/lib/cn";
-import { isActive, isVisible, NAVIGATION, SETTINGS_NAV } from "./navigation";
+import { isActive, isVisible, NAVIGATION } from "./navigation";
+
+// The sheet's screen list and search load when it first opens (05 §11).
+const MobileMoreScreens = lazy(async () => ({
+  default: (await import("./mobile-more")).MobileMoreScreens,
+}));
 
 /** Phone navigation: bottom tab bar with the main items and a "More" sheet (05 §5). */
-export function MobileNav() {
+export function MobileNav({
+  onSearchEverything,
+}: {
+  /** Opens the full search (screens and records) with what was typed. */
+  onSearchEverything: (query: string) => void;
+}) {
   const pathname = usePathname();
   const { canAny } = useSession();
   const [open, setOpen] = useState(false);
-  const items = NAVIGATION.flatMap((section) => section.items).filter((item) =>
-    isVisible(item, canAny),
-  );
-  const primary = items.filter((item) => item.primary).slice(0, 4);
-  const settings = SETTINGS_NAV.filter((item) => isVisible(item, canAny));
+  const primary = NAVIGATION.flatMap((section) => section.items)
+    .filter((item) => item.primary && isVisible(item, canAny))
+    .slice(0, 4);
 
   return (
     <nav
@@ -56,22 +65,12 @@ export function MobileNav() {
         <SheetContent side="bottom">
           <SheetTitle className="text-base font-semibold">All screens</SheetTitle>
           <SheetDescription className="sr-only">Every screen you have access to</SheetDescription>
-          <div className="grid grid-cols-1 gap-1">
-            {[...items, ...settings].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-medium hover:bg-accent",
-                  isActive(pathname, item.href) && "text-primary",
-                )}
-              >
-                <item.icon className="size-5" aria-hidden />
-                {item.label}
-              </Link>
-            ))}
-          </div>
+          <Suspense fallback={<Skeleton className="h-11 w-full" />}>
+            <MobileMoreScreens
+              onNavigate={() => setOpen(false)}
+              onSearchEverything={onSearchEverything}
+            />
+          </Suspense>
         </SheetContent>
       </Sheet>
     </nav>

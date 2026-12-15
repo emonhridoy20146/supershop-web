@@ -46,8 +46,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [shortcutsUsed, setShortcutsUsed] = useState(false);
   const [query, setQuery] = useState("");
 
-  const openPalette = useCallback(() => {
-    setQuery("");
+  const openPalette = useCallback((initial = "") => {
+    setQuery(initial);
     setPaletteUsed(true);
     setPaletteOpen(true);
   }, []);
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <Sidebar collapsed={collapsed} onToggle={toggle} />
+      <Sidebar collapsed={collapsed} onToggle={toggle} onSearchEverything={openPalette} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-30" data-print="hide">
           {me.impersonation ? <ViewAsBanner /> : null}
@@ -90,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Button
               variant="outline"
               className="hidden w-64 justify-start text-muted-foreground lg:flex"
-              onClick={openPalette}
+              onClick={() => openPalette()}
             >
               <Search aria-hidden />
               <span className="flex-1 text-left">Search…</span>
@@ -100,7 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               variant="ghost"
               size="icon"
               className="lg:hidden"
-              onClick={openPalette}
+              onClick={() => openPalette()}
               aria-label="Search and commands"
             >
               <Search aria-hidden />
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
-      <MobileNav />
+      <MobileNav onSearchEverything={openPalette} />
       {paletteUsed ? (
         <CommandPalette
           open={paletteOpen}
